@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -116,6 +117,12 @@ private fun SonoraScreen(
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
+    val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
+    var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    fun toggleFavorite(track: AudioTrack) {
+        favoriteIds = if (track.id.toString() in favoriteIds) favoriteIds - track.id.toString() else favoriteIds + track.id.toString()
+        preferences.edit().putStringSet("favorites", favoriteIds).apply()
+    }
     val controller = controllerProvider()
     val context = LocalContext.current
 
@@ -133,7 +140,8 @@ private fun SonoraScreen(
                     listOf(
                         "Home" to Icons.Default.Home,
                         "Search" to Icons.Default.Search,
-                        "Library" to Icons.Default.LibraryMusic
+                        "Library" to Icons.Default.LibraryMusic,
+                        "Favorites" to Icons.Default.Favorite
                     ).forEach { (name, icon) ->
                         NavigationBarItem(
                             selected = tab == name,
@@ -174,7 +182,7 @@ private fun SonoraScreen(
                     Text("Recently added", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     if (!hasPermission) PermissionHint()
-                    else TrackList(tracks.take(12), selected) { track ->
+                    else TrackList(tracks.take(12), selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
                         selected = track
                         playTrack(controller, track, tracks)
                     }
@@ -193,7 +201,7 @@ private fun SonoraScreen(
                     Spacer(Modifier.height(12.dp))
                     TrackList(
                         tracks.filter { it.title.contains(query, true) || it.artist.contains(query, true) },
-                        selected
+                        selected, favoriteIds, onToggleFavorite = ::toggleFavorite
                     ) { track ->
                         selected = track
                         playTrack(controller, track, tracks)
@@ -204,7 +212,16 @@ private fun SonoraScreen(
                     Text("${tracks.size} tracks on this device", color = SecondaryText)
                     Spacer(Modifier.height(16.dp))
                     if (!hasPermission) PermissionHint()
-                    else TrackList(tracks, selected) { track ->
+                    else TrackList(tracks, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
+                        selected = track
+                        playTrack(controller, track, tracks)
+                    }
+                }
+                "Favorites" -> {
+                    Text("Your favourites", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("${favoriteIds.size} saved tracks", color = SecondaryText)
+                    Spacer(Modifier.height(16.dp))
+                    TrackList(tracks.filter { it.id.toString() in favoriteIds }, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
                         selected = track
                         playTrack(controller, track, tracks)
                     }
@@ -238,6 +255,8 @@ private fun PermissionHint() {
 private fun TrackList(
     tracks: List<AudioTrack>,
     selected: AudioTrack?,
+    favoriteIds: Set<String>,
+    onToggleFavorite: (AudioTrack) -> Unit,
     onSelect: (AudioTrack) -> Unit
 ) {
     if (tracks.isEmpty()) {
@@ -258,6 +277,9 @@ private fun TrackList(
                         Text(track.artist, color = SecondaryText, fontSize = 13.sp, maxLines = 1)
                     }
                     if (selected?.id == track.id) Icon(Icons.Default.Equalizer, null, tint = Lime)
+                    IconButton(onClick = { onToggleFavorite(track) }) {
+                        Icon(if (track.id.toString() in favoriteIds) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Toggle favourite", tint = if (track.id.toString() in favoriteIds) Lime else SecondaryText)
+                    }
                 }
             }
         }
@@ -283,11 +305,17 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear:
             Text(track.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             Text(track.artist, color = SecondaryText, fontSize = 12.sp, maxLines = 1)
         }
+        IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
+            Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White)
+        }
         IconButton(onClick = {
             controller?.let { if (it.isPlaying) it.pause() else it.play() }
             isPlaying = controller?.isPlaying == true
         }) {
             Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Lime)
+        }
+        IconButton(onClick = { controller?.seekToNextMediaItem() }) {
+            Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White)
         }
         IconButton(onClick = onClear) { Icon(Icons.Default.Close, null, tint = SecondaryText) }
     }
@@ -295,7 +323,13 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear:
 
 private fun playTrack(controller: MediaController?, track: AudioTrack, queue: List<AudioTrack>) {
     controller ?: return
-    val items = queue.map { MediaItem.fromUri(it.uri) }
+    val items = queue.map { track ->
+        MediaItem.Builder()
+            .setMediaId(track.id.toString())
+            .setUri(track.uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build())
+            .build()
+    }
     val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
     controller.setMediaItems(items, index, 0L)
     controller.prepare()
