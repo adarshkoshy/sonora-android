@@ -117,6 +117,7 @@ private fun SonoraScreen(
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
+    val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
     var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     fun toggleFavorite(track: AudioTrack) {
@@ -124,7 +125,6 @@ private fun SonoraScreen(
         preferences.edit().putStringSet("favorites", favoriteIds).apply()
     }
     val controller = controllerProvider()
-    val context = LocalContext.current
 
     LaunchedEffect(hasPermission) {
         if (hasPermission) tracks = AudioLibrary.load(context)
@@ -215,7 +215,7 @@ private fun SonoraScreen(
                         playTrack(controller, track, tracks)
                     }
                 }
-                else -> {
+                "Library" -> {
                     Text("Your library", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("${tracks.size} tracks on this device", color = SecondaryText)
                     Spacer(Modifier.height(16.dp))
