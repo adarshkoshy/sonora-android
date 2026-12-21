@@ -8,5 +8,6 @@ data class AudioTrack(
     val artist: String,
     val album: String,
     val uri: Uri,
+    val artworkUri: Uri?,
     val durationMs: Long
 )
