@@ -1,0 +1,46 @@
+package org.sonora.android
+
+import android.content.ContentUris
+import android.content.Context
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+object AudioLibrary {
+    suspend fun load(context: Context): List<AudioTrack> = withContext(Dispatchers.IO) {
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.DURATION
+        )
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val tracks = mutableListOf<AudioTrack>()
+
+        context.contentResolver.query(
+            collection, projection, selection, null,
+            "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idColumn)
+                tracks += AudioTrack(
+                    id = id,
+                    title = cursor.getString(titleColumn) ?: "Unknown title",
+                    artist = cursor.getString(artistColumn) ?: "Unknown artist",
+                    album = cursor.getString(albumColumn) ?: "Unknown album",
+                    uri = ContentUris.withAppendedId(collection, id),
+                    durationMs = cursor.getLong(durationColumn)
+                )
+            }
+        }
+        tracks
+    }
+}
