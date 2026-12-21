@@ -129,6 +129,14 @@ private fun SonoraScreen(
     LaunchedEffect(hasPermission) {
         if (hasPermission) tracks = AudioLibrary.load(context)
     }
+    LaunchedEffect(controller, tracks) {
+        while (true) {
+            val currentId = controller?.currentMediaItem?.mediaId
+            val currentTrack = tracks.firstOrNull { it.id.toString() == currentId }
+            if (currentTrack != null && selected?.id != currentTrack.id) selected = currentTrack
+            kotlinx.coroutines.delay(400)
+        }
+    }
     Scaffold(
         containerColor = Background,
         bottomBar = {
