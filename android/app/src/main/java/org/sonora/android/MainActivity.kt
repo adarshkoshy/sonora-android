@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.session.MediaController
@@ -117,12 +118,11 @@ private fun SonoraScreen(
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
     val scope = rememberCoroutineScope()
     val controller = controllerProvider()
+    val context = LocalContext.current
 
     LaunchedEffect(hasPermission) {
-        if (hasPermission) tracks = AudioLibrary.load(controllerProviderContextPlaceholder())
+        if (hasPermission) tracks = AudioLibrary.load(context)
     }
-
-    // The activity supplies the device context through the current screen host below.
     Scaffold(
         containerColor = Background,
         bottomBar = {
