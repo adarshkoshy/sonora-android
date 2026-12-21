@@ -39,7 +39,7 @@ private val SecondaryText = Color(0xFF9BA5AE)
 
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var mediaController: MediaController? = null
+    private var mediaController by mutableStateOf<MediaController?>(null)
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -116,7 +116,6 @@ private fun SonoraScreen(
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
-    val scope = rememberCoroutineScope()
     val controller = controllerProvider()
     val context = LocalContext.current
 
