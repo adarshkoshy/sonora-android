@@ -2,16 +2,18 @@
 
 Native Android companion application for Sonora. This project lives alongside the existing Rust/GPUI desktop application; it does not replace or modify desktop sources.
 
-## Implemented in the current scaffold
+## Implemented
 
-- Kotlin Android application with Jetpack Compose
-- Dark Sonora-inspired home, search, library and favourites screens
-- Device-local audio discovery through MediaStore
-- Media3 ExoPlayer and MediaSession service
+- Kotlin Android app with Jetpack Compose and a dark Sonora-inspired interface
+- Home, search, local library, favourites and playlists screens
+- Device-local audio discovery through Android MediaStore
+- Local album artwork loading
+- Media3 ExoPlayer with a MediaSession background playback service
+- Audio focus and audio-becoming-noisy handling
 - Queue playback with previous/next controls
-- Mini-player with play/pause and seek slider
-- Favourites persisted locally with SharedPreferences
-- GitHub Actions workflow to assemble a debug APK
+- Compact mini-player and full-screen now-playing view
+- Seek controls and elapsed/total time
+- Locally persisted favourites and playlists
 
 ## Build
 
@@ -24,15 +26,16 @@ cd android
 gradle assembleDebug
 ```
 
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also runs the Android debug build for changes under `android/` and uploads the APK as a workflow artifact when successful.
 
-## Known next steps
+## Next steps
 
-- Verify the first CI build and fix any SDK/dependency issues it reports
-- Add album artwork and a full now-playing screen
-- Improve queue editing and playlist management
-- Add persistent library refresh and sorting
-- Implement streaming-provider connections only through supported official APIs and account terms
+- Resolve any issues found by the first CI build
+- Add playlist rename/delete and queue editing
+- Add album and artist browsing
+- Improve notification and lock-screen controls
+- Add provider integrations only through supported official APIs and account terms
+- Test on physical Android devices and release signing
 
 ## License
 
