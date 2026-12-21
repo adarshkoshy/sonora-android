@@ -118,6 +118,8 @@ private fun SonoraScreen(
     var tab by remember { mutableStateOf("Home") }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var libraryMode by remember { mutableStateOf("Songs") }
+    var libraryFilter by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
     var showFullPlayer by remember { mutableStateOf(false) }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
@@ -247,11 +249,66 @@ private fun SonoraScreen(
                 "Library" -> {
                     Text("Your library", fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Text("${tracks.size} tracks on this device", color = SecondaryText)
-                    Spacer(Modifier.height(16.dp))
-                    if (!hasPermission) PermissionHint()
-                    else TrackList(tracks, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
-                        selected = track
-                        playTrack(controller, track, tracks)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Songs", "Albums", "Artists").forEach { mode ->
+                            if (libraryMode == mode) {
+                                Button(onClick = { libraryMode = mode; libraryFilter = null }) { Text(mode) }
+                            } else {
+                                OutlinedButton(onClick = { libraryMode = mode; libraryFilter = null }) { Text(mode) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (!hasPermission) {
+                        PermissionHint()
+                    } else if (libraryFilter != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { libraryFilter = null }) {
+                                Icon(Icons.Default.ArrowBack, "Back to ${libraryMode.lowercase()}")
+                            }
+                            Text(libraryFilter.orEmpty(), fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        val filteredTracks = when (libraryMode) {
+                            "Albums" -> tracks.filter { it.album == libraryFilter }
+                            "Artists" -> tracks.filter { it.artist == libraryFilter }
+                            else -> tracks
+                        }
+                        TrackList(filteredTracks, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
+                            selected = track
+                            playTrack(controller, track, filteredTracks)
+                        }
+                    } else if (libraryMode == "Songs") {
+                        TrackList(tracks, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
+                            selected = track
+                            playTrack(controller, track, tracks)
+                        }
+                    } else {
+                        val groupedTracks = if (libraryMode == "Albums") tracks.groupBy { it.album } else tracks.groupBy { it.artist }
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(groupedTracks.keys.sorted(), key = { it }) { groupName ->
+                                val group = groupedTracks[groupName].orEmpty()
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .background(SurfaceDark, RoundedCornerShape(14.dp))
+                                        .clickable { libraryFilter = groupName }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AsyncImage(
+                                        model = group.firstOrNull()?.artworkUri,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp).background(Background, RoundedCornerShape(10.dp)),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                        Text(groupName, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text("${group.size} songs", color = SecondaryText, fontSize = 12.sp)
+                                    }
+                                    Icon(Icons.Default.ChevronRight, null, tint = SecondaryText)
+                                }
+                            }
+                        }
                     }
                 }
                 "Favorites" -> {
