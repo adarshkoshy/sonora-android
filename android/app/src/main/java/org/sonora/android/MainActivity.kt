@@ -128,6 +128,7 @@ private fun SonoraScreen(
     var newPlaylistName by remember { mutableStateOf("") }
     var showRenamePlaylist by remember { mutableStateOf(false) }
     var renamePlaylistName by remember { mutableStateOf("") }
+    var renameSourceName by remember { mutableStateOf<String?>(null) }
     var playlistMenuFor by remember { mutableStateOf<String?>(null) }
     var playlistRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -389,6 +390,7 @@ private fun SonoraScreen(
                                                     text = { Text("Rename") },
                                                     onClick = {
                                                         playlistMenuFor = null
+                                                        renameSourceName = name
                                                         renamePlaylistName = name
                                                         showRenamePlaylist = true
                                                     },
@@ -460,10 +462,7 @@ private fun SonoraScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { activePlaylist?.let { renamePlaylist(it) } ?: run {
-                        val target = playlistNames.firstOrNull { it == renamePlaylistName }
-                        if (target != null) renamePlaylist(target) else showRenamePlaylist = false
-                    } },
+                    onClick = { renameSourceName?.let { renamePlaylist(it) } ?: run { showRenamePlaylist = false } },
                     enabled = renamePlaylistName.isNotBlank()
                 ) { Text("Save") }
             },
