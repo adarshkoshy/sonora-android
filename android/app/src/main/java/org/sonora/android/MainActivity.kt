@@ -120,12 +120,37 @@ private fun SonoraScreen(
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
     var showFullPlayer by remember { mutableStateOf(false) }
+    var activePlaylist by remember { mutableStateOf<String?>(null) }
+    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var showAddSongs by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    var playlistRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
     var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    var playlistNames by remember {
+        mutableStateOf(preferences.getStringSet("playlist_names", emptySet())?.toSet() ?: emptySet())
+    }
     fun toggleFavorite(track: AudioTrack) {
         favoriteIds = if (track.id.toString() in favoriteIds) favoriteIds - track.id.toString() else favoriteIds + track.id.toString()
         preferences.edit().putStringSet("favorites", favoriteIds).apply()
+    }
+    fun createPlaylist() {
+        val name = newPlaylistName.trim()
+        if (name.isNotEmpty()) {
+            playlistNames = playlistNames + name
+            preferences.edit().putStringSet("playlist_names", playlistNames).apply()
+            activePlaylist = name
+            newPlaylistName = ""
+            showCreatePlaylist = false
+        }
+    }
+    fun addTrackToPlaylist(name: String, track: AudioTrack) {
+        val key = "playlist_" + name
+        val ids = preferences.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
+        ids.add(track.id.toString())
+        preferences.edit().putStringSet(key, ids).apply()
+        playlistRevision++
     }
     val controller = controllerProvider()
 
@@ -152,7 +177,8 @@ private fun SonoraScreen(
                         "Home" to Icons.Default.Home,
                         "Search" to Icons.Default.Search,
                         "Library" to Icons.Default.LibraryMusic,
-                        "Favorites" to Icons.Default.Favorite
+                        "Favorites" to Icons.Default.Favorite,
+                        "Playlists" to Icons.Default.QueueMusic
                     ).forEach { (name, icon) ->
                         NavigationBarItem(
                             selected = tab == name,
@@ -237,8 +263,94 @@ private fun SonoraScreen(
                         playTrack(controller, track, tracks)
                     }
                 }
+                "Playlists" -> {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (activePlaylist != null) {
+                            IconButton(onClick = { activePlaylist = null; showAddSongs = false }) {
+                                Icon(Icons.Default.ArrowBack, "All playlists")
+                            }
+                        }
+                        Text(activePlaylist ?: "Your playlists", fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        if (activePlaylist == null) {
+                            IconButton(onClick = { showCreatePlaylist = true }) {
+                                Icon(Icons.Default.Add, "Create playlist", tint = Lime)
+                            }
+                        }
+                    }
+                    if (activePlaylist == null) {
+                        if (playlistNames.isEmpty()) {
+                            Text("Create a playlist to collect your favourite tracks.", color = SecondaryText, modifier = Modifier.padding(top = 12.dp))
+                        } else {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(playlistNames.sorted()) { name ->
+                                    Row(
+                                        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(14.dp))
+                                            .clickable { activePlaylist = name }.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.QueueMusic, null, tint = Lime)
+                                        Text(name, modifier = Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+                                        Icon(Icons.Default.ChevronRight, null, tint = SecondaryText)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val playlistIds = preferences.getStringSet("playlist_" + activePlaylist, emptySet())?.toSet() ?: emptySet()
+                        val playlistTracks = tracks.filter { it.id.toString() in playlistIds }
+                        Text("${playlistTracks.size} tracks", color = SecondaryText)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = { showAddSongs = !showAddSongs }) {
+                            Icon(Icons.Default.Add, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (showAddSongs) "Done adding" else "Add songs")
+                        }
+                        if (showAddSongs) {
+                            LazyColumn {
+                                items(tracks, key = { it.id }) { track ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(track.artist, color = SecondaryText, fontSize = 12.sp)
+                                        }
+                                        IconButton(onClick = { addTrackToPlaylist(activePlaylist!!, track) }) {
+                                            Icon(
+                                                if (track.id.toString() in playlistIds) Icons.Default.Check else Icons.Default.Add,
+                                                "Add to playlist",
+                                                tint = Lime
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            TrackList(playlistTracks, selected, favoriteIds, onToggleFavorite = ::toggleFavorite) { track ->
+                                selected = track
+                                playTrack(controller, track, playlistTracks)
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+    if (showCreatePlaylist) {
+        AlertDialog(
+            onDismissRequest = { showCreatePlaylist = false },
+            title = { Text("New playlist") },
+            text = {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Playlist name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = ::createPlaylist, enabled = newPlaylistName.isNotBlank()) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showCreatePlaylist = false }) { Text("Cancel") } }
+        )
     }
     if (showFullPlayer && selected != null) {
         FullPlayerDialog(
