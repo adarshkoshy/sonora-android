@@ -296,7 +296,9 @@ private fun SonoraScreen(
                             }
                         }
                     } else {
-                        val playlistIds = preferences.getStringSet("playlist_" + activePlaylist, emptySet())?.toSet() ?: emptySet()
+                        val playlistIds = remember(activePlaylist, playlistRevision) {
+                            preferences.getStringSet("playlist_" + activePlaylist, emptySet())?.toSet() ?: emptySet()
+                        }
                         val playlistTracks = tracks.filter { it.id.toString() in playlistIds }
                         Text("${playlistTracks.size} tracks", color = SecondaryText)
                         Spacer(Modifier.height(8.dp))
