@@ -701,7 +701,7 @@ private fun playTrack(controller: MediaController?, track: AudioTrack, queue: Li
         MediaItem.Builder()
             .setMediaId(track.id.toString())
             .setUri(track.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).build())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setDisplayTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).setArtworkUri(track.artworkUri).build())
             .build()
     }
     val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
