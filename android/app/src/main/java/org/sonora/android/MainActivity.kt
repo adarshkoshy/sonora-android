@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -117,6 +119,7 @@ private fun SonoraScreen(
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
+    var showFullPlayer by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
     var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
@@ -142,7 +145,7 @@ private fun SonoraScreen(
         bottomBar = {
             Column(Modifier.background(Background)) {
                 selected?.let { track ->
-                    MiniPlayer(track, controller, onClear = { selected = null })
+                    MiniPlayer(track, controller, onOpen = { showFullPlayer = true }, onClear = { selected = null })
                 }
                 NavigationBar(containerColor = SurfaceDark) {
                     listOf(
@@ -237,6 +240,15 @@ private fun SonoraScreen(
             }
         }
     }
+    if (showFullPlayer && selected != null) {
+        FullPlayerDialog(
+            track = selected!!,
+            controller = controller,
+            isFavorite = selected!!.id.toString() in favoriteIds,
+            onToggleFavorite = { toggleFavorite(selected!!) },
+            onDismiss = { showFullPlayer = false }
+        )
+    }
 }
 
 @Composable
@@ -276,10 +288,12 @@ private fun TrackList(
                     Modifier.fillMaxWidth().clickable { onSelect(track) }.padding(vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        Modifier.size(48.dp).background(SurfaceDark, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Default.Album, null, tint = Lime) }
+                    AsyncImage(
+                        model = track.artworkUri,
+                        contentDescription = "Album artwork for ${track.album}",
+                        modifier = Modifier.size(48.dp).background(SurfaceDark, RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(track.artist, color = SecondaryText, fontSize = 13.sp, maxLines = 1)
@@ -295,7 +309,7 @@ private fun TrackList(
 }
 
 @Composable
-private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear: () -> Unit) {
+private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onOpen: () -> Unit, onClear: () -> Unit) {
     var isPlaying by remember { mutableStateOf(controller?.isPlaying == true) }
     var positionMs by remember { mutableLongStateOf(0L) }
     val durationMs = track.durationMs.coerceAtLeast(1L)
@@ -311,8 +325,13 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear:
             .background(SurfaceDark, RoundedCornerShape(16.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Album, null, tint = Lime, modifier = Modifier.size(30.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        AsyncImage(
+            model = track.artworkUri,
+            contentDescription = "Album artwork",
+            modifier = Modifier.size(42.dp).clickable(onClick = onOpen),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp).clickable(onClick = onOpen)) {
             Text(track.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             Text(track.artist, color = SecondaryText, fontSize = 12.sp, maxLines = 1)
         }
@@ -337,6 +356,96 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear:
         valueRange = 0f..durationMs.toFloat(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(18.dp)
     )
+}
+
+
+@Composable
+private fun FullPlayerDialog(
+    track: AudioTrack,
+    controller: MediaController?,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var isPlaying by remember { mutableStateOf(controller?.isPlaying == true) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
+
+    LaunchedEffect(controller, track.id) {
+        while (true) {
+            isPlaying = controller?.isPlaying == true
+            val liveDuration = controller?.duration ?: track.durationMs
+            if (liveDuration > 0L && liveDuration != androidx.media3.common.C.TIME_UNSET) durationMs = liveDuration
+            positionMs = (controller?.currentPosition ?: 0L).coerceIn(0L, durationMs)
+            kotlinx.coroutines.delay(500)
+        }
+    }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.fillMaxSize().background(Background).padding(horizontal = 24.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.KeyboardArrowDown, "Close player", tint = Color.White) }
+                Spacer(Modifier.weight(1f))
+                Text("NOW PLAYING", color = SecondaryText, fontSize = 11.sp, letterSpacing = 2.sp)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Toggle favourite", tint = Lime)
+                }
+            }
+            AsyncImage(
+                model = track.artworkUri,
+                contentDescription = "Album artwork for \${track.album}",
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).background(SurfaceDark, RoundedCornerShape(24.dp)),
+                contentScale = ContentScale.Crop
+            )
+            Column(Modifier.fillMaxWidth()) {
+                Text(track.title, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(track.artist, color = SecondaryText, fontSize = 16.sp)
+                Text(track.album, color = SecondaryText, fontSize = 13.sp)
+            }
+            Column(Modifier.fillMaxWidth()) {
+                Slider(
+                    value = positionMs.toFloat(),
+                    onValueChange = { positionMs = it.toLong() },
+                    onValueChangeFinished = { controller?.seekTo(positionMs) },
+                    valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat()
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatTime(positionMs), color = SecondaryText, fontSize = 12.sp)
+                    Text(formatTime(durationMs), color = SecondaryText, fontSize = 12.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
+                    Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                FilledIconButton(
+                    onClick = {
+                        controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                        isPlaying = controller?.isPlaying == true
+                    },
+                    modifier = Modifier.size(68.dp)
+                ) {
+                    Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play or pause", modifier = Modifier.size(36.dp))
+                }
+                IconButton(onClick = { controller?.seekToNextMediaItem() }) {
+                    Icon(Icons.Default.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds.coerceAtLeast(0L) / 1000L).toInt()
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
 
 private fun playTrack(controller: MediaController?, track: AudioTrack, queue: List<AudioTrack>) {
