@@ -297,9 +297,12 @@ private fun TrackList(
 @Composable
 private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear: () -> Unit) {
     var isPlaying by remember { mutableStateOf(controller?.isPlaying == true) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    val durationMs = track.durationMs.coerceAtLeast(1L)
     LaunchedEffect(controller) {
         while (true) {
             isPlaying = controller?.isPlaying == true
+            positionMs = (controller?.currentPosition ?: 0L).coerceIn(0L, durationMs)
             kotlinx.coroutines.delay(500)
         }
     }
@@ -327,6 +330,13 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onClear:
         }
         IconButton(onClick = onClear) { Icon(Icons.Default.Close, null, tint = SecondaryText) }
     }
+    Slider(
+        value = positionMs.toFloat(),
+        onValueChange = { positionMs = it.toLong() },
+        onValueChangeFinished = { controller?.seekTo(positionMs) },
+        valueRange = 0f..durationMs.toFloat(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(18.dp)
+    )
 }
 
 private fun playTrack(controller: MediaController?, track: AudioTrack, queue: List<AudioTrack>) {
