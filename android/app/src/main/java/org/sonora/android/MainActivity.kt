@@ -126,6 +126,9 @@ private fun SonoraScreen(
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var showAddSongs by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var showRenamePlaylist by remember { mutableStateOf(false) }
+    var renamePlaylistName by remember { mutableStateOf("") }
+    var playlistMenuFor by remember { mutableStateOf<String?>(null) }
     var playlistRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
@@ -152,6 +155,32 @@ private fun SonoraScreen(
         val ids = preferences.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
         ids.add(track.id.toString())
         preferences.edit().putStringSet(key, ids).apply()
+        playlistRevision++
+    }
+    fun renamePlaylist(oldName: String) {
+        val newName = renamePlaylistName.trim()
+        if (newName.isNotEmpty() && newName != oldName && newName !in playlistNames) {
+            val ids = preferences.getStringSet("playlist_" + oldName, emptySet())?.toSet() ?: emptySet()
+            preferences.edit()
+                .remove("playlist_" + oldName)
+                .putStringSet("playlist_" + newName, ids)
+                .putStringSet("playlist_names", (playlistNames - oldName) + newName)
+                .apply()
+            playlistNames = (playlistNames - oldName) + newName
+            if (activePlaylist == oldName) activePlaylist = newName
+            playlistRevision++
+        }
+        showRenamePlaylist = false
+        renamePlaylistName = ""
+    }
+    fun deletePlaylist(name: String) {
+        preferences.edit()
+            .remove("playlist_" + name)
+            .putStringSet("playlist_names", playlistNames - name)
+            .apply()
+        playlistNames = playlistNames - name
+        if (activePlaylist == name) activePlaylist = null
+        playlistMenuFor = null
         playlistRevision++
     }
     val controller = controllerProvider()
@@ -342,12 +371,36 @@ private fun SonoraScreen(
                                 items(playlistNames.sorted()) { name ->
                                     Row(
                                         Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(14.dp))
-                                            .clickable { activePlaylist = name }.padding(16.dp),
+                                            .clickable { activePlaylist = name }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(Icons.Default.QueueMusic, null, tint = Lime)
                                         Text(name, modifier = Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
                                         Icon(Icons.Default.ChevronRight, null, tint = SecondaryText)
+                                        Box {
+                                            IconButton(onClick = { playlistMenuFor = name }) {
+                                                Icon(Icons.Default.MoreVert, "Playlist options", tint = SecondaryText)
+                                            }
+                                            DropdownMenu(
+                                                expanded = playlistMenuFor == name,
+                                                onDismissRequest = { playlistMenuFor = null }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Rename") },
+                                                    onClick = {
+                                                        playlistMenuFor = null
+                                                        renamePlaylistName = name
+                                                        showRenamePlaylist = true
+                                                    },
+                                                    leadingIcon = { Icon(Icons.Default.Edit, null) }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Delete") },
+                                                    onClick = { deletePlaylist(name) },
+                                                    leadingIcon = { Icon(Icons.Default.Delete, null) }
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -392,6 +445,30 @@ private fun SonoraScreen(
                 }
             }
         }
+    }
+    if (showRenamePlaylist) {
+        AlertDialog(
+            onDismissRequest = { showRenamePlaylist = false },
+            title = { Text("Rename playlist") },
+            text = {
+                OutlinedTextField(
+                    value = renamePlaylistName,
+                    onValueChange = { renamePlaylistName = it },
+                    label = { Text("New playlist name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { activePlaylist?.let { renamePlaylist(it) } ?: run {
+                        val target = playlistNames.firstOrNull { it == renamePlaylistName }
+                        if (target != null) renamePlaylist(target) else showRenamePlaylist = false
+                    } },
+                    enabled = renamePlaylistName.isNotBlank()
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showRenamePlaylist = false }) { Text("Cancel") } }
+        )
     }
     if (showCreatePlaylist) {
         AlertDialog(
