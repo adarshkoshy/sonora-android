@@ -149,3 +149,40 @@ Echo's `AI_POLICY.md` asks contributors to disclose AI usage in PRs/issues and t
 ## Current state
 
 This is a feasibility and design document only. Sonora does **not** yet load Echo extensions, execute third-party extension code, or provide Echo-powered online playback. Mornye compatibility remains a separate ecosystem adapter; shared permission and playback boundaries should be reused, but repository formats and plugin ABIs must remain distinct.
+
+
+## Working Android fork target: echo-nightly
+
+The concrete compatibility reference is now the working Android fork:
+
+- Repository: https://github.com/itsmechinmoy/echo-nightly
+- Default branch: `main`
+- Inspected commit: `f210820680cd5e7bdcb383e3daab3fa2c06b71e0`
+- Parent repository: https://github.com/brahmkshatriya/echo
+
+The inspected fork retains the legacy Android extension API and implementation paths, including:
+
+- `common` module with `MusicExtension`, `Track`, `Streamable`, `NetworkRequest` and provider/client contracts.
+- Android extension discovery and package parsing in `ExtensionParser`.
+- APK class loading through `DexLoader` / `DexClassLoader`.
+- Media3 integration through `StreamableResolver`, `StreamableDataSource` and raw stream handling.
+
+This is a more useful target than assuming the newer Compose Multiplatform rewrite has the same ABI. Sonora's adapter work is pinned to the inspected legacy Android contract for now; it is not a promise of compatibility with future Echo ABIs.
+
+### Sonora implementation status
+
+The first clean-room adapter foundation now exists under `android/app/src/main/java/org/sonora/android/echo`:
+
+- Provider-namespaced remote track identity, kept separate from local MediaStore `AudioTrack` IDs.
+- Typed progressive, HLS and DASH source kinds.
+- HTTP request metadata preserving URL, method, body and per-candidate headers.
+- Validation for HTTPS, exact approved host, default HTTPS port, URL user-info/fragments, bounded headers/body and header injection.
+- Unit tests for source metadata, request bodies and rejected inputs.
+
+Raw Echo byte-stream providers are deliberately not mapped yet because their suspendable position/length contract needs a dedicated seekable Media3 bridge. Redirect destination enforcement is also still pending in the eventual Media3 data-source layer; URL validation at mapping time is not sufficient on its own.
+
+### Runtime boundary decision
+
+The fork's current `ExtensionParser.loadFrom` creates a `DexLoader` and instantiates extension classes with `DexClassLoader` in the host app process. This is not an isolated or sandboxed execution boundary. Sonora does not copy or invoke this loader. Generic third-party Echo APK execution remains disabled pending a device-verified IPC/isolated-worker design and license/dependency review.
+
+No Echo extension APK is installed or executed by this adapter foundation, and online playback is not yet end-to-end.
