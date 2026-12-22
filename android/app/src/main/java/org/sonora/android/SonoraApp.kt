@@ -529,7 +529,13 @@ private fun SonoraLibrary(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}",
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            color = SonoraMuted,
+            fontSize = 10.sp
+        )
         when (section) {
             SonoraLibrarySection.Songs -> {
                 Text("${tracks.size} songs", color = SonoraMuted, fontSize = 12.sp)
