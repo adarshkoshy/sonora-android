@@ -88,8 +88,8 @@ class M3uMediaStoreResolver(context: Context) {
             resolver.query(
                 collection,
                 projection,
-                "${MediaStore.Audio.Media._ID} IN (${trackIds.joinToString(",") { "?" }})",
-                trackIds.map(Long::toString).toTypedArray(),
+                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                null,
                 null
             )?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
@@ -98,6 +98,7 @@ class M3uMediaStoreResolver(context: Context) {
                 val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
+                    if (id !in trackIds) continue
                     val name = cursor.getString(nameColumn).orEmpty()
                     val relative = if (relativeColumn >= 0) cursor.getString(relativeColumn).orEmpty() else ""
                     val data = if (dataColumn >= 0) cursor.getString(dataColumn).orEmpty() else ""
