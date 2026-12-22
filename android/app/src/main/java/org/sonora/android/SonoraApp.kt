@@ -239,9 +239,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     val libraryScope = rememberCoroutineScope()
     var mediaStoreRefresh by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(context, hasPermission) {
-        if (playlistMessage != null) {
-            Text(playlistMessage, color = SonoraMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
-        }
         if (!hasPermission) {
             onDispose { mediaStoreRefresh?.cancel() }
         } else {
@@ -723,6 +720,9 @@ private fun SonoraLibrary(
                 }
             }
         )
+        if (playlistMessage != null) {
+            Text(playlistMessage, color = SonoraMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
         if (!hasPermission) {
             SonoraEmptyState("Music access needed", "Allow audio access to see your local library.", Icons.Rounded.LibraryMusic)
             return@Column
