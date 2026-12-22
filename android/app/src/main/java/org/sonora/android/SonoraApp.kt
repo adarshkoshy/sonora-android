@@ -86,25 +86,32 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     val lyricsRepository = remember { LocalLyricsRepository(context) }
     var lyrics by remember { mutableStateOf<List<TimedLyricLine>>(emptyList()) }
     var lyricsMessage by remember { mutableStateOf<String?>(null) }
+    var lyricsPickerTrackId by remember { mutableStateOf<Long?>(null) }
     val lyricsScope = rememberCoroutineScope()
     val lyricsPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         val documentUri = result.data?.data
-        val trackId = selected?.id
+        val trackId = lyricsPickerTrackId
+        lyricsPickerTrackId = null
         if (result.resultCode == android.app.Activity.RESULT_OK && documentUri != null && trackId != null) {
             val flags = result.data?.flags ?: 0
             if (lyricsRepository.associate(trackId, documentUri, flags)) {
                 lyricsMessage = null
-                lyricsScope.launch { lyrics = lyricsRepository.load(trackId).orEmpty() }
+                lyricsScope.launch {
+                    val loadedLyrics = lyricsRepository.load(trackId).orEmpty()
+                    if (selected?.id == trackId) lyrics = loadedLyrics
+                }
             } else {
                 lyricsMessage = "Could not keep access to that document. Choose it again from a document provider."
-                lyrics = emptyList()
+                if (selected?.id == trackId) lyrics = emptyList()
             }
         }
     }
 
     fun chooseLyrics() {
+        val trackId = selected?.id ?: return
+        lyricsPickerTrackId = trackId
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
