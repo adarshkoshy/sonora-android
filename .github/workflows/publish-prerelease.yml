@@ -37,11 +37,11 @@ jobs:
       - name: Verify APK and source identity
         env:
           EXPECTED_VERSION_CODE: ${{ github.run_number }}
-          EXPECTED_VERSION_NAME: 0.1.0+${{ github.run_number }}-${{ github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ github.sha }}"
           APK=android/app/build/outputs/apk/debug/app-debug.apk
+          EXPECTED_VERSION_NAME="0.1.0+${EXPECTED_VERSION_CODE}-${GITHUB_SHA:0:7}"
           BADGING="$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging "$APK")"
           echo "$BADGING" | grep -F "package: name='org.sonora.android' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
           for symbol in SonoraAppKt SonoraThemeKt SonoraComponentsKt; do
