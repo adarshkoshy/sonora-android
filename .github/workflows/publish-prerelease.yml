@@ -3,6 +3,7 @@ name: Publish Android debug pre-release
 on:
   push:
     paths:
+      - "android/**"
       - ".github/workflows/publish-prerelease.yml"
   workflow_dispatch:
 
