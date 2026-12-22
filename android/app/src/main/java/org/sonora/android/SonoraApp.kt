@@ -291,25 +291,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
 }
 
 @Composable
-private fun SonoraPageHeader(
-    eyebrow: String,
-    title: String,
-    trailing: @Composable RowScope.() -> Unit = {}
-) {
-    Column(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("sonora", color = SonoraInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
-            Spacer(Modifier.weight(1f))
-            trailing()
-        }
-        Spacer(Modifier.height(24.dp))
-        Text(eyebrow.uppercase(), color = SonoraMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.8.sp)
-        Spacer(Modifier.height(5.dp))
-        Text(title, color = SonoraInk, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.1).sp)
-    }
-}
-
-@Composable
 private fun SonoraHome(
     tracks: List<AudioTrack>,
     hasPermission: Boolean,
