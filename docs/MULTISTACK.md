@@ -45,8 +45,12 @@ Implemented:
 - Strict configured-origin CORS and a stable 404 error envelope.
 - API app factory and automated HTTP-level tests.
 
+Implemented:
+- PostgreSQL connection-pool factory and transactional, advisory-lock-protected migration runner.
+- Initial persistence schema for accounts, hashed session-token records, revocable devices, playlists, playlist tracks, and sync cursors.
+
 Not implemented yet:
-- User authentication, database persistence, provider account sync, playlist APIs, device registration, remote playback commands, or production deployment.
+- User authentication/session issuance, provider account sync, playlist APIs, device-registration endpoints, remote playback commands, or production deployment. The database schema is present, but no live PostgreSQL integration has been exercised in CI.
 - A connected React music library or playback experience.
 
 ## Local development
