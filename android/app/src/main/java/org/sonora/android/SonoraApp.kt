@@ -853,6 +853,28 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                             Text(track.title, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                             Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
                         }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(
+                                enabled = index > (controller?.currentMediaItemIndex ?: 0),
+                                onClick = {
+                                    controller?.moveMediaItem(index, index - 1)
+                                    revision++
+                                },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, "Move up", tint = SonoraMuted)
+                            }
+                            IconButton(
+                                enabled = index < (controller?.mediaItemCount ?: 0) - 1,
+                                onClick = {
+                                    controller?.moveMediaItem(index, index + 1)
+                                    revision++
+                                },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, "Move down", tint = SonoraMuted)
+                            }
+                        }
                         IconButton(onClick = { controller?.removeMediaItem(index); revision++ }) {
                             Icon(Icons.Rounded.Close, "Remove", tint = SonoraMuted)
                         }
