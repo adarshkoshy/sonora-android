@@ -509,6 +509,7 @@ private fun SonoraScreen(
         FullPlayerDialog(
             track = selected!!,
             controller = controller,
+            libraryTracks = tracks,
             isFavorite = selected!!.id.toString() in favoriteIds,
             onToggleFavorite = { toggleFavorite(selected!!) },
             onDismiss = { showFullPlayer = false }
@@ -628,6 +629,7 @@ private fun MiniPlayer(track: AudioTrack, controller: MediaController?, onOpen: 
 private fun FullPlayerDialog(
     track: AudioTrack,
     controller: MediaController?,
+    libraryTracks: List<AudioTrack>,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onDismiss: () -> Unit
@@ -637,12 +639,15 @@ private fun FullPlayerDialog(
     var durationMs by remember { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
     var shuffleEnabled by remember { mutableStateOf(controller?.shuffleModeEnabled == true) }
     var repeatMode by remember { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    var showQueue by remember { mutableStateOf(false) }
+    var queueRevision by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(controller, track.id) {
         while (true) {
             isPlaying = controller?.isPlaying == true
             shuffleEnabled = controller?.shuffleModeEnabled == true
             repeatMode = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
+            queueRevision++
             val liveDuration = controller?.duration ?: track.durationMs
             if (liveDuration > 0L && liveDuration != androidx.media3.common.C.TIME_UNSET) durationMs = liveDuration
             positionMs = (controller?.currentPosition ?: 0L).coerceIn(0L, durationMs)
@@ -664,6 +669,9 @@ private fun FullPlayerDialog(
                 Spacer(Modifier.weight(1f))
                 Text("NOW PLAYING", color = SecondaryText, fontSize = 11.sp, letterSpacing = 2.sp)
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = { showQueue = true }) {
+                    Icon(Icons.Default.QueueMusic, "Open playback queue", tint = Lime)
+                }
                 IconButton(onClick = onToggleFavorite) {
                     Icon(if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Toggle favourite", tint = Lime)
                 }
@@ -733,6 +741,41 @@ private fun FullPlayerDialog(
                 }
             }
         }
+    }
+    if (showQueue) {
+        val queueItems = remember(controller, queueRevision, libraryTracks) {
+            (0 until (controller?.mediaItemCount ?: 0)).mapNotNull { index ->
+                val mediaId = controller?.getMediaItemAt(index)?.mediaId
+                val queuedTrack = libraryTracks.firstOrNull { it.id.toString() == mediaId }
+                queuedTrack?.let { Triple(index, it, index == controller?.currentMediaItemIndex) }
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showQueue = false },
+            title = { Text("Playback queue") },
+            text = {
+                if (queueItems.isEmpty()) Text("The queue is empty.", color = SecondaryText)
+                else LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(queueItems, key = { it.first }) { (index, queuedTrack, isCurrent) ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            controller?.seekToMediaItem(index)
+                            controller?.play()
+                            showQueue = false
+                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (isCurrent) Icons.Default.Equalizer else Icons.Default.MusicNote, null, tint = if (isCurrent) Lime else SecondaryText)
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(queuedTrack.title, maxLines = 1, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal)
+                                Text(queuedTrack.artist, color = SecondaryText, fontSize = 12.sp, maxLines = 1)
+                            }
+                            IconButton(onClick = { controller?.removeMediaItem(index); queueRevision++ }) {
+                                Icon(Icons.Default.Close, "Remove from queue", tint = SecondaryText)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showQueue = false }) { Text("Done") } }
+        )
     }
 }
 
