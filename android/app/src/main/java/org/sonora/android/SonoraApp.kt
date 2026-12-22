@@ -1,9 +1,12 @@
 package org.sonora.android
 
 import android.content.Context
+import android.content.Intent
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,6 +83,41 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var createPlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistForTrack by remember { mutableStateOf<AudioTrack?>(null) }
+    val lyricsRepository = remember { LocalLyricsRepository(context) }
+    var lyrics by remember { mutableStateOf<List<TimedLyricLine>>(emptyList()) }
+    var lyricsMessage by remember { mutableStateOf<String?>(null) }
+    val lyricsScope = rememberCoroutineScope()
+    val lyricsPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val documentUri = result.data?.data
+        val trackId = selected?.id
+        if (result.resultCode == android.app.Activity.RESULT_OK && documentUri != null && trackId != null) {
+            val flags = result.data?.flags ?: 0
+            if (lyricsRepository.associate(trackId, documentUri, flags)) {
+                lyricsMessage = null
+                lyricsScope.launch { lyrics = lyricsRepository.load(trackId).orEmpty() }
+            } else {
+                lyricsMessage = "Could not keep access to that document. Choose it again from a document provider."
+                lyrics = emptyList()
+            }
+        }
+    }
+
+    fun chooseLyrics() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        lyricsPicker.launch(intent)
+    }
+
+    LaunchedEffect(selected?.id) {
+        val trackId = selected?.id
+        lyrics = if (trackId == null) emptyList() else lyricsRepository.load(trackId).orEmpty()
+        lyricsMessage = null
+    }
 
     LaunchedEffect(hasPermission) {
         if (hasPermission) tracks = AudioLibrary.load(context)
@@ -269,7 +307,10 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             isFavorite = selected!!.id.toString() in favoriteIds,
             onToggleFavorite = { toggleFavorite(selected!!) },
             onClose = { showPlayer = false },
-            onQueue = { showQueue = true }
+            onQueue = { showQueue = true },
+            lyrics = lyrics,
+            lyricsMessage = lyricsMessage,
+            onChooseLyrics = ::chooseLyrics
         )
     }
     if (showQueue) {
@@ -747,7 +788,10 @@ private fun SonoraNowPlaying(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onClose: () -> Unit,
-    onQueue: () -> Unit
+    onQueue: () -> Unit,
+    lyrics: List<TimedLyricLine>,
+    lyricsMessage: String?,
+    onChooseLyrics: () -> Unit
 ) {
     var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
     var position by remember(controller, track.id) { mutableLongStateOf(0L) }
@@ -868,6 +912,52 @@ private fun SonoraNowPlaying(
                 )
                 Text(track.artist, fontSize = 15.sp, color = SonoraMuted, maxLines = 1)
                 Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(SonoraPanel).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("LYRICS", color = SonoraMuted, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                        Text(
+                            if (lyrics.isEmpty()) "Add timed lyrics" else "Synced lyrics",
+                            color = SonoraInk,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    TextButton(onClick = onChooseLyrics) {
+                        Text(if (lyrics.isEmpty()) "Choose .lrc" else "Replace")
+                    }
+                }
+                if (lyricsMessage != null) {
+                    Text(lyricsMessage, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                } else if (lyrics.isEmpty()) {
+                    Text(
+                        "Select an LRC file for this track. Lyrics follow the playback position.",
+                        color = SonoraMuted,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    val activeIndex = lyrics.indexOfLast { it.timeMs <= position }
+                    val visibleLines = (activeIndex - 1..activeIndex + 2)
+                        .filter { it in lyrics.indices }
+                    if (visibleLines.isEmpty()) {
+                        Text(lyrics.first().text, color = SonoraMuted, fontSize = 15.sp)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            visibleLines.forEach { index ->
+                                Text(
+                                    lyrics[index].text,
+                                    color = if (index == activeIndex) SonoraInk else SonoraMuted,
+                                    fontSize = if (index == activeIndex) 17.sp else 14.sp,
+                                    fontWeight = if (index == activeIndex) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
             }
             Column {
                 Slider(
