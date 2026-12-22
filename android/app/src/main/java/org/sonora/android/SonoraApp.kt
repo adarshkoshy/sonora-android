@@ -60,7 +60,7 @@ private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 private val SonoraAccent = SonoraColors.Accent
 
-private enum class SonoraDestination { Home, Search, Library, Settings }
+private enum class SonoraDestination { Home, Search, Library }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -203,7 +203,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         favorites = favoriteIds,
                         onPlay = { start(it) },
                         onOpenLibrary = { destination = SonoraDestination.Library },
-                        onOpenSettings = { destination = SonoraDestination.Settings },
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it }
                     )
@@ -239,11 +238,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it },
                         preferences = preferences
-                    )
-                    SonoraDestination.Settings -> SonoraSettings(
-                        hasPermission = hasPermission,
-                        trackCount = tracks.size,
-                        onBack = { destination = SonoraDestination.Home }
                     )
                 }
             }
@@ -310,7 +304,6 @@ private fun SonoraHome(
     favorites: Set<String>,
     onPlay: (AudioTrack) -> Unit,
     onOpenLibrary: () -> Unit,
-    onOpenSettings: () -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
@@ -324,8 +317,8 @@ private fun SonoraHome(
                 eyebrow = "Your collection",
                 title = "Listen now",
                 trailing = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Tune, "Settings", tint = SonoraMuted)
+                    IconButton(onClick = onOpenLibrary) {
+                        Icon(Icons.Rounded.Tune, "Library", tint = SonoraMuted)
                     }
                 }
             )
@@ -536,13 +529,7 @@ private fun SonoraLibrary(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Build ${BuildConfig.BUILD_NUMBER} · ${BuildConfig.GIT_SHA}",
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            color = SonoraMuted,
-            fontSize = 10.sp
-        )
+        Spacer(Modifier.height(12.dp))
         when (section) {
             SonoraLibrarySection.Songs -> {
                 Text("${tracks.size} songs", color = SonoraMuted, fontSize = 12.sp)
