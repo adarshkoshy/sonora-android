@@ -55,4 +55,24 @@ class MornyePermissionPolicyTest {
         assertNull(review.requests.single { it.id == "device.admin" }.supportedCapability)
         assertFalse(review.unsupported.isEmpty())
     }
+
+    @Test
+    fun networkUrlRequiresHttpsAndExactHost() {
+        val allowed = setOf("api.example.test", "cdn.example.test")
+        assertTrue(MornyeNetworkPolicy.isUrlAllowed("https://api.example.test/v1", allowed))
+        assertTrue(MornyeNetworkPolicy.isUrlAllowed("https://API.EXAMPLE.TEST:443/v1", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("http://api.example.test/v1", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://evil.example.test/v1", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://api.example.test.evil.test/v1", allowed))
+    }
+
+    @Test
+    fun networkUrlRejectsCredentialsNonstandardPortsAndLocalTargets() {
+        val allowed = setOf("api.example.test", "localhost", "127.0.0.1")
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://user:pass@api.example.test/", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://api.example.test:8443/", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://localhost/", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("https://127.0.0.1/", allowed))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed("file:///etc/passwd", allowed))
+    }
 }
