@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { z } from "zod";
 import type { AuthRepository, Device, PublicUser } from "./auth-repository.js";
+import type { CatalogRepository } from "./catalog-repository.js";
 import { createSessionToken, hashPassword, hashSessionToken, verifyPassword } from "./auth-crypto.js";
 
 const environmentSchema = z.object({
@@ -47,14 +48,14 @@ function sendError(reply: FastifyReply, status: number, code: string, message: s
 export async function buildApp(options: SonoraApiOptions = {}): Promise<FastifyInstance> {
   const environment = environmentSchema.parse({ WEB_ORIGIN: options.webOrigin });
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1_048_576 });
-  const repository = options.authRepository;
+  const repository = options.authRepository;\n  const catalog = options.catalogRepository;
 
   app.decorateRequest("authenticatedUser", null);
   app.decorateRequest("sessionTokenHash", null);
 
   await app.register(cors, {
     origin: environment.WEB_ORIGIN,
-    methods: ["GET", "POST", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   });
   await app.register(rateLimit, { global: false });
@@ -177,7 +178,83 @@ export async function buildApp(options: SonoraApiOptions = {}): Promise<FastifyI
     return reply.code(204).send();
   });
 
-  app.setNotFoundHandler((request, reply) =>
+
+  const requireCatalog = (reply: FastifyReply): CatalogRepository | null => {
+    if (!catalog) {
+      sendError(reply, 503, "CATALOG_UNAVAILABLE", "Catalog storage is not configured");
+      return null;
+    }
+    return catalog;
+  };
+
+  app.get("/api/v1/playlists", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    return reply.send({ playlists: await repo.listPlaylists(request.authenticatedUser.id) });
+  });
+
+  app.post("/api/v1/playlists", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    const parsed = playlistSchema.safeParse(request.body);
+    if (!parsed.success) return sendError(reply, 400, "VALIDATION_ERROR", "Playlist details are invalid");
+    const playlist = await repo.createPlaylist(
+      request.authenticatedUser.id, parsed.data.title, parsed.data.description ?? null,
+    );
+    return reply.code(201).send({ playlist });
+  });
+
+  app.get("/api/v1/playlists/:playlistId", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    const params = z.object({ playlistId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return sendError(reply, 400, "VALIDATION_ERROR", "Playlist ID is invalid");
+    const playlist = await repo.getPlaylist(request.authenticatedUser.id, params.data.playlistId);
+    if (!playlist) return sendError(reply, 404, "PLAYLIST_NOT_FOUND", "Playlist does not exist");
+    return reply.send({ playlist });
+  });
+
+  app.put("/api/v1/playlists/:playlistId/tracks", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    const params = z.object({ playlistId: z.string().uuid() }).safeParse(request.params);
+    const parsed = playlistTracksSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) {
+      return sendError(reply, 400, "VALIDATION_ERROR", "Playlist tracks are invalid");
+    }
+    const playlist = await repo.replacePlaylistTracks(
+      request.authenticatedUser.id, params.data.playlistId, parsed.data.tracks,
+    );
+    if (!playlist) return sendError(reply, 404, "PLAYLIST_NOT_FOUND", "Playlist does not exist");
+    return reply.send({ playlist });
+  });
+
+  app.get("/api/v1/sync/cursors/:scope", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    const params = z.object({ scope: z.string().trim().min(1).max(120) }).safeParse(request.params);
+    if (!params.success) return sendError(reply, 400, "VALIDATION_ERROR", "Sync scope is invalid");
+    return reply.send({ sync: await repo.getSyncCursor(request.authenticatedUser.id, params.data.scope) });
+  });
+
+  app.put("/api/v1/sync/cursors/:scope", { preHandler: authenticate }, async (request, reply) => {
+    if (!request.authenticatedUser) return;
+    const repo = requireCatalog(reply);
+    if (!repo) return;
+    const params = z.object({ scope: z.string().trim().min(1).max(120) }).safeParse(request.params);
+    const parsed = syncCursorSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) {
+      return sendError(reply, 400, "VALIDATION_ERROR", "Sync cursor is invalid");
+    }
+    const sync = await repo.putSyncCursor(request.authenticatedUser.id, params.data.scope, parsed.data.cursor);
+    return reply.send({ sync });
+  });
+\n  app.setNotFoundHandler((request, reply) =>
     reply.code(404).send({
       error: {
         code: "NOT_FOUND",
