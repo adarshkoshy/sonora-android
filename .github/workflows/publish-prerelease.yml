@@ -25,11 +25,34 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Restore stable debug signing key
+        working-directory: android/app
+        run: base64 --decode sonora-debug.keystore.b64 > sonora-debug.keystore
+      - name: Run Android unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
-      - name: Prepare APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonora-debug.apk
+      - name: Verify APK and source identity
+        env:
+          EXPECTED_VERSION_CODE: ${{ github.run_number }}
+          EXPECTED_VERSION_NAME: 0.1.0+${{ github.run_number }}-${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          BADGING="$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='org.sonora.android' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
+          for symbol in SonoraAppKt SonoraThemeKt SonoraComponentsKt; do
+            if ! (for dex in $(unzip -Z1 "$APK" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$APK" "$dex"; done | strings | grep -q "$symbol"); then
+              echo "Missing expected UI class: $symbol" >&2
+              exit 1
+            fi
+          done
+          cp "$APK" Sonora-debug.apk
+          sha256sum Sonora-debug.apk > Sonora-debug.apk.sha256
+          echo "BUILD_TAG=debug-build-${{ github.run_number }}-${{ github.sha }}" >> "$GITHUB_ENV"
       - name: Publish GitHub pre-release
         uses: softprops/action-gh-release@v2
         with:
@@ -38,4 +61,15 @@ jobs:
           name: Sonora Android Debug Build ${{ github.run_number }}
           prerelease: true
           generate_release_notes: true
-          files: Sonora-debug.apk
+          files: |
+            Sonora-debug.apk
+            Sonora-debug.apk.sha256
+      - name: Verify release tag resolves to source commit
+        run: |
+          set -euo pipefail
+          git fetch origin "refs/tags/$BUILD_TAG:refs/tags/$BUILD_TAG"
+          TAG_SHA="$(git rev-parse "$BUILD_TAG^{commit}")"
+          echo "tag=$BUILD_TAG"
+          echo "tag_commit=$TAG_SHA"
+          echo "source_commit=${{ github.sha }}"
+          test "$TAG_SHA" = "${{ github.sha }}"
