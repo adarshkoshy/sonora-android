@@ -18,3 +18,10 @@ Android and React use the same /api/v1 account and device endpoints.
 - Wire the client methods into the existing account/settings UI without changing its visual design.
 - Add end-to-end tests against a deployed HTTPS API.
 - Android local playback remains independent of account/API availability.
+
+
+## UI integration points (no visual changes included)
+
+- Android: `MainActivity` provides `SonoraAccountViewModel` to `SonoraApp`. Existing Compose account/settings destinations can observe `accountViewModel.state.collectAsState()` and call `signIn`, `register`, `refreshAccount`, `refreshDevices`, `registerCurrentDevice`, `revokeDevice`, and `signOut`. The ViewModel restores an existing encrypted session on app launch.
+- React: `SonoraAuthProvider` is mounted in `main.tsx`. Existing screens can call `useSonoraAuth()` for user, device list, loading/error state, and login/register/logout/device actions.
+- No new account/settings screen or visual styling is introduced by this engineering change. The existing UI workstream retains ownership of screen layout and presentation.
