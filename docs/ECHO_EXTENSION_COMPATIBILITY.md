@@ -176,13 +176,15 @@ The first clean-room adapter foundation now exists under `android/app/src/main/j
 - Provider-namespaced remote track identity, kept separate from local MediaStore `AudioTrack` IDs.
 - Typed progressive, HLS and DASH source kinds.
 - HTTP request metadata preserving URL, method, body and per-candidate headers.
+- A Media3 source factory for progressive, HLS and DASH items, with per-candidate request headers and bounded connection/read timeouts.
+- OkHttp redirects disabled; each Media3 data request is checked against the candidate's original host before candidate-scoped headers are applied.
 - Validation for HTTPS, exact approved host, default HTTPS port, URL user-info/fragments, bounded headers/body and header injection.
 - Unit tests for source metadata, request bodies and rejected inputs.
 
-Raw Echo byte-stream providers are deliberately not mapped yet because their suspendable position/length contract needs a dedicated seekable Media3 bridge. Redirect destination enforcement is also still pending in the eventual Media3 data-source layer; URL validation at mapping time is not sufficient on its own.
+Raw Echo byte-stream providers are deliberately not mapped yet because their suspendable position/length contract needs a dedicated seekable Media3 bridge. Cross-host redirects and manifest references are refused rather than followed with provider credentials; multi-host CDN manifests therefore need an explicit per-host credential policy before they can be supported.
 
 ### Runtime boundary decision
 
 The fork's current `ExtensionParser.loadFrom` creates a `DexLoader` and instantiates extension classes with `DexClassLoader` in the host app process. This is not an isolated or sandboxed execution boundary. Sonora does not copy or invoke this loader. Generic third-party Echo APK execution remains disabled pending a device-verified IPC/isolated-worker design and license/dependency review.
 
-No Echo extension APK is installed or executed by this adapter foundation, and online playback is not yet end-to-end.
+No Echo extension APK is installed or executed by this adapter foundation. The Media3 source factory is now connected to the service-owned player through a service API, but no extension discovery-to-playback path or physical-device online playback validation is complete.
