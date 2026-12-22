@@ -37,7 +37,7 @@ export function createSonoraApi(baseUrl = import.meta.env.VITE_SONORA_API_URL ??
       return session.user;
     },
     async login(input: { email: string; password: string }) {
-      const session = await request<SonoraSession>("/auth/login", { method: "POST, body: JSON.stringify(input) }, false);
+      const session = await request<SonoraSession>("/auth/login", { method: "POST", body: JSON.stringify(input) }, false);
       accessToken = session.accessToken;
       return session.user;
     },
