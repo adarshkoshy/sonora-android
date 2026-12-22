@@ -41,6 +41,66 @@ class NavidromeClient(
         )
     }
 
+    suspend fun browseArtists(): ProviderResult<List<RemoteArtist>> =
+        request("getArtists") { response ->
+            val indices = response.optJSONObject("artists")?.optJSONArray("index") ?: JSONArray()
+            buildList {
+                for (i in 0 until indices.length()) {
+                    val artists = indices.optJSONObject(i)?.optJSONArray("artist") ?: continue
+                    for (j in 0 until artists.length()) {
+                        val artist = artists.optJSONObject(j) ?: continue
+                        val id = artist.optString("id").takeIf(String::isNotBlank) ?: continue
+                        add(RemoteArtist(id, artist.optString("name", "Unknown artist"),
+                            artist.optInt("albumCount").takeIf { it > 0 }))
+                    }
+                }
+            }
+        }
+
+    suspend fun browseAlbums(
+        type: String = "alphabeticalByName",
+        size: Int = 50,
+        offset: Int = 0
+    ): ProviderResult<List<RemoteAlbum>> {
+        val supportedTypes = setOf("random", "newest", "highest", "frequent", "recent",
+            "alphabeticalByName", "alphabeticalByArtist", "byYear", "byGenre")
+        if (type !in supportedTypes || size !in 1..500 || offset < 0)
+            return ProviderResult.Failure(ProviderError.InvalidConfiguration("Invalid album browse options"))
+        return request("getAlbumList2", mapOf("type" to type, "size" to size.toString(),
+            "offset" to offset.toString())) { response ->
+            val albums = response.optJSONObject("albumList2")?.optJSONArray("album") ?: JSONArray()
+            buildList {
+                for (i in 0 until albums.length()) {
+                    val album = albums.optJSONObject(i) ?: continue
+                    val id = album.optString("id").takeIf(String::isNotBlank) ?: continue
+                    add(RemoteAlbum(id, album.optString("name", "Unknown album"),
+                        album.optString("artist").takeIf(String::isNotBlank),
+                        album.optInt("songCount").takeIf { it > 0 },
+                        album.optString("coverArt").takeIf(String::isNotBlank)))
+                }
+            }
+        }
+    }
+
+    suspend fun getAlbumSongs(albumId: String): ProviderResult<List<RemoteSong>> {
+        if (albumId.isBlank()) return ProviderResult.Failure(
+            ProviderError.InvalidConfiguration("Album ID cannot be blank"))
+        return request("getAlbum", mapOf("id" to albumId)) { response ->
+            val songs = response.optJSONObject("album")?.optJSONArray("song") ?: JSONArray()
+            buildList {
+                for (i in 0 until songs.length()) {
+                    val song = songs.optJSONObject(i) ?: continue
+                    val id = song.optString("id").takeIf(String::isNotBlank) ?: continue
+                    add(RemoteSong(id, song.optString("title", "Unknown title"),
+                        song.optString("artist").takeIf(String::isNotBlank),
+                        song.optString("album").takeIf(String::isNotBlank),
+                        song.optLong("duration").takeIf { it > 0 },
+                        song.optString("coverArt").takeIf(String::isNotBlank)))
+                }
+            }
+        }
+    }
+
     suspend fun searchSongs(query: String, count: Int = 50, offset: Int = 0): ProviderResult<List<RemoteSong>> {
         if (query.isBlank() || count !in 1..500 || offset < 0)
             return ProviderResult.Failure(ProviderError.InvalidConfiguration("Invalid search query or pagination"))
