@@ -54,12 +54,16 @@ class PlaybackService : MediaSessionService() {
                     if (!SleepTimerPolicy.isValid(durationMs)) {
                         Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                     } else {
-                        sleepTimer.start(durationMs) { player?.pause() }
-                        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        if (player?.mediaItemCount == 0) {
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                        } else {
+                            startPersistedSleepTimer(durationMs)
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
                     }
                 }
                 SleepTimerCommands.CANCEL -> {
-                    sleepTimer.cancel()
+                    cancelSleepTimer(clearPersistedDeadline = true)
                     Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
@@ -89,6 +93,11 @@ class PlaybackService : MediaSessionService() {
         restorePlayerState(exoPlayer)
         exoPlayer.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
+                // Explicit stop / clearing the queue returns ExoPlayer to IDLE.
+                // Pausing remains READY, so a timer continues counting down.
+                if (player.playbackState == Player.STATE_IDLE && sleepTimer.isRunning()) {
+                    cancelSleepTimer(clearPersistedDeadline = true)
+                }
                 persistPlayerState(player as ExoPlayer)
             }
 
@@ -112,6 +121,7 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(sessionActivity)
             .setCallback(sleepTimerCallback)
             .build()
+        restorePersistedSleepTimer()
         handler.postDelayed(savePlaybackState, SAVE_INTERVAL_MS)
     }
 
@@ -134,6 +144,45 @@ class PlaybackService : MediaSessionService() {
         player = null
         mediaSession = null
         super.onDestroy()
+    }
+
+    private fun startPersistedSleepTimer(durationMs: Long) {
+        val deadline = System.currentTimeMillis() + durationMs
+        getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
+            .edit().putLong(SLEEP_TIMER_DEADLINE_KEY, deadline).apply()
+        sleepTimer.start(durationMs) {
+            clearPersistedSleepTimerDeadline()
+            player?.pause()
+        }
+    }
+
+    private fun restorePersistedSleepTimer() {
+        val preferences = getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
+        val deadline = preferences.getLong(SLEEP_TIMER_DEADLINE_KEY, 0L)
+        if (deadline <= 0L) return
+        val remaining = SleepTimerDeadlinePolicy.remainingMs(
+            deadlineEpochMs = deadline,
+            nowEpochMs = System.currentTimeMillis()
+        )
+        if (remaining <= 0L || player?.mediaItemCount == 0) {
+            clearPersistedSleepTimerDeadline()
+            if (remaining <= 0L) player?.pause()
+            return
+        }
+        sleepTimer.start(remaining) {
+            clearPersistedSleepTimerDeadline()
+            player?.pause()
+        }
+    }
+
+    private fun cancelSleepTimer(clearPersistedDeadline: Boolean) {
+        sleepTimer.cancel()
+        if (clearPersistedDeadline) clearPersistedSleepTimerDeadline()
+    }
+
+    private fun clearPersistedSleepTimerDeadline() {
+        getSharedPreferences(SLEEP_TIMER_PREFERENCES, MODE_PRIVATE)
+            .edit().remove(SLEEP_TIMER_DEADLINE_KEY).apply()
     }
 
     private fun persistPlayerState(exoPlayer: ExoPlayer) {
@@ -237,5 +286,7 @@ class PlaybackService : MediaSessionService() {
         const val PREFERENCES_NAME = "sonora_playback"
         const val STATE_KEY = "player_state"
         const val SAVE_INTERVAL_MS = 5_000L
+        const val SLEEP_TIMER_PREFERENCES = "sonora_sleep_timer"
+        const val SLEEP_TIMER_DEADLINE_KEY = "deadline_epoch_ms"
     }
 }
