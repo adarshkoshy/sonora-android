@@ -641,6 +641,7 @@ private fun FullPlayerDialog(
     var repeatMode by remember { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
     var showQueue by remember { mutableStateOf(false) }
     var queueRevision by remember { mutableIntStateOf(0) }
+    var confirmClearQueue by remember { mutableStateOf(false) }
 
     LaunchedEffect(controller, track.id) {
         while (true) {
@@ -752,7 +753,15 @@ private fun FullPlayerDialog(
         }
         AlertDialog(
             onDismissRequest = { showQueue = false },
-            title = { Text("Playback queue") },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Playback queue", modifier = Modifier.weight(1f))
+                    TextButton(
+                        enabled = (controller?.mediaItemCount ?: 0) > 0,
+                        onClick = { confirmClearQueue = true }
+                    ) { Text("Clear") }
+                }
+            },
             text = {
                 if (queueItems.isEmpty()) Text("The queue is empty.", color = SecondaryText)
                 else LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -767,6 +776,18 @@ private fun FullPlayerDialog(
                                 Text(queuedTrack.title, maxLines = 1, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal)
                                 Text(queuedTrack.artist, color = SecondaryText, fontSize = 12.sp, maxLines = 1)
                             }
+                            IconButton(
+                                enabled = index > 0,
+                                onClick = { controller?.moveMediaItem(index, index - 1); queueRevision++ }
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowUp, "Move up", tint = SecondaryText)
+                            }
+                            IconButton(
+                                enabled = index < (controller?.mediaItemCount ?: 0) - 1,
+                                onClick = { controller?.moveMediaItem(index, index + 1); queueRevision++ }
+                            ) {
+                                Icon(Icons.Default.KeyboardArrowDown, "Move down", tint = SecondaryText)
+                            }
                             IconButton(onClick = { controller?.removeMediaItem(index); queueRevision++ }) {
                                 Icon(Icons.Default.Close, "Remove from queue", tint = SecondaryText)
                             }
@@ -775,6 +796,23 @@ private fun FullPlayerDialog(
                 }
             },
             confirmButton = { TextButton(onClick = { showQueue = false }) { Text("Done") } }
+        )
+    }
+    if (confirmClearQueue) {
+        AlertDialog(
+            onDismissRequest = { confirmClearQueue = false },
+            title = { Text("Clear playback queue?") },
+            text = { Text("All queued tracks, including the current track, will be removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller?.clearMediaItems()
+                    queueRevision++
+                    confirmClearQueue = false
+                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearQueue = false }) { Text("Cancel") }
+            }
         )
     }
 }
