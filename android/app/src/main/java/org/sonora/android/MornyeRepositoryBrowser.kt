@@ -449,16 +449,12 @@ internal fun SonoraExtensionsScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    verified.permissions.requests.forEach { request ->
-                        if (request.supportedCapability != null) {
-                            MornyePermissionPolicy.setGranted(
-                                context, extension.id, request.id, pendingGrants[request.id] == true
-                            )
-                            if (request.id == MornyeCapability.NETWORK_REQUEST.permissionId) {
-                                MornyePermissionPolicy.setNetworkHosts(context, extension.id, request.allowedHosts)
-                            }
-                        }
-                    }
+                    MornyePermissionPolicy.replaceGrants(
+                        context = context,
+                        extensionId = extension.id,
+                        review = verified.permissions,
+                        requestedGrants = pendingGrants.toMap()
+                    )
                     reviewTarget = null
                     pendingGrants.clear()
                 }) { Text("Save permissions") }
