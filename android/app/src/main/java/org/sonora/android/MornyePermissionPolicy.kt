@@ -1,6 +1,7 @@
 package org.sonora.android
 
 import android.content.Context
+import java.net.URI
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -57,6 +58,20 @@ internal data class MornyePermissionReview(
 
     val optional: List<MornyePermissionRequest>
         get() = requests.filterNot { it.required }
+}
+
+/** Pure URL gate used by the host bridge; it authorizes but never opens a connection. */
+internal object MornyeNetworkPolicy {
+    fun isUrlAllowed(address: String, allowedHosts: Set<String>): Boolean {
+        val uri = runCatching { URI(address) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.rawUserInfo != null) return false
+        if (uri.port != -1 && uri.port != 443) return false
+        val host = uri.host?.trimEnd('.')?.lowercase() ?: return false
+        if (host.isBlank() || host == "localhost" || !host.contains('.')) return false
+        if (host.matches(Regex("[0-9.]+")) || host.startsWith("[") || host.endsWith(".local")) return false
+        return allowedHosts.any { it.trim().trimEnd('.').equals(host, ignoreCase = true) }
+    }
 }
 
 internal object MornyePermissionPolicy {
@@ -196,12 +211,10 @@ internal object MornyePermissionPolicy {
 
     /** HTTPS-only URL authorization for the future network bridge; performs no request. */
     fun isNetworkUrlAllowed(context: Context, extensionId: String, address: String): Boolean {
-        val uri = runCatching { android.net.Uri.parse(address) }.getOrNull() ?: return false
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
-        if (!uri.userInfo.isNullOrBlank()) return false
-        val host = uri.host ?: return false
-        if (uri.port != -1 && uri.port != 443) return false
-        return isNetworkHostAllowed(context, extensionId, host)
+        if (!isGranted(context, extensionId, MornyeCapability.NETWORK_REQUEST.permissionId)) return false
+        val allowed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getStringSet("hosts:$extensionId", emptySet()).orEmpty()
+        return MornyeNetworkPolicy.isUrlAllowed(address, allowed)
     }
 
     /** Replace all grants from a review, revoking permissions omitted or no longer supported. */
