@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -130,6 +131,7 @@ private fun SonoraScreen(
     var renamePlaylistName by remember { mutableStateOf("") }
     var renameSourceName by remember { mutableStateOf<String?>(null) }
     var playlistMenuFor by remember { mutableStateOf<String?>(null) }
+    var pendingDeletePlaylist by remember { mutableStateOf<String?>(null) }
     var playlistRevision by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE) }
@@ -398,7 +400,7 @@ private fun SonoraScreen(
                                                 )
                                                 DropdownMenuItem(
                                                     text = { Text("Delete") },
-                                                    onClick = { deletePlaylist(name) },
+                                                    onClick = { playlistMenuFor = null; pendingDeletePlaylist = name },
                                                     leadingIcon = { Icon(Icons.Default.Delete, null) }
                                                 )
                                             }
@@ -447,6 +449,22 @@ private fun SonoraScreen(
                 }
             }
         }
+    }
+    if (pendingDeletePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeletePlaylist = null },
+            title = { Text("Delete playlist?") },
+            text = { Text("“${pendingDeletePlaylist}” and its saved track list will be deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeletePlaylist?.let { deletePlaylist(it) }
+                    pendingDeletePlaylist = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeletePlaylist = null }) { Text("Cancel") }
+            }
+        )
     }
     if (showRenamePlaylist) {
         AlertDialog(
@@ -617,10 +635,14 @@ private fun FullPlayerDialog(
     var isPlaying by remember { mutableStateOf(controller?.isPlaying == true) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
+    var shuffleEnabled by remember { mutableStateOf(controller?.shuffleModeEnabled == true) }
+    var repeatMode by remember { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
 
     LaunchedEffect(controller, track.id) {
         while (true) {
             isPlaying = controller?.isPlaying == true
+            shuffleEnabled = controller?.shuffleModeEnabled == true
+            repeatMode = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
             val liveDuration = controller?.duration ?: track.durationMs
             if (liveDuration > 0L && liveDuration != androidx.media3.common.C.TIME_UNSET) durationMs = liveDuration
             positionMs = (controller?.currentPosition ?: 0L).coerceIn(0L, durationMs)
@@ -670,6 +692,30 @@ private fun FullPlayerDialog(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {
+                    controller?.let {
+                        it.shuffleModeEnabled = !it.shuffleModeEnabled
+                        shuffleEnabled = it.shuffleModeEnabled
+                    }
+                }) {
+                    Icon(Icons.Default.Shuffle, "Toggle shuffle", tint = if (shuffleEnabled) Lime else SecondaryText)
+                }
+                IconButton(onClick = {
+                    controller?.let {
+                        it.repeatMode = when (it.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+                            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+                            else -> Player.REPEAT_MODE_OFF
+                        }
+                        repeatMode = it.repeatMode
+                    }
+                }) {
+                    Icon(
+                        if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                        "Change repeat mode",
+                        tint = if (repeatMode == Player.REPEAT_MODE_OFF) SecondaryText else Lime
+                    )
+                }
                 IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
                     Icon(Icons.Default.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(34.dp))
                 }
