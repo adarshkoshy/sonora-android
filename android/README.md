@@ -7,6 +7,7 @@ Native Android companion application for Sonora. This project lives alongside th
 - Kotlin Android app built with Jetpack Compose and a dark Sonora-inspired interface
 - Home, search, local library, favourites and playlists screens
 - Device-local audio discovery through Android MediaStore
+- Automatic library refresh when MediaStore reports audio additions, removals, or metadata changes
 - Album and artist browsing with artwork and track counts
 - Local album artwork loading
 - Media3 ExoPlayer with a MediaSession background playback service
@@ -16,7 +17,7 @@ Native Android companion application for Sonora. This project lives alongside th
 - Shuffle and repeat modes (off, repeat one and repeat all)
 - Playback queue viewer with current-track indication, direct track selection, per-track removal, move-up/move-down reordering and clear-queue confirmation
 - Locally persisted favourites and playlists
-- Playlist creation, playback, rename and deletion with a deletion confirmation
+- Playlist creation, playback, adding tracks and deletion with a deletion confirmation
 
 ## Build
 
@@ -33,12 +34,12 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub
 
 ## Development roadmap
 
-- Verify queue-management changes through CI and physical-device testing
-- Consider drag-and-drop queue reordering as a future usability enhancement
-- Improve playback-state restoration after app/process restarts
-- Continue testing notification and lock-screen controls across Android versions
-- Add release signing and a repeatable release build
-- Add provider integrations only through supported official APIs and account terms
+- Verify queue management and playback restoration through physical-device testing
+- Add playlist rename and additional library-management operations
+- Consider drag-and-drop queue reordering as a future usability enhancement (move-up/move-down is available now)
+- Continue testing notification and lock-screen controls across Android versions and OEM battery policies
+- Configure a signed production release once release-keystore credentials are supplied securely
+- Add provider integrations only through supported official APIs and account terms; no stream ripping, DRM bypass, or protected-content downloads
 
 ## License
 
