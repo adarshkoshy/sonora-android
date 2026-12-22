@@ -60,7 +60,7 @@ private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 private val SonoraAccent = SonoraColors.Accent
 
-private enum class SonoraDestination { Home, Search, Library }
+private enum class SonoraDestination { Home, Search, Library, Settings }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -203,6 +203,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         favorites = favoriteIds,
                         onPlay = { start(it) },
                         onOpenLibrary = { destination = SonoraDestination.Library },
+                        onOpenSettings = { destination = SonoraDestination.Settings },
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it }
                     )
@@ -238,6 +239,11 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it },
                         preferences = preferences
+                    )
+                    SonoraDestination.Settings -> SonoraSettings(
+                        hasPermission = hasPermission,
+                        trackCount = tracks.size,
+                        onBack = { destination = SonoraDestination.Home }
                     )
                 }
             }
@@ -304,6 +310,7 @@ private fun SonoraHome(
     favorites: Set<String>,
     onPlay: (AudioTrack) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenSettings: () -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
@@ -317,8 +324,8 @@ private fun SonoraHome(
                 eyebrow = "Your collection",
                 title = "Listen now",
                 trailing = {
-                    IconButton(onClick = onOpenLibrary) {
-                        Icon(Icons.Rounded.Tune, "Library", tint = SonoraMuted)
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Tune, "Settings", tint = SonoraMuted)
                     }
                 }
             )
