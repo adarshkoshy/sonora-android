@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -42,6 +43,13 @@ class PlaybackService : MediaSessionService() {
         exoPlayer.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 persistPlayerState(player as ExoPlayer)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // Keep the queue recoverable, but don't persist an auto-resume request
+                // for a source/decoder failure that would immediately fail again on restart.
+                exoPlayer.playWhenReady = false
+                persistPlayerState(exoPlayer)
             }
         })
 
