@@ -18,4 +18,19 @@ class PlaybackQueueRestoreTest {
     fun emptyQueueUsesSafeZeroIndex() {
         assertEquals(0, PlaybackQueueRestore.startIndex(emptyList(), savedIndex = 4))
     }
+
+    @Test
+    fun keepsPositionWhenSavedCurrentItemIsRestored() {
+        assertEquals(12_500L, PlaybackQueueRestore.startPosition(listOf(0, 2), 2, 12_500L))
+    }
+
+    @Test
+    fun resetsPositionWhenSavedCurrentItemIsMissing() {
+        assertEquals(0L, PlaybackQueueRestore.startPosition(listOf(0, 2), 1, 12_500L))
+    }
+
+    @Test
+    fun clampsNegativeSavedPositionToZero() {
+        assertEquals(0L, PlaybackQueueRestore.startPosition(listOf(0), 0, -1L))
+    }
 }
