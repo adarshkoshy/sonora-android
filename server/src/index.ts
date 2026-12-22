@@ -26,11 +26,12 @@ app.get("/api/v1/health", async () => ({
   apiVersion: "v1",
 }));
 
-app.setNotFoundHandler((_request, reply) =>
+app.setNotFoundHandler((request, reply) =>
   reply.code(404).send({
     error: {
       code: "NOT_FOUND",
       message: "The requested API route does not exist",
+      requestId: request.id,
     },
   }),
 );
