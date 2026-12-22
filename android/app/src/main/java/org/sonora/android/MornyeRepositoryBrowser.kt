@@ -279,7 +279,6 @@ internal fun SonoraExtensionsScreen() {
     var notice by remember { mutableStateOf<String?>(null) }
     var packageBusy by remember { mutableStateOf<String?>(null) }
     var packageStatus by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var verifiedPackages by remember { mutableStateOf<Map<String, MornyeVerifiedPackage>>(emptyMap()) }
     var reviewTarget by remember { mutableStateOf<Pair<MornyeExtension, MornyeVerifiedPackage>?>(null) }
     val pendingGrants = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
@@ -387,7 +386,6 @@ internal fun SonoraExtensionsScreen() {
                                     scope.launch {
                                         val result = runCatching { withContext(Dispatchers.IO) { MornyeRepositoryClient.downloadAndVerify(extension, context.cacheDir) } }
                                         result.onSuccess { verified ->
-                                            verifiedPackages = verifiedPackages + (extension.id to verified)
                                             packageStatus = packageStatus + (extension.id to "Verified ${verified.name} ${verified.version}; saved in app cache only. Not installed or executed.")
                                             reviewTarget = extension to verified
                                             pendingGrants.clear()
