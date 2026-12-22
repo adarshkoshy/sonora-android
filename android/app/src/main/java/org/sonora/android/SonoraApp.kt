@@ -380,7 +380,7 @@ private fun SonoraHome(
                                 AsyncImage(
                                     model = entry.value.firstOrNull()?.artworkUri,
                                     contentDescription = entry.key,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(SonoraRaised),
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(SonoraCorners.Small)).background(SonoraRaised),
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(Modifier.height(8.dp))
@@ -567,7 +567,7 @@ private fun SonoraLibrary(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(grouped.entries.toList(), key = { it.key }) { entry ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(SonoraCorners.Standard))
                                 .clickable { onPlay(entry.value.first(), entry.value) }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -711,7 +711,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
         }
     }
     Column(
-        Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp).clip(RoundedCornerShape(12.dp))
             .background(SonoraPanel).clickable(onClick = onOpen)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -784,7 +784,7 @@ private fun SonoraNowPlaying(
             AsyncImage(
                 model = track.artworkUri,
                 contentDescription = "Album artwork",
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(SonoraRaised),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(SonoraCorners.Standard)).background(SonoraRaised),
                 contentScale = ContentScale.Crop
             )
             Column {
