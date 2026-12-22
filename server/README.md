@@ -16,3 +16,14 @@ Environment variables:
 - `WEB_ORIGIN` — exact allowed browser origin (default `http://localhost:5173`).
 
 Only the unauthenticated health endpoint exists at this stage. Authentication, persistence, provider access, and remote playback are intentionally not stubbed.
+
+ 
+## PostgreSQL
+
+Set `DATABASE_URL` to a PostgreSQL connection string and apply the initial schema:
+
+```sh
+npm run db:migrate
+```
+
+The migration creates account, hashed-session, revocable-device, playlist, playlist-track, and sync-cursor tables. It does not enable login or expose these resources over HTTP. Do not put database credentials in `VITE_*` variables or commit them.
