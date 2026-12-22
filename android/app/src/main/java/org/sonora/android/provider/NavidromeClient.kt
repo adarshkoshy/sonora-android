@@ -72,6 +72,7 @@ class NavidromeClient(
         val connection = try {
             (URL("$base/rest/$endpoint").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
+                instanceFollowRedirects = false
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 doOutput = true
@@ -120,6 +121,6 @@ class NavidromeClient(
 internal fun normalizeNavidromeBaseUrl(value: String): String? {
     val trimmed = value.trim().trimEnd('/')
     val url = runCatching { URL(trimmed) }.getOrNull() ?: return null
-    if (url.protocol != "https" || url.host.isNullOrBlank() || url.userInfo != null) return null
+    if (url.protocol != "https" || url.host.isNullOrBlank() || url.userInfo != null || url.query != null || url.ref != null) return null
     return trimmed.removeSuffix("/rest")
 }
