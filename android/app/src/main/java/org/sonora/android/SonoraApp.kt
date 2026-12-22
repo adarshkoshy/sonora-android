@@ -3,6 +3,7 @@ package org.sonora.android
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
@@ -51,6 +52,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -824,6 +826,8 @@ private fun SonoraNowPlaying(
     var shuffle by remember(controller) { mutableStateOf(controller?.shuffleModeEnabled == true) }
     var repeat by remember(controller) { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
     var dragging by remember(controller, track.id) { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(30) }
     var canPlayPause by remember(controller) {
         mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) == true)
     }
@@ -1089,10 +1093,10 @@ private fun SonoraNowPlaying(
                     Spacer(Modifier.width(6.dp))
                     Text("Queue (\${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
                 }
-                OutlinedButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                    Icon(Icons.Rounded.MusicNote, null, modifier = Modifier.size(16.dp))
+                OutlinedButton(onClick = { showSleepTimerDialog = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.Bedtime, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Lyrics unavailable", fontSize = 11.sp)
+                    Text("Sleep timer", fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Icon(Icons.Rounded.GraphicEq, null, modifier = Modifier.size(16.dp))
@@ -1102,6 +1106,51 @@ private fun SonoraNowPlaying(
             }
         }
         }
+    }
+    if (showSleepTimerDialog) {
+        AlertDialog(
+            onDismissRequest = { showSleepTimerDialog = false },
+            containerColor = SonoraPanel,
+            title = { Text("Sleep timer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Pause playback automatically after", color = SonoraMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(15, 30, 45, 60).forEach { minutes ->
+                            FilterChip(
+                                selected = sleepTimerMinutes == minutes,
+                                onClick = { sleepTimerMinutes = minutes },
+                                label = { Text("${minutes}m") }
+                            )
+                        }
+                    }
+                    Text("The timer keeps counting while playback is paused.", color = SonoraMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller?.sendCustomCommand(
+                        SessionCommand(SleepTimerCommands.START, Bundle.EMPTY),
+                        Bundle().apply {
+                            putLong(SleepTimerCommands.KEY_DURATION_MS, sleepTimerMinutes * 60_000L)
+                        }
+                    )
+                    showSleepTimerDialog = false
+                }) { Text("Start timer") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        controller?.sendCustomCommand(
+                            SessionCommand(SleepTimerCommands.CANCEL, Bundle.EMPTY),
+                            Bundle.EMPTY
+                        )
+                        showSleepTimerDialog = false
+                    }) { Text("Cancel timer") }
+                    TextButton(onClick = { showSleepTimerDialog = false }) { Text("Close") }
+                }
+            }
+        )
     }
 }
 
