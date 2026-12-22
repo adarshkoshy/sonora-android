@@ -27,7 +27,7 @@ class M3uPlaylistFileRepository(context: Context) {
                 }
                 output.toByteArray()
             } ?: return@withContext null
-            M3uPlaylistCodec.parse(bytes.toString(Charsets.UTF_8.name()))
+            M3uPlaylistCodec.parse(bytes.toString(Charsets.UTF_8))
         }.getOrNull()
     }
 
