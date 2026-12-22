@@ -58,7 +58,6 @@ private val SonoraRaised = SonoraColors.Raised
 private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
-private val SonoraAccent = SonoraColors.Accent
 
 private enum class SonoraDestination { Home, Search, Library, Sessions, Settings }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
@@ -734,7 +733,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
                     contentDescription = "Playback progress"
                     progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
                 },
-            color = SonoraAccent,
+            color = MaterialTheme.colorScheme.primary,
             trackColor = SonoraPanel
         )
     }
@@ -847,7 +846,7 @@ private fun SonoraNowPlaying(
                     Icon(
                         if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         if (isFavorite) "Remove from favourites" else "Add to favourites",
-                        tint = if (isFavorite) SonoraAccent else SonoraMuted
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else SonoraMuted
                     )
                 }
             }
@@ -892,7 +891,7 @@ private fun SonoraNowPlaying(
                     },
                     colors = SliderDefaults.colors(
                         thumbColor = SonoraInk,
-                        activeTrackColor = SonoraAccent,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
                         inactiveTrackColor = SonoraLine
                     )
                 )
@@ -1066,7 +1065,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                 Text(
                                     track.title,
-                                    color = if (current) SonoraAccent else SonoraInk,
+                                    color = if (current) MaterialTheme.colorScheme.primary else SonoraInk,
                                     fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
