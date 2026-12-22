@@ -46,11 +46,13 @@ Implemented:
 - API app factory and automated HTTP-level tests.
 
 Implemented:
-- PostgreSQL connection-pool factory and transactional, advisory-lock-protected migration runner.
-- Initial persistence schema for accounts, hashed session-token records, revocable devices, playlists, playlist tracks, and sync cursors.
+- PostgreSQL connection-pool factory and ordered, transactional, advisory-lock-protected migrations.
+- Persistence schema for accounts, scrypt password hashes, hashed session-token records, revocable devices, playlists, playlist tracks, and sync cursors.
+- Password registration/login, bearer-session validation/logout, and authenticated device registration/list/revocation endpoints.
+- Registration/login rate limiting and automated auth/device route tests.
 
 Not implemented yet:
-- User authentication/session issuance, provider account sync, playlist APIs, device-registration endpoints, remote playback commands, or production deployment. The database schema is present, but no live PostgreSQL integration has been exercised in CI.
+- Refresh-token rotation, email verification, password reset, OAuth, provider account sync, playlist APIs, remote playback commands, and production deployment. PostgreSQL migrations are exercised against a disposable PostgreSQL 16 service in CI; production database operations remain to be deployed and monitored.
 - A connected React music library or playback experience.
 
 ## Local development
