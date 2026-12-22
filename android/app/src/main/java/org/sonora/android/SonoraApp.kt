@@ -614,14 +614,6 @@ private fun SonoraLibrary(
 }
 
 @Composable
-private fun SonoraShelfTitle(title: String, subtitle: String) {
-    Column {
-        Text(title, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-        Text(subtitle, color = SonoraMuted, fontSize = 12.sp)
-    }
-}
-
-@Composable
 private fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraPanel)
@@ -900,22 +892,6 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
             TextButton(onClick = { controller?.clearMediaItems(); revision++ }) { Text("Clear queue") }
         }
     )
-}
-
-@Composable
-private fun SonoraEmptyState(title: String, message: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 44.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(Modifier.size(58.dp).clip(CircleShape).background(SonoraPanel), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = SonoraMuted, modifier = Modifier.size(26.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Spacer(Modifier.height(5.dp))
-        Text(message, color = SonoraMuted, fontSize = 13.sp)
-    }
 }
 
 private fun sonoraTime(ms: Long): String {
