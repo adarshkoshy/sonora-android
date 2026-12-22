@@ -88,6 +88,10 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var newPlaylistName by remember { mutableStateOf("") }
     var renamePlaylist by remember { mutableStateOf(false) }
     var renamedPlaylistName by remember { mutableStateOf("") }
+    var playlistMessage by remember { mutableStateOf<String?>(null) }
+    val playlistScope = rememberCoroutineScope()
+    val m3uFiles = remember { M3uPlaylistFileRepository(context) }
+    val m3uResolver = remember { M3uMediaStoreResolver(context) }
     var playlistForTrack by remember { mutableStateOf<AudioTrack?>(null) }
     val lyricsRepository = remember { LocalLyricsRepository(context) }
     var lyrics by remember { mutableStateOf<List<TimedLyricLine>>(emptyList()) }
@@ -131,6 +135,89 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         }
     }
 
+    val m3uImportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            }.getOrNull().orEmpty()
+            if (!displayName.endsWith(".m3u", true) && !displayName.endsWith(".m3u8", true)) {
+                playlistMessage = "Choose an .m3u or .m3u8 playlist."
+            } else {
+                playlistScope.launch {
+                    val entries = m3uFiles.import(uri)
+                    if (entries == null) {
+                        playlistMessage = "Could not read this playlist. Check that it is a valid UTF-8 M3U file."
+                    } else {
+                        val resolution = runCatching { m3uResolver.resolve(entries) }.getOrNull()
+                        if (resolution == null) {
+                            playlistMessage = "Could not match playlist entries against your local music library."
+                        } else {
+                            val proposedName = displayName.substringBeforeLast('.').trim().take(80).ifBlank { "Imported playlist" }
+                            val existing = m3uFilesNameAvailable(proposedName)
+                            val playlistName = if (existing) proposedName else {
+                                var suffix = 2
+                                var candidate = "$proposedName ($suffix)"
+                                while (!m3uFilesNameAvailable(candidate)) {
+                                    suffix++
+                                    candidate = "$proposedName ($suffix)"
+                                }
+                                candidate
+                            }
+                            if (playlistStore.create(playlistName)) {
+                                resolution.matchedTrackIds.forEach { playlistStore.addTrack(playlistName, it) }
+                                playlistNames = playlistStore.names()
+                                activePlaylist = playlistName
+                                section = SonoraLibrarySection.Playlists
+                                destination = SonoraDestination.Library
+                                playlistRevision++
+                                playlistMessage = "Imported ${resolution.matchedTrackIds.size} tracks. ${resolution.unmatchedLocations.size} unmatched and ${resolution.ambiguousLocations.size} ambiguous entries were skipped."
+                            } else {
+                                playlistMessage = "Could not create the imported playlist."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val m3uExportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri ->
+        val name = activePlaylist
+        if (uri != null && name != null) {
+            playlistScope.launch {
+                val entries = m3uResolver.exportEntries(playlistStore.trackIds(name), tracks)
+                val saved = m3uFiles.export(uri, entries)
+                playlistMessage = if (saved) "Exported ${entries.size} tracks." else "Could not export this playlist."
+            }
+        }
+    }
+
+    fun m3uFilesNameAvailable(name: String): Boolean =
+        name.isNotBlank() && name !in playlistStore.names()
+
+    fun chooseM3uImport() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl",
+                "application/x-mpegURL", "text/plain", "application/octet-stream"
+            ))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        m3uImportPicker.launch(intent)
+    }
+
+    fun chooseM3uExport() {
+        val name = activePlaylist ?: return
+        m3uExportPicker.launch("$name.m3u")
+    }
+
     fun chooseLyrics() {
         val trackId = selected?.id ?: return
         lyricsPickerTrackId = trackId
@@ -158,6 +245,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     val libraryScope = rememberCoroutineScope()
     var mediaStoreRefresh by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(context, hasPermission) {
+        if (playlistMessage != null) {
+            Text(playlistMessage, color = SonoraMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
         if (!hasPermission) {
             onDispose { mediaStoreRefresh?.cancel() }
         } else {
@@ -321,6 +411,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         playlistRevision = playlistRevision,
                         onOpenPlaylist = { activePlaylist = it },
                         onCreatePlaylist = { createPlaylist = true },
+                        onImportPlaylist = ::chooseM3uImport,
+                        onExportPlaylist = ::chooseM3uExport,
+                        playlistMessage = playlistMessage,
                         onDeletePlaylist = { name ->
                             preferences.edit().remove("playlist_$name")
                                 .putStringSet("playlist_names", playlistNames - name).apply()
@@ -602,6 +695,9 @@ private fun SonoraLibrary(
     playlistRevision: Int,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
+    onImportPlaylist: () -> Unit,
+    onExportPlaylist: () -> Unit,
+    playlistMessage: String?,
     onDeletePlaylist: (String) -> Unit,
     onRenamePlaylist: (String) -> Unit,
     onPlay: (AudioTrack, List<AudioTrack>) -> Unit,
@@ -628,6 +724,7 @@ private fun SonoraLibrary(
             title = activePlaylist ?: "Library",
             trailing = {
                 if (section == SonoraLibrarySection.Playlists && activePlaylist == null) {
+                    IconButton(onClick = onImportPlaylist) { Icon(Icons.Rounded.FileOpen, "Import M3U playlist") }
                     IconButton(onClick = onCreatePlaylist) { Icon(Icons.Rounded.Add, "Create playlist") }
                 }
             }
@@ -644,6 +741,7 @@ private fun SonoraLibrary(
                     Text("All playlists")
                 }
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = onExportPlaylist) { Text("Export", color = SonoraMuted) }
                 TextButton(onClick = { onRenamePlaylist(activePlaylist) }) { Text("Rename", color = SonoraMuted) }
                 TextButton(onClick = { onDeletePlaylist(activePlaylist) }) { Text("Delete", color = SonoraMuted) }
             }
