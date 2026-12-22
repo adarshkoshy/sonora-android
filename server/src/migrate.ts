@@ -23,7 +23,7 @@ async function migrate(): Promise<void> {
       const sql = await readFile(resolve(process.cwd(), "migrations", migration.file), "utf8");
       await client.query("BEGIN");
       try {
-        await client.query("SELECT pg_advisory_xact_lock(736f6e6f7261)");
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('sonora_schema_migrations')::bigint)");
         const existing = await client.query(
           "SELECT id FROM schema_migrations WHERE id = $1",
           [migration.id],
