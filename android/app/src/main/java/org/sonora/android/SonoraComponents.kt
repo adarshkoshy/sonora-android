@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.sp
 
 /** Shared artwork surface keeps cropping, clipping and missing-art backgrounds consistent. */
@@ -85,7 +86,7 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
 internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SonoraArtwork(
@@ -101,7 +102,7 @@ internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () 
 
 @Composable
 internal fun SonoraArtworkCard(track: AudioTrack, onClick: () -> Unit) {
-    Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
+    Column(Modifier.width(148.dp).clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick)) {
         SonoraArtwork(
             model = track.artworkUri,
             contentDescription = "Album artwork for ${track.album}",
@@ -143,10 +144,10 @@ internal fun SonoraTrackRow(
         }
         IconButton(onClick = onFavorite) {
             Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                "Like", tint = if (isFavorite) SonoraColors.Accent else SonoraColors.Muted, modifier = Modifier.size(19.dp))
+                if (isFavorite) "Remove ${track.title} from favourites" else "Add ${track.title} to favourites", tint = if (isFavorite) SonoraColors.Accent else SonoraColors.Muted, modifier = Modifier.size(19.dp))
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = SonoraColors.Muted) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More actions for ${track.title}", tint = SonoraColors.Muted) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menu = false; onPlaylist() },
                     leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) })
