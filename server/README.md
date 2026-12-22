@@ -1,0 +1,18 @@
+# Sonora API
+
+Node.js + TypeScript + Fastify API scaffold.
+
+## Development
+
+- Use Node.js 22 or newer.
+- Run `npm install` in this directory.
+- Run `npm run dev`.
+- Health check: http://localhost:3000/api/v1/health
+
+Environment variables:
+
+- `HOST` — bind address (default `127.0.0.1`).
+- `PORT` — port (default `3000`).
+- `WEB_ORIGIN` — exact allowed browser origin (default `http://localhost:5173`).
+
+Only the unauthenticated health endpoint exists at this stage. Authentication, persistence, provider access, and remote playback are intentionally not stubbed.
