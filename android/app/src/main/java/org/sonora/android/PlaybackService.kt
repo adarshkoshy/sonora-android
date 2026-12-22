@@ -116,7 +116,7 @@ class PlaybackService : MediaSessionService() {
         runCatching {
             val state = JSONObject(saved)
             val savedItems = state.getJSONArray("items")
-            val items = buildList {
+            val restoredItems = buildList {
                 for (index in 0 until savedItems.length()) {
                     val savedItem = savedItems.getJSONObject(index)
                     val uri = savedItem.optString("uri")
@@ -132,7 +132,7 @@ class PlaybackService : MediaSessionService() {
                         }
                         .build()
                     add(
-                        MediaItem.Builder()
+                        index to MediaItem.Builder()
                             .setMediaId(savedItem.optString("id", uri))
                             .setUri(Uri.parse(uri))
                             .setMediaMetadata(metadata)
@@ -140,9 +140,18 @@ class PlaybackService : MediaSessionService() {
                     )
                 }
             }
-            if (items.isEmpty()) return
+            if (restoredItems.isEmpty()) {
+                getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                    .edit().remove(STATE_KEY).apply()
+                return
+            }
 
-            val startIndex = state.optInt("index", 0).coerceIn(items.indices)
+            // The saved index refers to the original queue. Keep that mapping when
+            // malformed/blank entries are filtered so playback resumes on the right item.
+            val savedIndex = state.optInt("index", 0)
+            val startIndex = restoredItems.indexOfFirst { it.first == savedIndex }
+                .takeIf { it >= 0 } ?: 0
+            val items = restoredItems.map { it.second }
             val startPosition = state.optLong("position", 0L).coerceAtLeast(0L)
             exoPlayer.shuffleModeEnabled = state.optBoolean("shuffle", false)
             exoPlayer.repeatMode = state.optInt("repeat", Player.REPEAT_MODE_OFF)
