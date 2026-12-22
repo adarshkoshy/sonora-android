@@ -358,11 +358,11 @@ private fun SonoraHome(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(albumGroups, key = { it.key }) { entry ->
                             Column(Modifier.width(148.dp).clickable { onPlay(entry.value.first()) }) {
-                                AsyncImage(
+                                SonoraArtwork(
                                     model = entry.value.firstOrNull()?.artworkUri,
                                     contentDescription = entry.key,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(SonoraCorners.Small)).background(SonoraRaised),
-                                    contentScale = ContentScale.Crop
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                                    cornerRadius = SonoraCorners.Small
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(entry.key, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -416,7 +416,11 @@ private fun SonoraSearch(
         )
         Spacer(Modifier.height(16.dp))
         if (query.isBlank()) {
-            Text("Search your music library", color = SonoraMuted, fontSize = 14.sp)
+            SonoraEmptyState(
+                "Search your library",
+                "Find songs, artists and albums stored on this device.",
+                Icons.Rounded.Search
+            )
         } else if (results.isEmpty()) {
             SonoraEmptyState("No matches", "Try a different song, artist or album.", Icons.Rounded.SearchOff)
         } else {
@@ -553,11 +557,11 @@ private fun SonoraLibrary(
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AsyncImage(
+                            SonoraArtwork(
                                 model = entry.value.firstOrNull()?.artworkUri,
-                                contentDescription = null,
-                                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(7.dp)).background(SonoraRaised),
-                                contentScale = ContentScale.Crop
+                                contentDescription = "${entry.key} artwork",
+                                modifier = Modifier.size(58.dp),
+                                cornerRadius = 7.dp
                             )
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(entry.key, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -611,8 +615,12 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
             .background(SonoraPanel).clickable(onClick = onOpen)
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(model = track.artworkUri, contentDescription = null,
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            SonoraArtwork(
+                model = track.artworkUri,
+                contentDescription = null,
+                modifier = Modifier.size(42.dp),
+                cornerRadius = 6.dp
+            )
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(track.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
@@ -677,11 +685,11 @@ private fun SonoraNowPlaying(
                         "Favourite", tint = if (isFavorite) SonoraAccent else SonoraMuted)
                 }
             }
-            AsyncImage(
+            SonoraArtwork(
                 model = track.artworkUri,
                 contentDescription = "Album artwork",
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(SonoraCorners.Standard)).background(SonoraRaised),
-                contentScale = ContentScale.Crop
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                cornerRadius = SonoraCorners.Standard
             )
             Column {
                 Text(track.title, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = SonoraInk, maxLines = 2)
@@ -756,8 +764,12 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                         controller?.play()
                         onDismiss()
                     }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(model = track.artworkUri, contentDescription = null,
-                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+                        SonoraArtwork(
+                            model = track.artworkUri,
+                            contentDescription = null,
+                            modifier = Modifier.size(42.dp),
+                            cornerRadius = 5.dp
+                        )
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                             Text(track.title, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                             Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
