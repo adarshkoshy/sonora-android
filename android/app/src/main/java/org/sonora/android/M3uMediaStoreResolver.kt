@@ -2,6 +2,7 @@ package org.sonora.android
 
 import android.content.Context
 import android.provider.MediaStore
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -20,12 +21,12 @@ class M3uMediaStoreResolver(context: Context) {
 
     suspend fun resolve(entries: List<M3uEntry>): M3uResolution = withContext(Dispatchers.IO) {
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val projection = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.DISPLAY_NAME,
-            MediaStore.Audio.Media.RELATIVE_PATH,
-            MediaStore.Audio.Media.DATA
-        )
+        val projection = buildList {
+            add(MediaStore.Audio.Media._ID)
+            add(MediaStore.Audio.Media.DISPLAY_NAME)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Audio.Media.RELATIVE_PATH)
+            add(MediaStore.Audio.Media.DATA)
+        }.toTypedArray()
         val indexed = mutableMapOf<String, MutableList<Long>>()
         resolver.query(
             collection,
@@ -78,12 +79,12 @@ class M3uMediaStoreResolver(context: Context) {
         withContext(Dispatchers.IO) {
             if (trackIds.isEmpty()) return@withContext emptyList()
             val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-            val projection = arrayOf(
-                MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.DISPLAY_NAME,
-                MediaStore.Audio.Media.RELATIVE_PATH,
-                MediaStore.Audio.Media.DATA
-            )
+            val projection = buildList {
+                add(MediaStore.Audio.Media._ID)
+                add(MediaStore.Audio.Media.DISPLAY_NAME)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Audio.Media.RELATIVE_PATH)
+                add(MediaStore.Audio.Media.DATA)
+            }.toTypedArray()
             val paths = mutableMapOf<Long, String>()
             resolver.query(
                 collection,
