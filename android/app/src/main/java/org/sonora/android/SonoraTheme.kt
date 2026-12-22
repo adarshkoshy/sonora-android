@@ -6,6 +6,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -20,6 +21,19 @@ internal object SonoraColors {
     val Ink = Color(0xFFF2F1EF)
     val Muted = Color(0xFF9A9BA1)
     val Accent = Color(0xFFE5E0D7)
+}
+
+internal object SonoraSpacing {
+    val Small = 8.dp
+    val Medium = 12.dp
+    val Large = 16.dp
+    val Section = 24.dp
+}
+
+internal object SonoraCorners {
+    val Small = 8.dp
+    val Standard = 12.dp
+    val Large = 18.dp
 }
 
 private val SonoraColorScheme = darkColorScheme(
