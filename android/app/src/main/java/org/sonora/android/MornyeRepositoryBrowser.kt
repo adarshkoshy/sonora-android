@@ -16,6 +16,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,6 +59,12 @@ internal data class MornyeExtension(
     val category: String?,
     val downloadUrl: String?,
     val sha256: String?
+)
+
+internal data class MornyeVerifiedPackage(
+    val name: String,
+    val version: String,
+    val permissions: MornyePermissionReview
 )
 
 internal data class MornyeRepository(
@@ -104,7 +113,7 @@ internal object MornyeRepositoryClient {
     }
 
 
-    fun downloadAndVerify(extension: MornyeExtension, cacheDir: File): String {
+    fun downloadAndVerify(extension: MornyeExtension, cacheDir: File): MornyeVerifiedPackage {
         val address = extension.downloadUrl ?: error("This extension has no package URL.")
         val expectedHash = extension.sha256 ?: error("This extension has no SHA-256 checksum; download is disabled.")
         require(expectedHash.matches(Regex("[a-f0-9]{64}"))) { "Invalid SHA-256 checksum in repository metadata." }
@@ -143,10 +152,10 @@ internal object MornyeRepositoryClient {
         val manifest = validateArchive(bytes, extension)
         val directory = File(cacheDir, "mornye-packages").apply { mkdirs() }
         File(directory, actualHash + ".zip").writeBytes(bytes)
-        return "Verified package " + manifest.first + " " + manifest.second + "; saved to app cache. It has not been installed or executed."
+        return manifest
     }
 
-    private fun validateArchive(bytes: ByteArray, extension: MornyeExtension): Pair<String, String> {
+    private fun validateArchive(bytes: ByteArray, extension: MornyeExtension): MornyeVerifiedPackage {
         var manifest: JSONObject? = null
         var entries = 0
         var expandedBytes = 0L
@@ -190,7 +199,7 @@ internal object MornyeRepositoryClient {
         require(manifestId == extension.id) { "Manifest identifier does not match the registry entry." }
         val name = parsed.optString("name", extension.name).ifBlank { extension.name }
         val version = parsed.optString("version", extension.version ?: "").ifBlank { extension.version ?: "unknown" }
-        return name to version
+        return MornyeVerifiedPackage(name, version, MornyePermissionPolicy.parseManifest(parsed))
     }
 
     private fun resolveRegistryUrl(source: String): String {
@@ -270,6 +279,9 @@ internal fun SonoraExtensionsScreen() {
     var notice by remember { mutableStateOf<String?>(null) }
     var packageBusy by remember { mutableStateOf<String?>(null) }
     var packageStatus by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var verifiedPackages by remember { mutableStateOf<Map<String, MornyeVerifiedPackage>>(emptyMap()) }
+    var reviewTarget by remember { mutableStateOf<Pair<MornyeExtension, MornyeVerifiedPackage>?>(null) }
+    val pendingGrants = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
 
     fun persist() {
@@ -374,7 +386,17 @@ internal fun SonoraExtensionsScreen() {
                                     packageBusy = extension.id
                                     scope.launch {
                                         val result = runCatching { withContext(Dispatchers.IO) { MornyeRepositoryClient.downloadAndVerify(extension, context.cacheDir) } }
-                                        packageStatus = packageStatus + (extension.id to (result.getOrElse { it.message ?: "Package verification failed." }))
+                                        result.onSuccess { verified ->
+                                            verifiedPackages = verifiedPackages + (extension.id to verified)
+                                            packageStatus = packageStatus + (extension.id to "Verified ${verified.name} ${verified.version}; saved in app cache only. Not installed or executed.")
+                                            reviewTarget = extension to verified
+                                            pendingGrants.clear()
+                                            verified.permissions.requests.forEach { request ->
+                                                pendingGrants[request.id] = MornyePermissionPolicy.isGranted(context, extension.id, request.id)
+                                            }
+                                        }.onFailure {
+                                            packageStatus = packageStatus + (extension.id to (it.message ?: "Package verification failed."))
+                                        }
                                         packageBusy = null
                                     }
                                 }) { Text(if (packageBusy == extension.id) "Verifying…" else if (extension.sha256 == null) "No checksum — blocked" else "Download & verify") }
@@ -386,5 +408,59 @@ internal fun SonoraExtensionsScreen() {
                 }
             }
         }
+    }
+    reviewTarget?.let { (extension, verified) ->
+        AlertDialog(
+            onDismissRequest = { reviewTarget = null; pendingGrants.clear() },
+            title = { Text("Permissions — ${verified.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Review what this extension requests. Nothing runs in Sonora yet; these choices only save your future capability policy.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    if (verified.permissions.requests.isEmpty()) {
+                        Text("This package declares no permissions.")
+                    } else {
+                        verified.permissions.requests.forEach { request ->
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(request.supportedCapability?.title ?: request.id, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            (if (request.required) "Required · " else "Optional · ") +
+                                                (request.description ?: request.supportedCapability?.description ?: "Not supported by Sonora; always denied."),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    if (request.supportedCapability != null) {
+                                        Checkbox(
+                                            checked = pendingGrants[request.id] == true,
+                                            onCheckedChange = { pendingGrants[request.id] = it }
+                                        )
+                                    } else {
+                                        Text("Blocked", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    verified.permissions.requests.forEach { request ->
+                        if (request.supportedCapability != null) {
+                            MornyePermissionPolicy.setGranted(
+                                context, extension.id, request.id, pendingGrants[request.id] == true
+                            )
+                        }
+                    }
+                    reviewTarget = null
+                    pendingGrants.clear()
+                }) { Text("Save permissions") }
+            },
+            dismissButton = {
+                TextButton(onClick = { reviewTarget = null; pendingGrants.clear() }) { Text("Cancel") }
+            }
+        )
     }
 }
