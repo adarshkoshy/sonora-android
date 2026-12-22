@@ -136,3 +136,33 @@ Please respond on the pull request with:
 4. Proposed sequence: theme tokens → shared components → Home/Library/Search → mini-player/Now Playing/Queue → accessibility and device QA.
 
 Do not begin a broad rewrite before confirming files and boundaries.
+
+
+## Approved visual-reference addendum (2026-12-22)
+
+The product owner has approved the supplied six-screen reference as the Android visual target: Home, Now Playing, Search, Library, Settings and Queue, with five primary destinations (Home, Search, Library, Sessions and Settings).
+
+### Updated visual treatment
+- Preserve Sonora's near-black canvas and layered dark panels.
+- Use restrained violet as the primary interactive accent and teal for positive/available source states; artwork remains the dominant expressive color.
+- Keep typography, dividers, card radii and touch targets consistent with the tokens in `SonoraTheme.kt`.
+- The reference is an information-architecture and visual target, not evidence that every depicted provider or advanced feature is already available.
+
+### Capability truthfulness
+- Local files are the currently available Android source.
+- Provider rows/cards must report actual connection state from the provider layer; until it exists, show “Not connected” / “Unavailable” rather than a connected badge.
+- Sessions, synchronized lyrics, EQ, advanced audio quality, normalization, sleep timer, downloads and casting must be disabled or clearly identified as unavailable until a real implementation is integrated.
+- Search must label its current scope as on-device/local until provider search exists.
+- Settings must report actual Android capability state and must not expose inert switches.
+- Queue and Now Playing continue to operate through Media3; do not add a second playback state store.
+
+### Screen map
+- **Home:** Sonora header, source/filter chips, Sessions availability card, quick picks, recent tracks, albums and connected-source status.
+- **Now Playing:** artwork-led player, title/artist, seek/progress, transport, shuffle/repeat, favourite, queue and explicit lyrics/audio capability state.
+- **Search:** local search with clear source attribution and no fabricated cross-provider results.
+- **Library:** songs, albums, artists, favourites and playlists.
+- **Sessions:** honest unavailable/empty state until the session service and invite protocol are implemented.
+- **Settings:** provider/account status, library permission/storage status, playback/audio capabilities and About information.
+- **Queue:** current item, reorder/remove/clear behavior connected to Media3.
+
+The implementation is staged. A visible section is not considered functional parity until its data source, operations, persistence, tests and device QA are complete.
