@@ -4,9 +4,9 @@ import { createDatabasePool } from "./database.js";
 
 const migrationId = "001_initial_core";
 const migrationPath = resolve(process.cwd(), "migrations", "001_initial_core.sql");
-const pool = createDatabasePool();
 
 async function migrate(): Promise<void> {
+  const pool = createDatabasePool();
   const sql = await readFile(migrationPath, "utf8");
   const client = await pool.connect();
 
