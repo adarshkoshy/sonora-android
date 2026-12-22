@@ -72,6 +72,7 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
+    val playlistStore = remember { PlaylistStore(context) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var destination by remember { mutableStateOf(SonoraDestination.Home) }
     var section by remember { mutableStateOf(SonoraLibrarySection.Songs) }
@@ -85,6 +86,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var playlistRevision by remember { mutableIntStateOf(0) }
     var createPlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var renamePlaylist by remember { mutableStateOf(false) }
+    var renamedPlaylistName by remember { mutableStateOf("") }
     var playlistForTrack by remember { mutableStateOf<AudioTrack?>(null) }
     val lyricsRepository = remember { LocalLyricsRepository(context) }
     var lyrics by remember { mutableStateOf<List<TimedLyricLine>>(emptyList()) }
@@ -218,6 +221,16 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             createPlaylist = false
         }
     }
+    fun commitPlaylistRename() {
+        val currentName = activePlaylist ?: return
+        if (playlistStore.rename(currentName, renamedPlaylistName)) {
+            playlistNames = playlistStore.names()
+            activePlaylist = renamedPlaylistName.trim()
+            playlistRevision++
+            renamePlaylist = false
+            renamedPlaylistName = ""
+        }
+    }
     fun addToPlaylist(name: String, track: AudioTrack) {
         val key = "playlist_" + name
         val ids = preferences.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -314,6 +327,10 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                             playlistNames = playlistNames - name
                             if (activePlaylist == name) activePlaylist = null
                         },
+                        onRenamePlaylist = { name ->
+                            renamedPlaylistName = name
+                            renamePlaylist = true
+                        },
                         onPlay = { track, queue -> start(track, queue) },
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it },
@@ -358,6 +375,27 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             },
             confirmButton = { TextButton(onClick = ::createNewPlaylist) { Text("Create") } },
             dismissButton = { TextButton(onClick = { createPlaylist = false }) { Text("Cancel") } }
+        )
+    }
+    if (renamePlaylist && activePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { renamePlaylist = false },
+            containerColor = SonoraPanel,
+            title = { Text("Rename playlist") },
+            text = {
+                OutlinedTextField(
+                    value = renamedPlaylistName,
+                    onValueChange = { renamedPlaylistName = it },
+                    singleLine = true,
+                    placeholder = { Text("Playlist name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = ::commitPlaylistRename, enabled = renamedPlaylistName.isNotBlank()) {
+                    Text("Save")
+                }
+            },
+            dismissButton = { TextButton(onClick = { renamePlaylist = false }) { Text("Cancel") } }
         )
     }
     playlistForTrack?.let { track ->
@@ -565,6 +603,7 @@ private fun SonoraLibrary(
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String) -> Unit,
     onPlay: (AudioTrack, List<AudioTrack>) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit,
@@ -605,6 +644,7 @@ private fun SonoraLibrary(
                     Text("All playlists")
                 }
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = { onRenamePlaylist(activePlaylist) }) { Text("Rename", color = SonoraMuted) }
                 TextButton(onClick = { onDeletePlaylist(activePlaylist) }) { Text("Delete", color = SonoraMuted) }
             }
             if (playlistTracks.isEmpty()) {
@@ -1092,6 +1132,11 @@ private fun SonoraNowPlaying(
                     Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Queue (\${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = onChooseLyrics, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.MusicNote, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (lyrics.isEmpty()) "Choose lyrics" else "Replace lyrics", fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = { showSleepTimerDialog = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Icon(Icons.Rounded.Bedtime, null, modifier = Modifier.size(16.dp))
