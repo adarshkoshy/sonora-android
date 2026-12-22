@@ -963,6 +963,26 @@ private fun SonoraNowPlaying(
                     Icon(Icons.Rounded.SkipNext, "Next track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                 }
             }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onQueue, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Queue (\${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.MusicNote, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Lyrics unavailable", fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.GraphicEq, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Audio settings unavailable", fontSize = 11.sp)
+                }
+            }
         }
         }
     }
