@@ -8,11 +8,12 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ForwardingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import java.util.Base64
+import okhttp3.OkHttpClient
 
 /**
  * Creates Media3 sources for validated Echo HTTP candidates.
@@ -48,18 +49,27 @@ class EchoMedia3SourceFactory(
             "HLS and DASH manifests must use GET requests"
         }
 
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setConnectTimeoutMs(connectTimeoutMs)
-            .setReadTimeoutMs(readTimeoutMs)
-            .setAllowCrossProtocolRedirects(false)
+        val sourceHost = Uri.parse(candidate.url).host?.lowercase()
+            ?: throw IllegalArgumentException("A valid source host is required")
+        // Do not follow redirects: a provider-controlled redirect must not receive the
+        // original candidate's authorization headers.
+        val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(java.time.Duration.ofMillis((connectTimeoutMs + readTimeoutMs).toLong()))
+            .build()
+        val httpFactory = OkHttpDataSource.Factory(client)
+            .setDefaultRequestProperties(headers)
 
         val scopedFactory = DataSource.Factory {
             val upstream = httpFactory.createDataSource()
             object : ForwardingDataSource(upstream) {
                 override fun open(dataSpec: DataSpec): Long {
-                    val request = dataSpec.buildUpon()
-                        .setHttpMethod(method)
-                        .setHttpRequestHeaders(headers)
+                    val requestedHost = dataSpec.uri.host?.lowercase()
+                    require(requestedHost == sourceHost) {
+                        "Stream manifest requested a different host; refusing to forward provider headers"
+                    }
+                    val request = dataSpec.buildUpon().setHttpMethod(method)
                     if (body != null) request.setHttpBody(body)
                     return super.open(request.build())
                 }
