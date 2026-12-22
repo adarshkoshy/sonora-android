@@ -825,7 +825,7 @@ private fun SonoraLibrary(
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(name, fontWeight = FontWeight.Medium)
-                                val count = preferences.getStringSet("playlist_$name", emptySet())?.size ?: 0
+                                val count = playlistStore.trackIds(name).size
                                 Text("$count songs", color = SonoraMuted, fontSize = 12.sp)
                             }
                             Icon(Icons.Rounded.ChevronRight, null, tint = SonoraMuted)
