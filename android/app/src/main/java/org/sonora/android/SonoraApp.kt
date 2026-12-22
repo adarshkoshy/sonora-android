@@ -718,7 +718,7 @@ private fun SonoraLibrary(
             title = activePlaylist ?: "Library",
             trailing = {
                 if (section == SonoraLibrarySection.Playlists && activePlaylist == null) {
-                    IconButton(onClick = onImportPlaylist) { Icon(Icons.Rounded.FileOpen, "Import M3U playlist") }
+                    IconButton(onClick = onImportPlaylist) { Icon(Icons.Rounded.LibraryMusic, "Import M3U playlist") }
                     IconButton(onClick = onCreatePlaylist) { Icon(Icons.Rounded.Add, "Create playlist") }
                 }
             }
