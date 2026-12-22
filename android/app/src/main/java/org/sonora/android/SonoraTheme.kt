@@ -1,6 +1,9 @@
 package org.sonora.android
 
+import android.os.Build
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -66,11 +69,25 @@ private val SonoraTypography = Typography().let { base ->
     )
 }
 
-/** Applies Sonora's existing dark visual identity to Compose content. */
+/** Uses the device wallpaper/system accent on Android 12+, with a stable fallback. */
 @Composable
 internal fun SonoraTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicDarkColorScheme(context).copy(
+            background = SonoraColors.Canvas,
+            onBackground = SonoraColors.Ink,
+            surface = SonoraColors.Panel,
+            onSurface = SonoraColors.Ink,
+            surfaceVariant = SonoraColors.Raised,
+            onSurfaceVariant = SonoraColors.Muted,
+            outline = SonoraColors.Line
+        )
+    } else {
+        SonoraColorScheme
+    }
     MaterialTheme(
-        colorScheme = SonoraColorScheme,
+        colorScheme = colorScheme,
         typography = SonoraTypography,
         content = content
     )
