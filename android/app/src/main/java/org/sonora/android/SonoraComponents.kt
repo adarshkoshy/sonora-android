@@ -2,6 +2,20 @@ package org.sonora.android
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -42,3 +56,82 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
         Text(message, color = SonoraColors.Muted, fontSize = 13.sp)
     }
 }
+
+
+@Composable
+internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraPanel)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = track.artworkUri,
+            contentDescription = null,
+            modifier = Modifier.size(68.dp),
+            contentScale = ContentScale.Crop
+        )
+        Text(track.title, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun SonoraArtworkCard(track: AudioTrack, onClick: () -> Unit) {
+    Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
+        AsyncImage(
+            model = track.artworkUri,
+            contentDescription = "Album artwork for ${track.album}",
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(SonoraRaised),
+            contentScale = ContentScale.Crop
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(track.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(track.artist, color = SonoraMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun SonoraTrackRow(
+    track: AudioTrack,
+    isCurrent: Boolean,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onFavorite: () -> Unit,
+    onPlaylist: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable(onClick = onClick)
+            .padding(vertical = 7.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AsyncImage(
+            model = track.artworkUri,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(SonoraRaised),
+            contentScale = ContentScale.Crop
+        )
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(track.title, color = if (isCurrent) SonoraAccent else SonoraInk,
+                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = SonoraMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onFavorite) {
+            Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                "Like", tint = if (isFavorite) SonoraAccent else SonoraMuted, modifier = Modifier.size(19.dp))
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = SonoraMuted) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menu = false; onPlaylist() },
+                    leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) })
+                DropdownMenuItem(text = { Text(if (isFavorite) "Remove from favourites" else "Add to favourites") },
+                    onClick = { menu = false; onFavorite() },
+                    leadingIcon = { Icon(Icons.Rounded.FavoriteBorder, null) })
+            }
+        }
+    }
+}
+
