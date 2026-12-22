@@ -29,15 +29,60 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Restore stable debug signing key
+        working-directory: android/app
+        run: base64 --decode sonora-debug.keystore.b64 > sonora-debug.keystore
       - name: Run Android unit tests
         working-directory: android
         run: gradle testDebugUnitTest
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Verify APK identity and UI classes
+        env:
+          EXPECTED_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          EXPECTED_VERSION_NAME="0.1.0+${EXPECTED_VERSION_CODE}-${GITHUB_SHA:0:7}"
+          BADGING="$("$ANDROID_HOME"/build-tools/35.0.0/aapt2 dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='org.sonora.android' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
+          unzip -Z1 "$APK" | grep -Eq '^classes[0-9]*\.dex$'
+          for symbol in SonoraAppKt SonoraThemeKt SonoraComponentsKt; do
+            if ! (for dex in $(unzip -Z1 "$APK" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$APK" "$dex"; done | strings | grep -q "$symbol"); then
+              echo "Missing expected UI class: $symbol" >&2
+              exit 1
+            fi
+          done
+          test "$(git rev-parse HEAD)" = "${{ github.sha }}"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: sonora-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  instrumentation:
+    needs: assemble
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Restore stable debug signing key
+        working-directory: android/app
+        run: base64 --decode sonora-debug.keystore.b64 > sonora-debug.keystore
+      - name: Run launcher UI test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: cd android && gradle connectedDebugAndroidTest
