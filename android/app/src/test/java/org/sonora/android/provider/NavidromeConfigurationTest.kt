@@ -15,6 +15,8 @@ class NavidromeConfigurationTest {
     fun rejectsCleartextAndCredentialBearingServerUrls() {
         assertNull(normalizeNavidromeBaseUrl("http://music.example.com"))
         assertNull(normalizeNavidromeBaseUrl("https://user:password@music.example.com"))
+        assertNull(normalizeNavidromeBaseUrl("https://music.example.com?apiKey=secret"))
+        assertNull(normalizeNavidromeBaseUrl("https://music.example.com/#fragment"))
         assertNull(normalizeNavidromeBaseUrl("not a URL"))
     }
 
