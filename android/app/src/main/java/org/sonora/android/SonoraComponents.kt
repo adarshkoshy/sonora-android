@@ -12,7 +12,6 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import coil.compose.AsyncImage
@@ -20,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +62,7 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
 @Composable
 internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraPanel)
+        modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -82,12 +83,12 @@ internal fun SonoraArtworkCard(track: AudioTrack, onClick: () -> Unit) {
         AsyncImage(
             model = track.artworkUri,
             contentDescription = "Album artwork for ${track.album}",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(SonoraRaised),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Raised),
             contentScale = ContentScale.Crop
         )
         Spacer(Modifier.height(8.dp))
         Text(track.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(track.artist, color = SonoraMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(track.artist, color = SonoraColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -109,21 +110,21 @@ internal fun SonoraTrackRow(
         AsyncImage(
             model = track.artworkUri,
             contentDescription = null,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(SonoraRaised),
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(SonoraColors.Raised),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(track.title, color = if (isCurrent) SonoraAccent else SonoraInk,
+            Text(track.title, color = if (isCurrent) SonoraColors.Accent else SonoraColors.Ink,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = SonoraMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = SonoraColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onFavorite) {
             Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                "Like", tint = if (isFavorite) SonoraAccent else SonoraMuted, modifier = Modifier.size(19.dp))
+                "Like", tint = if (isFavorite) SonoraColors.Accent else SonoraColors.Muted, modifier = Modifier.size(19.dp))
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = SonoraMuted) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = SonoraColors.Muted) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { menu = false; onPlaylist() },
                     leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) })
