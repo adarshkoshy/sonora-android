@@ -1,6 +1,5 @@
-import Fastify from "fastify";
-import cors from "@fastify/cors";
 import { z } from "zod";
+import { buildApp } from "./app.js";
 
 const environment = z
   .object({
@@ -10,31 +9,10 @@ const environment = z
   })
   .parse(process.env);
 
-const app = Fastify({
+const app = await buildApp({
+  webOrigin: environment.WEB_ORIGIN,
   logger: true,
-  bodyLimit: 1_048_576,
 });
-
-await app.register(cors, {
-  origin: environment.WEB_ORIGIN,
-  methods: ["GET", "OPTIONS"],
-});
-
-app.get("/api/v1/health", async () => ({
-  status: "ok",
-  service: "sonora-api",
-  apiVersion: "v1",
-}));
-
-app.setNotFoundHandler((request, reply) =>
-  reply.code(404).send({
-    error: {
-      code: "NOT_FOUND",
-      message: "The requested API route does not exist",
-      requestId: request.id,
-    },
-  }),
-);
 
 await app.listen({
   host: environment.HOST,
