@@ -60,7 +60,7 @@ private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 private val SonoraAccent = SonoraColors.Accent
 
-private enum class SonoraDestination { Home, Search, Library, Settings }
+private enum class SonoraDestination { Home, Search, Library, Settings, Extensions }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -175,7 +175,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, accountViewM
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
                             Triple(SonoraDestination.Search, "Search", Icons.Rounded.Search),
                             Triple(SonoraDestination.Library, "Library", Icons.Rounded.LibraryMusic),
-                            Triple(SonoraDestination.Settings, "Settings", Icons.Rounded.Settings)
+                            Triple(SonoraDestination.Settings, "Settings", Icons.Rounded.Settings),
+                            Triple(SonoraDestination.Extensions, "Extensions", Icons.Rounded.Extension)
                         ).forEach { (target, label, icon) ->
                             NavigationBarItem(
                                 selected = destination == target,
@@ -222,6 +223,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, accountViewM
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it }
                     )
+                    SonoraDestination.Extensions -> SonoraExtensionsScreen()
                     SonoraDestination.Settings -> SonoraAccountSettings(
                         state = accountState,
                         email = accountEmail,
