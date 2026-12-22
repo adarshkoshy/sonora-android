@@ -29,7 +29,27 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+
+/** Shared artwork surface keeps cropping, clipping and missing-art backgrounds consistent. */
+@Composable
+internal fun SonoraArtwork(
+    model: Any?,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 0.dp,
+    placeholderColor: Color = SonoraColors.Raised,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    AsyncImage(
+        model = model,
+        contentDescription = contentDescription,
+        modifier = modifier.clip(RoundedCornerShape(cornerRadius)).background(placeholderColor),
+        contentScale = contentScale
+    )
+}
 
 /** Shared section heading used by Home and Library shelves. */
 @Composable
@@ -68,11 +88,11 @@ internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () 
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
+        SonoraArtwork(
             model = track.artworkUri,
             contentDescription = null,
             modifier = Modifier.size(68.dp),
-            contentScale = ContentScale.Crop
+            placeholderColor = SonoraColors.Panel
         )
         Text(track.title, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -82,11 +102,11 @@ internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () 
 @Composable
 internal fun SonoraArtworkCard(track: AudioTrack, onClick: () -> Unit) {
     Column(Modifier.width(148.dp).clickable(onClick = onClick)) {
-        AsyncImage(
+        SonoraArtwork(
             model = track.artworkUri,
             contentDescription = "Album artwork for ${track.album}",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Raised),
-            contentScale = ContentScale.Crop
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            cornerRadius = SonoraCorners.Small
         )
         Spacer(Modifier.height(8.dp))
         Text(track.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -109,11 +129,11 @@ internal fun SonoraTrackRow(
             .padding(vertical = 7.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
+        SonoraArtwork(
             model = track.artworkUri,
             contentDescription = null,
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(SonoraColors.Raised),
-            contentScale = ContentScale.Crop
+            modifier = Modifier.size(48.dp),
+            cornerRadius = 6.dp
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(track.title, color = if (isCurrent) SonoraColors.Accent else SonoraColors.Ink,
