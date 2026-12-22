@@ -20,7 +20,9 @@ internal object SonoraColors {
     val Line = Color(0xFF303237)
     val Ink = Color(0xFFF2F1EF)
     val Muted = Color(0xFF9A9BA1)
-    val Accent = Color(0xFFE5E0D7)
+    val Accent = Color(0xFF9B6BFF)
+    val AccentSoft = Color(0xFF6D4BC3)
+    val Teal = Color(0xFF42D6C5)
 }
 
 internal object SonoraSpacing {
@@ -38,6 +40,7 @@ internal object SonoraCorners {
 
 private val SonoraColorScheme = darkColorScheme(
     primary = SonoraColors.Accent,
+    secondary = SonoraColors.Teal,
     onPrimary = SonoraColors.Canvas,
     background = SonoraColors.Canvas,
     onBackground = SonoraColors.Ink,
