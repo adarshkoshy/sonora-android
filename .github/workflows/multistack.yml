@@ -1,0 +1,51 @@
+name: Multi-stack validation
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - "server/**"
+      - "docs/API_CONTRACT.md"
+      - ".github/workflows/multistack.yml"
+  push:
+    branches:
+      - "engineering/multistack-foundation"
+    paths:
+      - "web/**"
+      - "server/**"
+      - "docs/API_CONTRACT.md"
+      - ".github/workflows/multistack.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: React web build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: web
+        run: npm install --no-audit --no-fund
+      - name: Build web client
+        working-directory: web
+        run: npm run build
+
+  api:
+    name: Node API build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: server
+        run: npm install --no-audit --no-fund
+      - name: Build API
+        working-directory: server
+        run: npm run build
