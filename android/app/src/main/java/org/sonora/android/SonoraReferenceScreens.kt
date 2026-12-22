@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -103,6 +104,17 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
                 SettingsCapabilityRow(Icons.Rounded.Speaker, "Audio output", "Managed by Android system audio routing")
                 HorizontalDivider(color = SonoraColors.Line)
                 SettingsCapabilityRow(Icons.Rounded.Timer, "Sleep timer", "Not available yet")
+            }
+        }
+        Text("APPEARANCE", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Accent color", fontWeight = FontWeight.Medium)
+                    Text("Follows your phone wallpaper on Android 12 and newer", color = SonoraColors.Muted, fontSize = 11.sp)
+                }
+                Text("System", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
             }
         }
         Text("ABOUT", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
