@@ -57,15 +57,15 @@ object LrcParser {
             ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
         val result = mutableListOf<TimedLyricLine>()
 
-        normalized.lineSequence().forEach lineLoop@ { rawLine ->
+        for (rawLine in normalized.lineSequence()) {
             val matches = timestamp.findAll(rawLine).toList()
-            if (matches.isEmpty()) return@forEach
+            if (matches.isEmpty()) continue
             val textStart = matches.last().range.last + 1
             val lyricText = rawLine.substring(textStart).trim()
-            matches.forEach timestampLoop@ { match ->
-                val minutes = match.groupValues[1].toLongOrNull() ?: return@timestampLoop
-                val seconds = match.groupValues[2].toLongOrNull() ?: return@forEach
-                if (seconds !in 0..59) return@timestampLoop
+            for (match in matches) {
+                val minutes = match.groupValues[1].toLongOrNull() ?: continue
+                val seconds = match.groupValues[2].toLongOrNull() ?: continue
+                if (seconds !in 0..59) continue
                 val fraction = match.groupValues[3]
                 val millis = when (fraction.length) {
                     0 -> 0L
