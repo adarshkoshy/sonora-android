@@ -44,5 +44,5 @@ These endpoints are design targets, not implemented functionality:
 - Timestamps are RFC 3339 UTC strings.
 - Pagination uses opaque cursors, not offset assumptions.
 - Mutating requests accept an idempotency key where retry could duplicate an operation.
-- Authentication is not yet enabled; all non-health routes must remain absent until the session model and authorization tests land.
+- Authentication is not yet enabled; all non-health routes must remain absent until the session model and authorization tests land. PostgreSQL migrations now establish persistence tables, but do not expose authenticated resources.
 - Never return provider secrets, refresh tokens, or raw protected stream URLs.
