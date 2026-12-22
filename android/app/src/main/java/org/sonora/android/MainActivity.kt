@@ -19,14 +19,16 @@ import com.google.common.util.concurrent.ListenableFuture
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController by mutableStateOf<MediaController?>(null)
+    private var audioPermissionGranted by mutableStateOf(false)
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) recreate()
+            audioPermissionGranted = granted
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        audioPermissionGranted = hasAudioPermission()
         requestAudioPermissionIfNeeded()
 
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
@@ -38,9 +40,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             SonoraApp(
                 controller = mediaController,
-                hasPermission = hasAudioPermission()
+                hasPermission = audioPermissionGranted
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Also pick up permission changes made from the system app settings screen.
+        audioPermissionGranted = hasAudioPermission()
     }
 
     private fun hasAudioPermission(): Boolean {
