@@ -18,4 +18,12 @@ class SleepTimerDeadlinePolicyTest {
     fun deadlineAtCurrentTimeIsExpired() {
         assertEquals(0L, SleepTimerDeadlinePolicy.remainingMs(100_000L, 100_000L))
     }
+
+    @Test
+    fun restoredDurationCannotExceedSupportedMaximum() {
+        assertEquals(
+            SleepTimerPolicy.MAX_DURATION_MS,
+            SleepTimerDeadlinePolicy.remainingMs(200_000_000L, 100_000L)
+        )
+    }
 }
