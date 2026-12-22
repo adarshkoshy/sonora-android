@@ -105,6 +105,42 @@ internal object MornyePermissionPolicy {
         collect(manifest.optJSONArray("optional_permissions"), required = false)
         collect(manifest.optJSONArray("optionalPermissions"), required = false)
 
+        // Mornye's actual manifest contract uses a permissions object:
+        // { network: ["api.example"], storage: true, file: true, allowHttp: false }.
+        manifest.optJSONObject("permissions")?.let { permissions ->
+            val hosts = permissions.optJSONArray("network")?.let { array ->
+                (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf(String::isNotBlank) }
+            }.orEmpty()
+            if (hosts.isNotEmpty()) {
+                val safeHostList = hosts.none { it == "*" || it.startsWith("*." ) }
+                requests["network.request"] = MornyePermissionRequest(
+                    id = "network.request",
+                    required = false,
+                    description = if (safeHostList) "Network access restricted to: ${hosts.joinToString()}" else "Wildcard network access is not supported and remains blocked.",
+                    supportedCapability = MornyeCapability.NETWORK_REQUEST.takeIf { safeHostList },
+                    allowedHosts = hosts
+                )
+            }
+            if (permissions.optBoolean("storage", false)) {
+                requests["storage"] = MornyePermissionRequest(
+                    "storage", false, "Mornye storage permission is not yet supported by Sonora.",
+                    null
+                )
+            }
+            if (permissions.optBoolean("file", false)) {
+                requests["file"] = MornyePermissionRequest(
+                    "file", false, "File-system access is not supported by Sonora.",
+                    null
+                )
+            }
+            if (permissions.optBoolean("allowHttp", false)) {
+                requests["allowHttp"] = MornyePermissionRequest(
+                    "allowHttp", false, "Insecure HTTP access is not supported; HTTPS only.",
+                    null
+                )
+            }
+        }
+
         return MornyePermissionReview(requests.values.toList())
     }
 
@@ -137,10 +173,29 @@ internal object MornyePermissionPolicy {
         permissionId: String
     ): Boolean = isGranted(context, extensionId, permissionId)
 
+    fun setNetworkHosts(context: Context, extensionId: String, hosts: List<String>) {
+        val safeHosts = hosts.map { it.trim().lowercase() }
+            .filter { it.isNotBlank() && it != "*" && !it.startsWith("*.") }
+            .toSet()
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet("hosts:$extensionId", safeHosts)
+            .apply()
+    }
+
+    fun isNetworkHostAllowed(context: Context, extensionId: String, host: String): Boolean {
+        if (!isGranted(context, extensionId, MornyeCapability.NETWORK_REQUEST.permissionId)) return false
+        val allowed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getStringSet("hosts:$extensionId", emptySet()).orEmpty()
+        val normalized = host.trim().lowercase()
+        return normalized.isNotBlank() && allowed.any { it.equals(normalized, ignoreCase = true) }
+    }
+
     fun revokeAll(context: Context, extensionId: String) {
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         val editor = preferences.edit()
         MornyeCapability.entries.forEach { editor.remove(grantKey(extensionId, it)) }
+        editor.remove("hosts:$extensionId")
         editor.apply()
     }
 
