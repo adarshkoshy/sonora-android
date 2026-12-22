@@ -886,3 +886,26 @@ private fun sonoraTime(ms: Long): String {
     val seconds = (ms.coerceAtLeast(0L) / 1000L).toInt()
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
+
+private fun playTrack(controller: MediaController?, track: AudioTrack, queue: List<AudioTrack>) {
+    controller ?: return
+    val items = queue.map { item ->
+        MediaItem.Builder()
+            .setMediaId(item.id.toString())
+            .setUri(item.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(item.title)
+                    .setDisplayTitle(item.title)
+                    .setArtist(item.artist)
+                    .setAlbumTitle(item.album)
+                    .setArtworkUri(item.artworkUri)
+                    .build()
+            )
+            .build()
+    }
+    val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+    controller.setMediaItems(items, index, 0L)
+    controller.prepare()
+    controller.play()
+}
