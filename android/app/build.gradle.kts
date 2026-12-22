@@ -20,6 +20,8 @@ android {
         versionCode = ciRunNumber
         versionName = "0.1.0+$ciRunNumber-$shortGitSha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "GIT_SHA", "\"$shortGitSha\"")
+        buildConfigField("String", "BUILD_NUMBER", "\"$ciRunNumber\"")
     }
 
     signingConfigs {
@@ -40,9 +42,6 @@ android {
     }
 
     buildFeatures { compose = true; buildConfig = true }
-    buildConfigField("String", "GIT_SHA", "\"$shortGitSha\"")
-    buildConfigField("String", "BUILD_NUMBER", "\"$ciRunNumber\"")
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
