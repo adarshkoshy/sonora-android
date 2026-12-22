@@ -149,8 +149,10 @@ class PlaybackService : MediaSessionService() {
             // The saved index refers to the original queue. Keep that mapping when
             // malformed/blank entries are filtered so playback resumes on the right item.
             val savedIndex = state.optInt("index", 0)
-            val startIndex = restoredItems.indexOfFirst { it.first == savedIndex }
-                .takeIf { it >= 0 } ?: 0
+            val startIndex = PlaybackQueueRestore.startIndex(
+                restoredIndices = restoredItems.map { it.first },
+                savedIndex = savedIndex
+            )
             val items = restoredItems.map { it.second }
             val startPosition = state.optLong("position", 0L).coerceAtLeast(0L)
             exoPlayer.shuffleModeEnabled = state.optBoolean("shuffle", false)
