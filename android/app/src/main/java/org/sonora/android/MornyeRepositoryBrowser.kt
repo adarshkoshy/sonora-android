@@ -149,6 +149,7 @@ internal object MornyeRepositoryClient {
     private fun validateArchive(bytes: ByteArray, extension: MornyeExtension): Pair<String, String> {
         var manifest: JSONObject? = null
         var entries = 0
+        var expandedBytes = 0L
         ZipInputStream(bytes.inputStream()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -158,17 +159,21 @@ internal object MornyeRepositoryClient {
                 require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isEmpty() }) {
                     "Package contains an unsafe archive path."
                 }
-                if (!entry.isDirectory && path.substringAfterLast('/') == "manifest.json") {
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(4096)
-                    var total = 0
-                    while (true) {
-                        val count = zip.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        require(total <= MAX_MANIFEST_BYTES) { "Extension manifest exceeds 64 KB." }
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var entryBytes = 0
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    expandedBytes += count
+                    entryBytes += count
+                    require(expandedBytes <= 100L * 1_048_576) { "Expanded package exceeds the 100 MB safety limit." }
+                    if (path.substringAfterLast('/') == "manifest.json") {
+                        require(entryBytes <= MAX_MANIFEST_BYTES) { "Extension manifest exceeds 64 KB." }
                         output.write(buffer, 0, count)
                     }
+                }
+                if (!entry.isDirectory && path.substringAfterLast('/') == "manifest.json") {
                     require(manifest == null) { "Package contains multiple manifests." }
                     manifest = JSONObject(output.toString("UTF-8"))
                 }
