@@ -13,6 +13,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import android.os.Bundle
+import com.google.common.util.concurrent.Futures
 import androidx.media3.session.MediaSessionService
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +25,47 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val sleepTimer = SleepTimer()
+
+    private val sleepTimerCallback = object : MediaSession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                .buildUpon()
+                .add(SessionCommand(SleepTimerCommands.START, Bundle.EMPTY))
+                .add(SessionCommand(SleepTimerCommands.CANCEL, Bundle.EMPTY))
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(commands)
+                .build()
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle
+        ): com.google.common.util.concurrent.ListenableFuture<SessionResult> {
+            return when (customCommand.customAction) {
+                SleepTimerCommands.START -> {
+                    val durationMs = args.getLong(SleepTimerCommands.KEY_DURATION_MS, -1L)
+                    if (!SleepTimerPolicy.isValid(durationMs)) {
+                        Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                    } else {
+                        sleepTimer.start(durationMs) { player?.pause() }
+                        Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
+                }
+                SleepTimerCommands.CANCEL -> {
+                    sleepTimer.cancel()
+                    Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+                else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            }
+        }
+    }
 
     private val savePlaybackState = object : Runnable {
         override fun run() {
@@ -65,6 +110,7 @@ class PlaybackService : MediaSessionService() {
         )
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setSessionActivity(sessionActivity)
+            .setCallback(sleepTimerCallback)
             .build()
         handler.postDelayed(savePlaybackState, SAVE_INTERVAL_MS)
     }
@@ -79,6 +125,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(savePlaybackState)
+        sleepTimer.cancel()
         player?.let { exoPlayer ->
             persistPlayerState(exoPlayer)
             exoPlayer.release()
