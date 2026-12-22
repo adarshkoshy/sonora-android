@@ -31,6 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -600,21 +604,41 @@ private fun SonoraLibrary(
 
 @Composable
 private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, onOpen: () -> Unit) {
-    var playing by remember { mutableStateOf(controller?.isPlaying == true) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
+    var progress by remember(controller, track.id) { mutableFloatStateOf(0f) }
+
+    // Playback state is event-driven; only the progress thumb needs a lightweight ticker.
+    DisposableEffect(controller) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+        }
+        controller?.addListener(listener)
+        onDispose { controller?.removeListener(listener) }
+    }
     LaunchedEffect(controller, track.id) {
         while (true) {
-            playing = controller?.isPlaying == true
-            val duration = (controller?.duration ?: track.durationMs).coerceAtLeast(1L)
-            progress = ((controller?.currentPosition ?: 0L).toFloat() / duration).coerceIn(0f, 1f)
-            delay(400)
+            val rawDuration = controller?.duration ?: track.durationMs
+            val duration = rawDuration.takeIf {
+                it > 0L && it != androidx.media3.common.C.TIME_UNSET
+            } ?: track.durationMs.coerceAtLeast(1L)
+            progress = ((controller?.currentPosition ?: 0L).toFloat() / duration)
+                .coerceIn(0f, 1f)
+            delay(if (controller?.isPlaying == true) 400L else 1_000L)
         }
     }
+
     Column(
-        Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp).clip(RoundedCornerShape(12.dp))
-            .background(SonoraPanel).clickable(onClick = onOpen)
+        Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
+            .clip(RoundedCornerShape(SonoraCorners.Standard))
+            .background(SonoraPanel)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             SonoraArtwork(
                 model = track.artworkUri,
                 contentDescription = null,
@@ -622,24 +646,50 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
                 cornerRadius = 6.dp
             )
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(track.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    track.title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
             }
-            IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
-                Icon(Icons.Rounded.SkipPrevious, "Previous", tint = SonoraInk)
+            IconButton(
+                enabled = controller != null,
+                onClick = { controller?.seekToPreviousMediaItem() }
+            ) {
+                Icon(Icons.Rounded.SkipPrevious, "Previous track", tint = SonoraInk)
             }
-            IconButton(onClick = {
-                controller?.let { if (it.isPlaying) it.pause() else it.play() }
-                playing = controller?.isPlaying == true
-            }) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", tint = SonoraInk)
+            IconButton(
+                enabled = controller != null,
+                onClick = {
+                    controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                }
+            ) {
+                Icon(
+                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (playing) "Pause" else "Play",
+                    tint = SonoraInk
+                )
             }
-            IconButton(onClick = { controller?.seekToNextMediaItem() }) {
-                Icon(Icons.Rounded.SkipNext, "Next", tint = SonoraInk)
+            IconButton(
+                enabled = controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) == true,
+                onClick = { controller?.seekToNextMediaItem() }
+            ) {
+                Icon(Icons.Rounded.SkipNext, "Next track", tint = SonoraInk)
             }
         }
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = SonoraAccent, trackColor = SonoraPanel)
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(2.dp)
+                .semantics {
+                    contentDescription = "Playback progress"
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                },
+            color = SonoraAccent,
+            trackColor = SonoraPanel
+        )
     }
 }
 
