@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { createDatabasePool } from "./database.js";
+import { createPostgresAuthRepository } from "./auth-repository.js";
 import { buildApp } from "./app.js";
 
 const environment = z
@@ -9,10 +11,16 @@ const environment = z
   })
   .parse(process.env);
 
+const pool = process.env.DATABASE_URL ? createDatabasePool() : null;
 const app = await buildApp({
   webOrigin: environment.WEB_ORIGIN,
   logger: true,
+  authRepository: pool ? createPostgresAuthRepository(pool) : undefined,
 });
+
+if (pool) {
+  app.addHook("onClose", async () => pool.end());
+}
 
 await app.listen({
   host: environment.HOST,
