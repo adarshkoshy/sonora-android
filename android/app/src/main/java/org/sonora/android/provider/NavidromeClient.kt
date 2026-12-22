@@ -67,7 +67,7 @@ class NavidromeClient(
         authenticated: Boolean = true,
         parse: (JSONObject) -> T
     ): ProviderResult<T> = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(account.baseUrl) ?: return@withContext ProviderResult.Failure(
+        val base = normalizeNavidromeBaseUrl(account.baseUrl) ?: return@withContext ProviderResult.Failure(
             ProviderError.InvalidConfiguration("Server URL must be a valid HTTPS URL"))
         val connection = try {
             (URL("$base/rest/$endpoint").openConnection() as HttpURLConnection).apply {
@@ -113,12 +113,13 @@ class NavidromeClient(
         }
     }
 
-    private fun normalizeBaseUrl(value: String): String? {
-        val trimmed = value.trim().trimEnd('/')
-        val url = runCatching { URL(trimmed) }.getOrNull() ?: return null
-        if (url.protocol != "https" || url.host.isNullOrBlank() || url.userInfo != null) return null
-        return trimmed.removeSuffix("/rest")
-    }
-
     private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8.name())
+}
+
+/** Accept HTTPS origins (including reverse-proxy base paths), but never user-info or cleartext URLs. */
+internal fun normalizeNavidromeBaseUrl(value: String): String? {
+    val trimmed = value.trim().trimEnd('/')
+    val url = runCatching { URL(trimmed) }.getOrNull() ?: return null
+    if (url.protocol != "https" || url.host.isNullOrBlank() || url.userInfo != null) return null
+    return trimmed.removeSuffix("/rest")
 }
