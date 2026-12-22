@@ -12,12 +12,16 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import org.sonora.android.echo.EchoMedia3SourceFactory
+import org.sonora.android.echo.EchoRemoteTrack
+import org.sonora.android.echo.EchoStreamCandidate
 import org.json.JSONArray
 import org.json.JSONObject
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
+    private var echoSourceFactory: EchoMedia3SourceFactory? = null
     private val handler = Handler(Looper.getMainLooper())
 
     private val savePlaybackState = object : Runnable {
@@ -38,6 +42,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player = exoPlayer
+        echoSourceFactory = EchoMedia3SourceFactory(this)
 
         restorePlayerState(exoPlayer)
         exoPlayer.addListener(object : Player.Listener {
@@ -55,6 +60,16 @@ class PlaybackService : MediaSessionService() {
 
         mediaSession = MediaSession.Builder(this, exoPlayer).build()
         handler.postDelayed(savePlaybackState, SAVE_INTERVAL_MS)
+    }
+
+    /** Starts a validated Echo source without putting provider credentials in player-wide headers. */
+    fun playEchoSource(track: EchoRemoteTrack, candidate: EchoStreamCandidate) {
+        val exoPlayer = checkNotNull(player) { "Playback service is not ready" }
+        val mediaSource = checkNotNull(echoSourceFactory) { "Echo source factory is not ready" }
+            .create(track, candidate)
+        exoPlayer.setMediaSource(mediaSource)
+        exoPlayer.prepare()
+        exoPlayer.playWhenReady = true
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
@@ -79,6 +94,13 @@ class PlaybackService : MediaSessionService() {
 
     private fun persistPlayerState(exoPlayer: ExoPlayer) {
         val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+        // Echo URLs may contain short-lived tokens, and request headers must never be persisted.
+        // Until a credential-vault-backed remote queue is implemented, skip persistence entirely
+        // for queues containing remote provider items rather than saving incomplete/unplayable state.
+        if ((0 until exoPlayer.mediaItemCount).any { exoPlayer.getMediaItemAt(it).mediaId.startsWith("echo:") }) {
+            preferences.edit().remove(STATE_KEY).apply()
+            return
+        }
         if (exoPlayer.mediaItemCount == 0) {
             preferences.edit().remove(STATE_KEY).apply()
             return
