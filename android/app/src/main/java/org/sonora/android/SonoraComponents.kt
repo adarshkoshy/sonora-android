@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -137,14 +138,14 @@ internal fun SonoraTrackRow(
             cornerRadius = 6.dp
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(track.title, color = if (isCurrent) SonoraColors.Accent else SonoraColors.Ink,
+            Text(track.title, color = if (isCurrent) MaterialTheme.colorScheme.primary else SonoraColors.Ink,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = SonoraColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onFavorite) {
             Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                if (isFavorite) "Remove ${track.title} from favourites" else "Add ${track.title} to favourites", tint = if (isFavorite) SonoraColors.Accent else SonoraColors.Muted, modifier = Modifier.size(19.dp))
+                if (isFavorite) "Remove ${track.title} from favourites" else "Add ${track.title} to favourites", tint = if (isFavorite) MaterialTheme.colorScheme.primary else SonoraColors.Muted, modifier = Modifier.size(19.dp))
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More actions for ${track.title}", tint = SonoraColors.Muted) }
