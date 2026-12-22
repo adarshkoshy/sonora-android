@@ -767,7 +767,7 @@ private fun FullPlayerDialog(
                 else LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(queueItems, key = { it.first }) { (index, queuedTrack, isCurrent) ->
                         Row(Modifier.fillMaxWidth().clickable {
-                            controller?.seekToMediaItem(index)
+                            controller?.seekToDefaultPosition(index)
                             controller?.play()
                             showQueue = false
                         }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
