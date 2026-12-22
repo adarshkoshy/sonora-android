@@ -55,7 +55,7 @@ class M3uMediaStoreResolver(context: Context) {
         val unmatched = mutableListOf<String>()
         val ambiguous = mutableListOf<String>()
         entries.forEach { entry ->
-            val key = localPathKey(entry.location)
+            val key = M3uLocation.key(entry.location)
             if (key == null) {
                 unmatched += entry.location
                 return@forEach
@@ -115,11 +115,14 @@ class M3uMediaStoreResolver(context: Context) {
         }
 
     private fun add(index: MutableMap<String, MutableList<Long>>, path: String, id: Long) {
-        val key = localPathKey(path) ?: return
+        val key = M3uLocation.key(path) ?: return
         index.getOrPut(key) { mutableListOf() }.add(id)
     }
 
-    private fun localPathKey(value: String): String? {
+}
+
+internal object M3uLocation {
+    fun key(value: String): String? {
         val trimmed = value.trim()
         if (trimmed.isEmpty()) return null
         val path = when {
