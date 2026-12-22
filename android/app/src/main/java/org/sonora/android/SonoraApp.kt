@@ -413,6 +413,9 @@ private fun SonoraHome(
                     }
                 }
             }
+            item {
+                SonoraProviderQuickStatus(hasPermission = hasPermission, trackCount = tracks.size)
+            }
         }
     }
 }
