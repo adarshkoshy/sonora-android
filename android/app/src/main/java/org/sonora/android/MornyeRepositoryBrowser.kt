@@ -44,6 +44,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+import java.io.File
 
 internal data class MornyeExtension(
     val id: String,
@@ -51,7 +54,8 @@ internal data class MornyeExtension(
     val version: String?,
     val description: String?,
     val category: String?,
-    val downloadUrl: String?
+    val downloadUrl: String?,
+    val sha256: String?
 )
 
 internal data class MornyeRepository(
@@ -65,6 +69,8 @@ internal data class MornyeRepository(
 
 internal object MornyeRepositoryClient {
     private const val MAX_RESPONSE_BYTES = 1_048_576
+    private const val MAX_PACKAGE_BYTES = 25L * 1_048_576
+    private const val MAX_MANIFEST_BYTES = 65_536
 
     fun load(source: String): MornyeRepository {
         val registryUrl = resolveRegistryUrl(source)
@@ -81,7 +87,8 @@ internal object MornyeRepositoryClient {
                         version = item.firstString("version"),
                         description = item.firstString("description"),
                         category = item.firstString("category"),
-                        downloadUrl = item.firstString("downloadUrl", "download_url")
+                        downloadUrl = item.firstString("downloadUrl", "download_url"),
+                        sha256 = item.firstString("sha256", "checksum")?.removePrefix("sha256:")?.lowercase()
                     )
                 )
             }
@@ -94,6 +101,86 @@ internal object MornyeRepositoryClient {
             updatedAt = json.firstString("updated_at", "updatedAt"),
             extensions = extensions
         )
+    }
+
+
+    fun downloadAndVerify(extension: MornyeExtension, cacheDir: File): String {
+        val address = extension.downloadUrl ?: error("This extension has no package URL.")
+        val expectedHash = extension.sha256 ?: error("This extension has no SHA-256 checksum; download is disabled.")
+        require(expectedHash.matches(Regex("[a-f0-9]{64}"))) { "Invalid SHA-256 checksum in repository metadata." }
+        val url = URL(address)
+        require(url.protocol.equals("https", ignoreCase = true)) { "Package downloads must use HTTPS." }
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 20_000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "Sonora-Android")
+            setRequestProperty("Accept", "application/octet-stream, application/zip")
+        }
+        val bytes = try {
+            val code = connection.responseCode
+            require(code in 200..299) { "Package request failed (HTTP $code); redirects are not followed." }
+            require(connection.contentLengthLong <= MAX_PACKAGE_BYTES) { "Package exceeds the 25 MB limit." }
+            connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= MAX_PACKAGE_BYTES) { "Package exceeds the 25 MB limit." }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        } finally {
+            connection.disconnect()
+        }
+        val actualHash = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        require(actualHash == expectedHash) { "Package SHA-256 verification failed; file discarded." }
+        val manifest = validateArchive(bytes, extension)
+        val directory = File(cacheDir, "mornye-packages").apply { mkdirs() }
+        File(directory, actualHash + ".zip").writeBytes(bytes)
+        return "Verified package " + manifest.first + " " + manifest.second + "; saved to app cache. It has not been installed or executed."
+    }
+
+    private fun validateArchive(bytes: ByteArray, extension: MornyeExtension): Pair<String, String> {
+        var manifest: JSONObject? = null
+        var entries = 0
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries++
+                require(entries <= 512) { "Package contains too many files." }
+                val path = entry.name.replace('\\\\', '/')
+                require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isEmpty() }) {
+                    "Package contains an unsafe archive path."
+                }
+                if (!entry.isDirectory && path.substringAfterLast('/') == "manifest.json") {
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    var total = 0
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_MANIFEST_BYTES) { "Extension manifest exceeds 64 KB." }
+                        output.write(buffer, 0, count)
+                    }
+                    require(manifest == null) { "Package contains multiple manifests." }
+                    manifest = JSONObject(output.toString("UTF-8"))
+                }
+                zip.closeEntry()
+            }
+        }
+        val parsed = manifest ?: error("Package does not contain manifest.json.")
+        val manifestId = parsed.optString("id", parsed.optString("identifier", extension.id))
+        require(manifestId == extension.id) { "Manifest identifier does not match the registry entry." }
+        val name = parsed.optString("name", extension.name).ifBlank { extension.name }
+        val version = parsed.optString("version", extension.version ?: "").ifBlank { extension.version ?: "unknown" }
+        return name to version
     }
 
     private fun resolveRegistryUrl(source: String): String {
@@ -171,6 +258,8 @@ internal fun SonoraExtensionsScreen() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var packageBusy by remember { mutableStateOf<String?>(null) }
+    var packageStatus by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val scope = rememberCoroutineScope()
 
     fun persist() {
@@ -270,6 +359,17 @@ internal fun SonoraExtensionsScreen() {
                                 fontSize = 11.sp
                             )
                             extension.description?.let { Text(it, color = SonoraMuted, fontSize = 12.sp) }
+                            if (extension.downloadUrl != null) {
+                                TextButton(enabled = extension.sha256 != null && packageBusy == null, onClick = {
+                                    packageBusy = extension.id
+                                    scope.launch {
+                                        val result = runCatching { withContext(Dispatchers.IO) { MornyeRepositoryClient.downloadAndVerify(extension, context.cacheDir) } }
+                                        packageStatus = packageStatus + (extension.id to (result.getOrElse { it.message ?: "Package verification failed." }))
+                                        packageBusy = null
+                                    }
+                                }) { Text(if (packageBusy == extension.id) "Verifying…" else if (extension.sha256 == null) "No checksum — blocked" else "Download & verify") }
+                                packageStatus[extension.id]?.let { Text(it, color = SonoraMuted, fontSize = 10.sp) }
+                            }
                         }
                     }
                     Text("Catalog metadata only — no package downloaded or code executed.", color = SonoraMuted, fontSize = 10.sp)
