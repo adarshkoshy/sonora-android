@@ -81,7 +81,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var showPlayer by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
-    var playlistNames by remember { mutableStateOf(preferences.getStringSet("playlist_names", emptySet())?.toSet() ?: emptySet()) }
+    var playlistNames by remember { mutableStateOf(playlistStore.names()) }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
     var playlistRevision by remember { mutableIntStateOf(0) }
     var createPlaylist by remember { mutableStateOf(false) }
@@ -292,9 +292,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     }
     fun createNewPlaylist() {
         val name = newPlaylistName.trim()
-        if (name.isNotEmpty() && name !in playlistNames) {
-            playlistNames = playlistNames + name
-            preferences.edit().putStringSet("playlist_names", playlistNames).apply()
+        if (playlistStore.create(name)) {
+            playlistNames = playlistStore.names()
             activePlaylist = name
             section = SonoraLibrarySection.Playlists
             destination = SonoraDestination.Library
@@ -313,11 +312,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         }
     }
     fun addToPlaylist(name: String, track: AudioTrack) {
-        val key = "playlist_" + name
-        val ids = preferences.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
-        ids.add(track.id.toString())
-        preferences.edit().putStringSet(key, ids).apply()
-        playlistRevision++
+        if (playlistStore.addTrack(name, track.id)) playlistRevision++
         playlistForTrack = null
     }
 
@@ -406,9 +401,10 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         onExportPlaylist = ::chooseM3uExport,
                         playlistMessage = playlistMessage,
                         onDeletePlaylist = { name ->
-                            preferences.edit().remove("playlist_$name")
-                                .putStringSet("playlist_names", playlistNames - name).apply()
-                            playlistNames = playlistNames - name
+                            if (playlistStore.delete(name)) {
+                                playlistNames = playlistStore.names()
+                                playlistRevision++
+                            }
                             if (activePlaylist == name) activePlaylist = null
                         },
                         onRenamePlaylist = { name ->
@@ -418,7 +414,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         onPlay = { track, queue -> start(track, queue) },
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it },
-                        preferences = preferences
+                        playlistStore = playlistStore
                     )
                     SonoraDestination.Sessions -> SonoraSessions()
                     SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
@@ -694,12 +690,12 @@ private fun SonoraLibrary(
     onPlay: (AudioTrack, List<AudioTrack>) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit,
-    preferences: android.content.SharedPreferences
+    playlistStore: PlaylistStore
 ) {
     val playlistTracks = remember(activePlaylist, playlistRevision, tracks) {
         activePlaylist?.let { name ->
-            val ids = preferences.getStringSet("playlist_$name", emptySet()).orEmpty()
-            tracks.filter { it.id.toString() in ids }
+            val ids = playlistStore.trackIds(name)
+            tracks.filter { it.id in ids }
         }.orEmpty()
     }
     val grouped = remember(tracks, section) {
