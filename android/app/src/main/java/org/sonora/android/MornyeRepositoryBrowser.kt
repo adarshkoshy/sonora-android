@@ -299,7 +299,7 @@ internal fun SonoraExtensionsScreen() {
     ) {
         item {
             Text("Extension repositories", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = SonoraInk)
-            Text("Browse Mornye-compatible registries. Catalog only — extensions are not installed or executed yet.", color = SonoraMuted, fontSize = 13.sp)
+            Text("Browse Mornye-compatible registries. Packages with published SHA-256 checksums can be downloaded and verified; execution is disabled.", color = SonoraMuted, fontSize = 13.sp)
         }
         item {
             OutlinedTextField(
@@ -378,7 +378,7 @@ internal fun SonoraExtensionsScreen() {
                             }
                         }
                     }
-                    Text("Catalog metadata only — no package downloaded or code executed.", color = SonoraMuted, fontSize = 10.sp)
+                    Text("Verified packages stay in app cache only. Extension execution is disabled.", color = SonoraMuted, fontSize = 10.sp)
                 }
             }
         }
