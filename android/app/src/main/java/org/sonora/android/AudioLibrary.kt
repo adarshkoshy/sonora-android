@@ -22,29 +22,36 @@ object AudioLibrary {
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 0"
         val tracks = mutableListOf<AudioTrack>()
 
-        context.contentResolver.query(
-            collection, projection, selection, null,
-            "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
-        )?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+        // Permission can be revoked while the app is running or between the
+        // permission check and this query. Treat that race as an empty library
+        // instead of letting a SecurityException crash the refresh coroutine.
+        try {
+            context.contentResolver.query(
+                collection, projection, selection, null,
+                "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
 
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idColumn)
-                tracks += AudioTrack(
-                    id = id,
-                    title = cursor.getString(titleColumn) ?: "Unknown title",
-                    artist = cursor.getString(artistColumn) ?: "Unknown artist",
-                    album = cursor.getString(albumColumn) ?: "Unknown album",
-                    uri = ContentUris.withAppendedId(collection, id),
-                    artworkUri = ContentUris.withAppendedId(albums, cursor.getLong(albumIdColumn)),
-                    durationMs = cursor.getLong(durationColumn)
-                )
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    tracks += AudioTrack(
+                        id = id,
+                        title = cursor.getString(titleColumn) ?: "Unknown title",
+                        artist = cursor.getString(artistColumn) ?: "Unknown artist",
+                        album = cursor.getString(albumColumn) ?: "Unknown album",
+                        uri = ContentUris.withAppendedId(collection, id),
+                        artworkUri = ContentUris.withAppendedId(albums, cursor.getLong(albumIdColumn)),
+                        durationMs = cursor.getLong(durationColumn)
+                    )
+                }
             }
+        } catch (_: SecurityException) {
+            tracks.clear()
         }
         tracks
     }
