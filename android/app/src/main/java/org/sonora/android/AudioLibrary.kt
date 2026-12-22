@@ -8,7 +8,9 @@ import kotlinx.coroutines.withContext
 
 object AudioLibrary {
     suspend fun load(context: Context): List<AudioTrack> = withContext(Dispatchers.IO) {
-        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val volume = MediaStore.VOLUME_EXTERNAL
+        val collection = MediaStore.Audio.Media.getContentUri(volume)
+        val albums = MediaStore.Audio.Albums.getContentUri(volume)
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -39,7 +41,7 @@ object AudioLibrary {
                     artist = cursor.getString(artistColumn) ?: "Unknown artist",
                     album = cursor.getString(albumColumn) ?: "Unknown album",
                     uri = ContentUris.withAppendedId(collection, id),
-                    artworkUri = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, cursor.getLong(albumIdColumn)),
+                    artworkUri = ContentUris.withAppendedId(albums, cursor.getLong(albumIdColumn)),
                     durationMs = cursor.getLong(durationColumn)
                 )
             }
