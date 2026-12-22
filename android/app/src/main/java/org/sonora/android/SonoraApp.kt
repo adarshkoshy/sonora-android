@@ -1,6 +1,9 @@
 package org.sonora.android
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +42,9 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val SonoraCanvas = Color(0xFF101113)
 private val SonoraPanel = Color(0xFF191A1D)
@@ -73,6 +78,32 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
 
     LaunchedEffect(hasPermission) {
         if (hasPermission) tracks = AudioLibrary.load(context)
+    }
+
+    // Keep the local library in sync when Android MediaStore discovers, removes,
+    // or updates audio files while Sonora is running.
+    val libraryScope = rememberCoroutineScope()
+    var mediaStoreRefresh by remember { mutableStateOf<Job?>(null) }
+    DisposableEffect(context, hasPermission) {
+        if (!hasPermission) {
+            onDispose { mediaStoreRefresh?.cancel() }
+        } else {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                    mediaStoreRefresh?.cancel()
+                    mediaStoreRefresh = libraryScope.launch {
+                        delay(400)
+                        tracks = AudioLibrary.load(context)
+                    }
+                }
+            }
+            val audioUri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            context.contentResolver.registerContentObserver(audioUri, true, observer)
+            onDispose {
+                context.contentResolver.unregisterContentObserver(observer)
+                mediaStoreRefresh?.cancel()
+            }
+        }
     }
     LaunchedEffect(controller, tracks) {
         while (true) {
