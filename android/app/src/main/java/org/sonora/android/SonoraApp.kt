@@ -5,6 +5,7 @@ import android.content.Intent
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -95,6 +96,22 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         val trackId = lyricsPickerTrackId
         lyricsPickerTrackId = null
         if (result.resultCode == android.app.Activity.RESULT_OK && documentUri != null && trackId != null) {
+            val displayName = runCatching {
+                context.contentResolver.query(
+                    documentUri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+            if (displayName.isNullOrBlank() || !displayName.endsWith(".lrc", ignoreCase = true)) {
+                lyricsMessage = "Choose a file with the .lrc extension."
+                if (selected?.id == trackId) lyrics = emptyList()
+                return@rememberLauncherForActivityResult
+            }
             val flags = result.data?.flags ?: 0
             if (lyricsRepository.associate(trackId, documentUri, flags)) {
                 lyricsMessage = null
@@ -114,7 +131,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         lyricsPickerTrackId = trackId
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
+            type = "text/plain"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/octet-stream"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         lyricsPicker.launch(intent)
