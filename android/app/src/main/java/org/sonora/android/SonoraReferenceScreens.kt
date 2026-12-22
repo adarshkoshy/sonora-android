@@ -3,13 +3,14 @@ package org.sonora.android
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Modifier
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -136,7 +137,7 @@ private fun SettingsCapabilityRow(
 @Composable
 internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("CONNECTED SOURCES", color = SonoraMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text("CONNECTED SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProviderQuickCard("Local files", if (hasPermission) "$trackCount tracks" else "Permission needed", hasPermission, Modifier.weight(1f))
             ProviderQuickCard("Spotify", "Not connected", false, Modifier.weight(1f))
@@ -145,7 +146,7 @@ internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) 
             ProviderQuickCard("Apple Music", "Not connected", false, Modifier.weight(1f))
             ProviderQuickCard("YouTube Music", "Not connected", false, Modifier.weight(1f))
         }
-        Text("Streaming providers become available after their Android connectors are implemented.", color = SonoraMuted, fontSize = 10.sp)
+        Text("Streaming providers become available after their Android connectors are implemented.", color = SonoraColors.Muted, fontSize = 10.sp)
     }
 }
 
@@ -153,22 +154,22 @@ internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) 
 private fun ProviderQuickCard(title: String, detail: String, available: Boolean, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
-        color = SonoraPanel,
+        color = SonoraColors.Panel,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, SonoraLine)
+        border = BorderStroke(1.dp, SonoraColors.Line)
     ) {
         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (available) Icons.Rounded.FolderOpen else Icons.Rounded.CloudOff,
                     contentDescription = null,
-                    tint = if (available) SonoraColors.Teal else SonoraMuted,
+                    tint = if (available) SonoraColors.Teal else SonoraColors.Muted,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(title, color = SonoraInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(title, color = SonoraColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Text(detail, color = if (available) SonoraColors.Teal else SonoraMuted, fontSize = 10.sp, maxLines = 1)
+            Text(detail, color = if (available) SonoraColors.Teal else SonoraColors.Muted, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
