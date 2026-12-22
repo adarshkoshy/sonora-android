@@ -27,14 +27,21 @@ class LocalLyricsRepository(context: Context) {
      */
     fun associate(trackId: Long, documentUri: Uri, resultFlags: Int): Boolean {
         require(trackId >= 0L) { "trackId must be non-negative" }
-        if (resultFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION == 0) return false
+        val requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        if (resultFlags and requiredFlags != requiredFlags) return false
 
         return try {
             appContext.contentResolver.takePersistableUriPermission(
                 documentUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
-            preferences.edit().putString(trackKey(trackId), documentUri.toString()).apply()
+            val key = trackKey(trackId)
+            val oldUri = preferences.getString(key, null)
+            preferences.edit().putString(key, documentUri.toString()).apply()
+            if (oldUri != null && oldUri != documentUri.toString()) {
+                releaseGrantIfUnused(oldUri)
+            }
             true
         } catch (_: SecurityException) {
             false
@@ -72,11 +79,15 @@ class LocalLyricsRepository(context: Context) {
         val oldUri = preferences.getString(key, null) ?: return
         preferences.edit().remove(key).apply()
 
-        val stillReferenced = preferences.all.values.any { it == oldUri }
+        releaseGrantIfUnused(oldUri)
+    }
+
+    private fun releaseGrantIfUnused(uriString: String) {
+        val stillReferenced = preferences.all.values.any { it == uriString }
         if (!stillReferenced) {
             runCatching {
                 appContext.contentResolver.releasePersistableUriPermission(
-                    Uri.parse(oldUri),
+                    Uri.parse(uriString),
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
