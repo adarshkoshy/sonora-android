@@ -138,3 +138,24 @@ internal fun SonoraTrackRow(
     }
 }
 
+
+
+@Composable
+internal fun SonoraPageHeader(
+    eyebrow: String,
+    title: String,
+    trailing: @Composable RowScope.() -> Unit = {}
+) {
+    Column(Modifier.fillMaxWidth().padding(top = SonoraSpacing.Section, bottom = SonoraSpacing.Large)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("sonora", color = SonoraInk, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
+        Spacer(Modifier.height(SonoraSpacing.Section))
+        Text(eyebrow.uppercase(), color = SonoraMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.8.sp)
+        Spacer(Modifier.height(SonoraSpacing.Small))
+        Text(title, color = SonoraInk, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.1).sp)
+    }
+}
+
