@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createDatabasePool } from "./database.js";
 import { createPostgresAuthRepository } from "./auth-repository.js";
+import { createPostgresCatalogRepository } from "./catalog-repository.js";
 import { buildApp } from "./app.js";
 
 const environment = z
@@ -15,7 +16,7 @@ const pool = process.env.DATABASE_URL ? createDatabasePool() : null;
 const app = await buildApp({
   webOrigin: environment.WEB_ORIGIN,
   logger: true,
-  authRepository: pool ? createPostgresAuthRepository(pool) : undefined,
+  authRepository: pool ? createPostgresAuthRepository(pool) : undefined,\n  catalogRepository: pool ? createPostgresCatalogRepository(pool) : undefined,
 });
 
 if (pool) {
