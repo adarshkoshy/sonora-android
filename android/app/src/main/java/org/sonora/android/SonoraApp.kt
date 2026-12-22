@@ -46,13 +46,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val SonoraCanvas = Color(0xFF101113)
-private val SonoraPanel = Color(0xFF191A1D)
-private val SonoraRaised = Color(0xFF222428)
-private val SonoraLine = Color(0xFF303237)
-private val SonoraInk = Color(0xFFF2F1EF)
-private val SonoraMuted = Color(0xFF9A9BA1)
-private val SonoraAccent = Color(0xFFE5E0D7)
+private val SonoraCanvas = SonoraColors.Canvas
+private val SonoraPanel = SonoraColors.Panel
+private val SonoraRaised = SonoraColors.Raised
+private val SonoraLine = SonoraColors.Line
+private val SonoraInk = SonoraColors.Ink
+private val SonoraMuted = SonoraColors.Muted
+private val SonoraAccent = SonoraColors.Accent
 
 private enum class SonoraDestination { Home, Search, Library }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
@@ -143,25 +143,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         playlistForTrack = null
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = SonoraAccent,
-            onPrimary = SonoraCanvas,
-            background = SonoraCanvas,
-            onBackground = SonoraInk,
-            surface = SonoraPanel,
-            onSurface = SonoraInk,
-            surfaceVariant = SonoraRaised,
-            onSurfaceVariant = SonoraMuted,
-            outline = SonoraLine
-        ),
-        typography = Typography(
-            headlineLarge = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp),
-            headlineMedium = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.45).sp),
-            titleLarge = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            titleMedium = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium)
-        )
-    ) {
+    SonoraTheme {
         Scaffold(
             containerColor = SonoraCanvas,
             bottomBar = {
