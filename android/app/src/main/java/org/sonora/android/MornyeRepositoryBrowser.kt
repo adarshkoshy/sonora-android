@@ -156,7 +156,11 @@ internal object MornyeRepositoryClient {
                 entries++
                 require(entries <= 512) { "Package contains too many files." }
                 val path = entry.name.replace('\\', '/')
-                require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isEmpty() }) {
+                require(
+                    !path.startsWith("/") &&
+                        !Regex("^[A-Za-z]:").containsMatchIn(path) &&
+                        path.split('/').none { it == ".." || it == "." }
+                ) {
                     "Package contains an unsafe archive path."
                 }
                 val output = java.io.ByteArrayOutputStream()
@@ -298,8 +302,8 @@ internal fun SonoraExtensionsScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Extension repositories", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = SonoraInk)
-            Text("Browse Mornye-compatible registries. Packages with published SHA-256 checksums can be downloaded and verified; execution is disabled.", color = SonoraMuted, fontSize = 13.sp)
+            Text("Extension repositories", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text("Browse Mornye-compatible registries. Packages with published SHA-256 checksums can be downloaded and verified; execution is disabled.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         item {
             OutlinedTextField(
@@ -334,18 +338,18 @@ internal fun SonoraExtensionsScreen() {
             }
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
-            notice?.let { Text(it, color = SonoraMuted, fontSize = 12.sp) }
-            if (savedUrls.isEmpty()) Text("Add a Mornye repository to browse its extension catalog.", color = SonoraMuted, fontSize = 13.sp)
+            notice?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+            if (savedUrls.isEmpty()) Text("Add a Mornye repository to browse its extension catalog.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }
         items(repositories, key = { it.sourceUrl }) { repository ->
-            Card(colors = CardDefaults.cardColors(containerColor = SonoraPanel), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(repository.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                             Text(
                                 listOfNotNull(repository.version?.let { "v$it" }, repository.updatedAt?.let { "Updated $it" }).joinToString(" · ").ifBlank { repository.registryUrl },
-                                color = SonoraMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
                         }
@@ -353,18 +357,18 @@ internal fun SonoraExtensionsScreen() {
                             savedUrls.remove(repository.sourceUrl)
                             persist()
                             repositories.remove(repository)
-                        }) { Icon(Icons.Rounded.DeleteOutline, "Remove repository", tint = SonoraMuted) }
+                        }) { Icon(Icons.Rounded.DeleteOutline, "Remove repository", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    Text("${repository.extensions.size} extensions", color = SonoraAccent, fontSize = 12.sp)
+                    Text("${repository.extensions.size} extensions", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                     repository.extensions.forEach { extension ->
                         Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
                             Text(extension.name, fontWeight = FontWeight.Medium)
                             Text(
                                 listOfNotNull(extension.version?.let { "v$it" }, extension.category, extension.id).joinToString(" · "),
-                                color = SonoraMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
-                            extension.description?.let { Text(it, color = SonoraMuted, fontSize = 12.sp) }
+                            extension.description?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
                             if (extension.downloadUrl != null) {
                                 TextButton(enabled = extension.sha256 != null && packageBusy == null, onClick = {
                                     packageBusy = extension.id
@@ -374,11 +378,11 @@ internal fun SonoraExtensionsScreen() {
                                         packageBusy = null
                                     }
                                 }) { Text(if (packageBusy == extension.id) "Verifying…" else if (extension.sha256 == null) "No checksum — blocked" else "Download & verify") }
-                                packageStatus[extension.id]?.let { Text(it, color = SonoraMuted, fontSize = 10.sp) }
+                                packageStatus[extension.id]?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp) }
                             }
                         }
                     }
-                    Text("Verified packages stay in app cache only. Extension execution is disabled.", color = SonoraMuted, fontSize = 10.sp)
+                    Text("Verified packages stay in app cache only. Extension execution is disabled.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                 }
             }
         }
