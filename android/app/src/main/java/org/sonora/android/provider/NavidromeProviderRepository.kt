@@ -1,6 +1,7 @@
 package org.sonora.android.provider
 
 import android.content.Context
+import android.net.Uri
 
 /**
  * Coordinates non-secret account metadata and Keystore-encrypted API keys.
@@ -26,6 +27,16 @@ class NavidromeProviderRepository(context: Context) {
         val account = accounts.get(accountId) ?: return null
         val apiKey = secrets.get(accountId) ?: return null
         return NavidromeClient(account, apiKey)
+    }
+
+    /** Resolves an opaque queue URI without exposing credentials in the saved MediaItem. */
+    fun streamRequest(opaqueUri: Uri): ProviderStreamRequest? {
+        if (opaqueUri.scheme != ProviderStreamRequestFactory.URI_SCHEME) return null
+        val segments = opaqueUri.pathSegments
+        if (segments.size != 2) return null
+        val account = accounts.get(segments[0]) ?: return null
+        val apiKey = secrets.get(account.id) ?: return null
+        return ProviderStreamRequestFactory.create(opaqueUri, account.baseUrl, apiKey)
     }
 
     fun disconnect(accountId: String) {
