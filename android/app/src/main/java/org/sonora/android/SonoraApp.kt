@@ -703,89 +703,214 @@ private fun SonoraNowPlaying(
     onClose: () -> Unit,
     onQueue: () -> Unit
 ) {
-    var playing by remember { mutableStateOf(controller?.isPlaying == true) }
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
-    var shuffle by remember { mutableStateOf(controller?.shuffleModeEnabled == true) }
-    var repeat by remember { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
+    var position by remember(controller, track.id) { mutableLongStateOf(0L) }
+    var duration by remember(controller, track.id) { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
+    var shuffle by remember(controller) { mutableStateOf(controller?.shuffleModeEnabled == true) }
+    var repeat by remember(controller) { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
+    var dragging by remember(controller, track.id) { mutableStateOf(false) }
+    var canPlayPause by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) == true)
+    }
+    var canSeek by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) == true)
+    }
+    var canPrevious by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) == true)
+    }
+    var canNext by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) == true)
+    }
+    var canShuffle by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SET_SHUFFLE_MODE) == true)
+    }
+    var canRepeat by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) == true)
+    }
+
+    DisposableEffect(controller) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                shuffle = shuffleModeEnabled
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) {
+                repeat = repeatMode
+            }
+
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                canPlayPause = availableCommands.contains(Player.COMMAND_PLAY_PAUSE)
+                canSeek = availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                canPrevious = availableCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                canNext = availableCommands.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                canShuffle = availableCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE)
+                canRepeat = availableCommands.contains(Player.COMMAND_SET_REPEAT_MODE)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                playing = controller?.isPlaying == true
+                shuffle = controller?.shuffleModeEnabled == true
+                repeat = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
+            }
+        }
+        controller?.addListener(listener)
+        onDispose { controller?.removeListener(listener) }
+    }
+
     LaunchedEffect(controller, track.id) {
         while (true) {
-            playing = controller?.isPlaying == true
-            shuffle = controller?.shuffleModeEnabled == true
-            repeat = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
-            val d = controller?.duration ?: track.durationMs
-            if (d > 0L && d != androidx.media3.common.C.TIME_UNSET) duration = d
-            position = (controller?.currentPosition ?: 0L).coerceIn(0L, duration)
-            delay(350)
+            val rawDuration = controller?.duration ?: track.durationMs
+            if (rawDuration > 0L && rawDuration != androidx.media3.common.C.TIME_UNSET) {
+                duration = rawDuration
+            }
+            if (!dragging) {
+                position = (controller?.currentPosition ?: 0L).coerceIn(0L, duration)
+            }
+            delay(if (playing) 300L else 900L)
         }
     }
+
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(SonoraCanvas).padding(horizontal = 24.dp, vertical = 20.dp),
+            Modifier.fillMaxSize().background(SonoraCanvas)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close", tint = SonoraInk) }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, "Close now playing", tint = SonoraInk)
+                }
                 Spacer(Modifier.weight(1f))
                 Text("NOW PLAYING", color = SonoraMuted, fontSize = 10.sp, letterSpacing = 2.sp)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onQueue) { Icon(Icons.Rounded.QueueMusic, "Queue", tint = SonoraInk) }
+                IconButton(onClick = onQueue) {
+                    Icon(Icons.Rounded.QueueMusic, "Open queue", tint = SonoraInk)
+                }
                 IconButton(onClick = onToggleFavorite) {
-                    Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        "Favourite", tint = if (isFavorite) SonoraAccent else SonoraMuted)
+                    Icon(
+                        if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        if (isFavorite) "Remove from favourites" else "Add to favourites",
+                        tint = if (isFavorite) SonoraAccent else SonoraMuted
+                    )
                 }
             }
             SonoraArtwork(
                 model = track.artworkUri,
-                contentDescription = "Album artwork",
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                contentDescription = "Album artwork for ${track.album}",
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .aspectRatio(1f).heightIn(max = 420.dp),
                 cornerRadius = SonoraCorners.Standard
             )
-            Column {
-                Text(track.title, fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = SonoraInk, maxLines = 2)
-                Text(track.artist, fontSize = 15.sp, color = SonoraMuted)
-                Text(track.album, fontSize = 12.sp, color = SonoraMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    track.title,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SonoraInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(track.artist, fontSize = 15.sp, color = SonoraMuted, maxLines = 1)
+                Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
             }
             Column {
                 Slider(
-                    value = position.toFloat(),
-                    onValueChange = { position = it.toLong() },
-                    onValueChangeFinished = { controller?.seekTo(position) },
+                    value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
+                    onValueChange = {
+                        dragging = true
+                        position = it.toLong()
+                    },
+                    onValueChangeFinished = {
+                        if (canSeek) controller?.seekTo(position)
+                        dragging = false
+                    },
+                    enabled = canSeek && duration > 1L,
                     valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                    colors = SliderDefaults.colors(thumbColor = SonoraInk, activeTrackColor = SonoraAccent, inactiveTrackColor = SonoraLine)
+                    modifier = Modifier.semantics {
+                        contentDescription = "Track position"
+                        progressBarRangeInfo = ProgressBarRangeInfo(
+                            position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
+                            0f..duration.coerceAtLeast(1L).toFloat()
+                        )
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = SonoraInk,
+                        activeTrackColor = SonoraAccent,
+                        inactiveTrackColor = SonoraLine
+                    )
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(sonoraTime(position), color = SonoraMuted, fontSize = 11.sp)
                     Text(sonoraTime(duration), color = SonoraMuted, fontSize = 11.sp)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { controller?.shuffleModeEnabled = !shuffle; shuffle = controller?.shuffleModeEnabled == true }) {
-                    Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) SonoraInk else SonoraMuted)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    enabled = canShuffle,
+                    onClick = { controller?.shuffleModeEnabled = !shuffle }
+                ) {
+                    Icon(
+                        Icons.Rounded.Shuffle,
+                        "Shuffle",
+                        tint = if (shuffle) SonoraInk else SonoraMuted
+                    )
                 }
-                IconButton(onClick = {
-                    controller?.repeatMode = when (repeat) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
-                        Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
-                        else -> Player.REPEAT_MODE_OFF
+                IconButton(
+                    enabled = canRepeat,
+                    onClick = {
+                        controller?.repeatMode = when (repeat) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+                            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+                            else -> Player.REPEAT_MODE_OFF
+                        }
                     }
-                    repeat = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
-                }) {
-                    Icon(if (repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        "Repeat", tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraMuted else SonoraInk)
+                ) {
+                    Icon(
+                        if (repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        when (repeat) {
+                            Player.REPEAT_MODE_ONE -> "Repeat one"
+                            Player.REPEAT_MODE_ALL -> "Repeat all"
+                            else -> "Repeat off"
+                        },
+                        tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraMuted else SonoraInk
+                    )
                 }
-                IconButton(onClick = { controller?.seekToPreviousMediaItem() }) {
-                    Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(34.dp), tint = SonoraInk)
+                IconButton(
+                    enabled = canPrevious,
+                    onClick = { controller?.seekToPreviousMediaItem() }
+                ) {
+                    Icon(Icons.Rounded.SkipPrevious, "Previous track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                 }
                 FilledIconButton(
-                    onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() }; playing = controller?.isPlaying == true },
+                    enabled = canPlayPause,
+                    onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
                     modifier = Modifier.size(64.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = SonoraInk, contentColor = SonoraCanvas)
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = SonoraInk,
+                        contentColor = SonoraCanvas,
+                        disabledContainerColor = SonoraRaised,
+                        disabledContentColor = SonoraMuted
+                    )
                 ) {
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", modifier = Modifier.size(32.dp))
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        if (playing) "Pause playback" else "Start playback",
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
-                IconButton(onClick = { controller?.seekToNextMediaItem() }) {
-                    Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(34.dp), tint = SonoraInk)
+                IconButton(
+                    enabled = canNext,
+                    onClick = { controller?.seekToNextMediaItem() }
+                ) {
+                    Icon(Icons.Rounded.SkipNext, "Next track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                 }
             }
         }
