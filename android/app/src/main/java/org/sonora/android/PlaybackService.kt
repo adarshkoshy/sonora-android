@@ -1,5 +1,7 @@
 package org.sonora.android
 
+import android.app.PendingIntent
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -8,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -43,9 +46,26 @@ class PlaybackService : MediaSessionService() {
             override fun onEvents(player: Player, events: Player.Events) {
                 persistPlayerState(player as ExoPlayer)
             }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // Keep the queue recoverable, but don't persist an auto-resume request
+                // for a source/decoder failure that would immediately fail again on restart.
+                exoPlayer.playWhenReady = false
+                persistPlayerState(exoPlayer)
+            }
         })
 
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        mediaSession = MediaSession.Builder(this, exoPlayer)
+            .setSessionActivity(sessionActivity)
+            .build()
         handler.postDelayed(savePlaybackState, SAVE_INTERVAL_MS)
     }
 
@@ -108,34 +128,52 @@ class PlaybackService : MediaSessionService() {
         runCatching {
             val state = JSONObject(saved)
             val savedItems = state.getJSONArray("items")
-            val items = buildList {
+            val restoredItems = buildList {
                 for (index in 0 until savedItems.length()) {
-                    val savedItem = savedItems.getJSONObject(index)
-                    val uri = savedItem.optString("uri")
-                    if (uri.isBlank()) continue
-                    val metadata = MediaMetadata.Builder()
-                        .setTitle(savedItem.optString("title"))
-                        .setArtist(savedItem.optString("artist"))
-                        .setAlbumTitle(savedItem.optString("album"))
-                        .apply {
-                            savedItem.optString("artwork").takeIf(String::isNotBlank)?.let {
-                                setArtworkUri(Uri.parse(it))
+                    // A single malformed item should not discard an otherwise usable queue.
+                    val restoredItem = runCatching {
+                        val savedItem = savedItems.getJSONObject(index)
+                        val uri = savedItem.optString("uri")
+                        if (uri.isBlank()) return@runCatching null
+                        val metadata = MediaMetadata.Builder()
+                            .setTitle(savedItem.optString("title"))
+                            .setArtist(savedItem.optString("artist"))
+                            .setAlbumTitle(savedItem.optString("album"))
+                            .apply {
+                                savedItem.optString("artwork").takeIf(String::isNotBlank)?.let {
+                                    setArtworkUri(Uri.parse(it))
+                                }
                             }
-                        }
-                        .build()
-                    add(
-                        MediaItem.Builder()
+                            .build()
+                        index to MediaItem.Builder()
                             .setMediaId(savedItem.optString("id", uri))
                             .setUri(Uri.parse(uri))
                             .setMediaMetadata(metadata)
                             .build()
-                    )
+                    }.getOrNull()
+                    if (restoredItem != null) add(restoredItem)
                 }
             }
-            if (items.isEmpty()) return
+            if (restoredItems.isEmpty()) {
+                getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+                    .edit().remove(STATE_KEY).apply()
+                return
+            }
 
-            val startIndex = state.optInt("index", 0).coerceIn(items.indices)
-            val startPosition = state.optLong("position", 0L).coerceAtLeast(0L)
+            // The saved index refers to the original queue. Keep that mapping when
+            // malformed/blank entries are filtered so playback resumes on the right item.
+            val savedIndex = state.optInt("index", 0)
+            val restoredIndices = restoredItems.map { it.first }
+            val startIndex = PlaybackQueueRestore.startIndex(
+                restoredIndices = restoredIndices,
+                savedIndex = savedIndex
+            )
+            val items = restoredItems.map { it.second }
+            val startPosition = PlaybackQueueRestore.startPosition(
+                restoredIndices = restoredIndices,
+                savedIndex = savedIndex,
+                savedPosition = state.optLong("position", 0L)
+            )
             exoPlayer.shuffleModeEnabled = state.optBoolean("shuffle", false)
             exoPlayer.repeatMode = state.optInt("repeat", Player.REPEAT_MODE_OFF)
                 .coerceIn(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL)
