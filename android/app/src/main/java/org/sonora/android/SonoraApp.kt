@@ -919,60 +919,117 @@ private fun SonoraNowPlaying(
 
 @Composable
 private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTrack>, onDismiss: () -> Unit) {
-    var revision by remember { mutableIntStateOf(0) }
+    var revision by remember(controller) { mutableIntStateOf(0) }
+    var canEditQueue by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) == true)
+    }
+    var canClearQueue by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) == true)
+    }
+
+    DisposableEffect(controller) {
+        val listener = object : Player.Listener {
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                revision++
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                revision++
+            }
+
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                canEditQueue = availableCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                canClearQueue = availableCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            }
+        }
+        controller?.addListener(listener)
+        onDispose { controller?.removeListener(listener) }
+    }
+
     val queue = remember(controller, revision, tracks) {
         (0 until (controller?.mediaItemCount ?: 0)).mapNotNull { index ->
             val id = controller?.getMediaItemAt(index)?.mediaId
-            tracks.firstOrNull { it.id.toString() == id }?.let { Triple(index, it, index == controller?.currentMediaItemIndex) }
+            tracks.firstOrNull { it.id.toString() == id }
+                ?.let { Triple(index, it, index == controller?.currentMediaItemIndex) }
         }
     }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SonoraPanel,
         title = { Text("Up next") },
         text = {
-            if (queue.isEmpty()) Text("Nothing queued.", color = SonoraMuted)
-            else LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(queue, key = { it.first }) { (index, track, current) ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        controller?.seekToDefaultPosition(index)
-                        controller?.play()
-                        onDismiss()
-                    }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SonoraArtwork(
-                            model = track.artworkUri,
-                            contentDescription = null,
-                            modifier = Modifier.size(42.dp),
-                            cornerRadius = 5.dp
-                        )
-                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            Text(track.title, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                            Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconButton(
-                                enabled = index > (controller?.currentMediaItemIndex ?: 0),
-                                onClick = {
-                                    controller?.moveMediaItem(index, index - 1)
-                                    revision++
-                                },
-                                modifier = Modifier.size(30.dp)
-                            ) {
-                                Icon(Icons.Rounded.KeyboardArrowUp, "Move up", tint = SonoraMuted)
+            if (queue.isEmpty()) {
+                Text("Nothing queued.", color = SonoraMuted)
+            } else {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(queue, key = { it.first }) { (index, track, current) ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .semantics {
+                                    contentDescription = "${track.title}, ${track.artist}"
+                                    stateDescription = if (current) "Currently playing" else "In queue, position ${index + 1}"
+                                }
+                                .clickable(
+                                    enabled = controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) == true,
+                                    role = androidx.compose.ui.semantics.Role.Button,
+                                    onClickLabel = "Play ${track.title}",
+                                    onClick = {
+                                        controller?.seekToDefaultPosition(index)
+                                        controller?.play()
+                                        onDismiss()
+                                    }
+                                )
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SonoraArtwork(
+                                model = track.artworkUri,
+                                contentDescription = null,
+                                modifier = Modifier.size(42.dp),
+                                cornerRadius = 5.dp
+                            )
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(
+                                    track.title,
+                                    color = if (current) SonoraAccent else SonoraInk,
+                                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                IconButton(
+                                    enabled = canEditQueue && index > (controller?.currentMediaItemIndex ?: 0),
+                                    onClick = {
+                                        controller?.moveMediaItem(index, index - 1)
+                                        revision++
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowUp, "Move ${track.title} up", tint = SonoraMuted)
+                                }
+                                IconButton(
+                                    enabled = canEditQueue && index < (controller?.mediaItemCount ?: 0) - 1,
+                                    onClick = {
+                                        controller?.moveMediaItem(index, index + 1)
+                                        revision++
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Rounded.KeyboardArrowDown, "Move ${track.title} down", tint = SonoraMuted)
+                                }
                             }
                             IconButton(
-                                enabled = index < (controller?.mediaItemCount ?: 0) - 1,
+                                enabled = canEditQueue,
                                 onClick = {
-                                    controller?.moveMediaItem(index, index + 1)
+                                    controller?.removeMediaItem(index)
                                     revision++
-                                },
-                                modifier = Modifier.size(30.dp)
+                                }
                             ) {
-                                Icon(Icons.Rounded.KeyboardArrowDown, "Move down", tint = SonoraMuted)
+                                Icon(Icons.Rounded.Close, "Remove ${track.title} from queue", tint = SonoraMuted)
                             }
-                        }
-                        IconButton(onClick = { controller?.removeMediaItem(index); revision++ }) {
-                            Icon(Icons.Rounded.Close, "Remove", tint = SonoraMuted)
                         }
                     }
                 }
@@ -980,7 +1037,10 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
         dismissButton = {
-            TextButton(onClick = { controller?.clearMediaItems(); revision++ }) { Text("Clear queue") }
+            TextButton(
+                enabled = canClearQueue && queue.isNotEmpty(),
+                onClick = { controller?.clearMediaItems(); revision++ }
+            ) { Text("Clear queue") }
         }
     )
 }
