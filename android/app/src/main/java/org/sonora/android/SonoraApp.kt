@@ -64,7 +64,7 @@ private enum class SonoraDestination { Home, Search, Library }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
-fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
+fun SonoraApp(controller: MediaController?, hasPermission: Boolean, accountViewModel: SonoraAccountViewModel) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
