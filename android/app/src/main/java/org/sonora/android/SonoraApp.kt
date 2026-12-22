@@ -776,11 +776,17 @@ private fun SonoraNowPlaying(
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.fillMaxSize().background(SonoraCanvas)
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas)) {
+            val compactHeight = maxHeight < 700.dp
+            val compactWidth = maxWidth < 360.dp
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = if (compactWidth) 16.dp else 24.dp,
+                        vertical = if (compactHeight) 8.dp else 16.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 18.dp)
+            ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, "Close now playing", tint = SonoraInk)
@@ -802,8 +808,8 @@ private fun SonoraNowPlaying(
             SonoraArtwork(
                 model = track.artworkUri,
                 contentDescription = "Album artwork for ${track.album}",
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                    .aspectRatio(1f).heightIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .aspectRatio(1f).heightIn(max = if (compactHeight) 260.dp else 420.dp),
                 cornerRadius = SonoraCorners.Standard
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -914,6 +920,7 @@ private fun SonoraNowPlaying(
                     Icon(Icons.Rounded.SkipNext, "Next track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                 }
             }
+        }
         }
     }
 }
