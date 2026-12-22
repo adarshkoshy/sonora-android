@@ -1,0 +1,138 @@
+# Sonora Android — UI implementation handoff
+
+> **Purpose:** a faithful Android translation of Sonora's existing product identity. This document is an implementation brief and coordination contract for the Android coding agent.
+
+**Do not redesign Sonora as Laya or Mornye.** Sonora owns the brand, information architecture and product behavior. Laya is an interaction-quality reference for immersive playback, artwork-aware theming and lyrics. Mornye is a reference for Android media controls, library organization and responsive behavior.
+
+## Repository facts verified
+
+- Android implementation: Kotlin + Jetpack Compose under `android/app/src/main/java/org/sonora/android/`.
+- Main UI: `SonoraApp.kt`. It already contains the dark palette, Home/Search/Library navigation, quick picks, album/artist browsing, mini-player, full player, queue, favourites and playlists.
+- Playback: Media3 `MediaController` and `PlaybackService.kt`.
+- Android README lists local audio discovery, MediaStore refresh, background playback, queue operations and local playlist/favourite persistence.
+- Root `AGENTS.md` describes desktop Rust/GPUI architecture. Its product rules are useful, but do not port GPUI widgets or desktop crate architecture into Android. Keep Android UI native to Compose.
+
+## Visual direction: Sonora — Quiet Signal
+
+Keep the restrained near-black Sonora canvas and warm neutral typography. Album artwork is the expressive surface; chrome stays quiet, readable and consistent.
+
+### Existing palette from `SonoraApp.kt`
+
+| Token | Value | Usage |
+|---|---|---|
+| `sonoraCanvas` | `#101113` | App background, navigation base |
+| `sonoraPanel` | `#191A1D` | Cards, sheets, player panels |
+| `sonoraRaised` | `#222428` | Selected states, elevated surfaces |
+| `sonoraLine` | `#303237` | Dividers, outlines |
+| `sonoraInk` | `#F2F1EF` | Primary text and icons |
+| `sonoraMuted` | `#9A9BA1` | Secondary text, inactive controls |
+| `sonoraAccent` | `#E5E0D7` | Primary actions, progress, selected emphasis |
+
+Do not introduce a competing saturated brand color. Artwork-derived color may be used as a low-opacity ambient tint behind the full-screen player only; it must not reduce contrast or alter stable app chrome.
+
+### Type and geometry
+
+- Retain the existing Inter-like editorial typography and lowercase `sonora` wordmark.
+- Display headings: semibold, tight tracking, compact hierarchy. Body: regular, readable. Metadata: muted, never below accessible legibility.
+- Spacing: 4 / 8 / 12 / 16 / 24 / 32 dp.
+- Shapes: 8 dp small controls, 12 dp standard surfaces, 18 dp large sheets/cards; pill only for compact badges/chips.
+- Use Material 3 components as behavior baseline, styled with Sonora tokens. Avoid default bright Material tonal surfaces.
+- Minimum touch target 48 dp. Respect status/navigation bars, display cutouts, gesture insets and font scaling.
+
+## Screen requirements
+
+### Home
+
+- Preserve the “Your collection / Listen now” header pattern.
+- Quick picks: compact two-column tiles with artwork thumbnails and clear track labels.
+- Recently added and Albums: horizontal artwork shelves.
+- Keep section title + concise supporting label hierarchy.
+- Loading, permission-denied, empty-library and populated states must be distinct.
+- Do not add recommendation, social or streaming-provider sections unsupported by current Android data.
+
+### Search
+
+- Search field is first focus target; preserve query while switching result types where current behavior supports it.
+- Provide clear action and explicit no-results state.
+- Result rows: artwork, title, artist/album metadata, overflow action. Row tap plays or navigates by entity type; overflow does not trigger playback.
+- Keyboard open/close must not obscure result context.
+
+### Library
+
+- Keep Songs, Albums, Artists, Favourites and Playlists as primary categories.
+- Use compact filter chips or a clear tab row; avoid a second competing navigation bar.
+- Album/artist grids use consistent artwork aspect ratios and stable spacing.
+- Song rows expose play, favourite and add-to-playlist actions without visual noise.
+- Playlist create/delete and add-to-playlist flows preserve existing confirmation behavior.
+
+### Mini-player
+
+- Persistent strip above bottom navigation whenever a current track exists.
+- Show artwork, single-line title, artist, play/pause and queue or next action.
+- Content area opens Now Playing; controls remain independently clickable.
+- Reflect actual MediaController state (buffering, playing, paused, ended), not a local optimistic boolean.
+- Do not overlap system gesture areas.
+
+### Now Playing
+
+- Full-screen, artwork-led layout; large square artwork is the primary visual anchor.
+- Track title and artist remain readable; long names wrap or truncate deliberately.
+- Include seek bar, elapsed/total time, previous, play/pause, next, shuffle, repeat, favourite and queue.
+- Keep playback state synchronized with Media3 and notification/session controls.
+- Add lyrics only when Android data layer can supply them. Do not show a dead tab or fabricate synchronized lyrics.
+- Laya reference: word-synced lyric emphasis and artwork-aware ambient treatment. Optional enhancements, not reasons to change Sonora's base palette.
+- Mornye reference: clear quality/status metadata and focused control grouping.
+
+### Queue
+
+- Show current item distinctly and preserve queue order.
+- Selection, removal, reordering and clear confirmation map to actual player queue state.
+- If drag reorder is introduced, retain an accessible non-drag alternative (move up/down) and announce reorder outcomes to TalkBack.
+
+## Interaction and motion
+
+- Short, restrained transitions (approximately 150–220 ms) for screen/sheet changes; no decorative constant motion.
+- Artwork may crossfade on track changes. Avoid parallax or blur competing with content.
+- Press, selected, disabled, loading and error states must be distinguishable.
+- Haptics only for meaningful actions (e.g. completed reorder), respecting system settings.
+- Back navigation: close modal/sheet first, then Now Playing, then return through existing destination hierarchy. Never lose current queue or playback state.
+
+## Architecture guardrails
+
+- Keep UI in Compose. Extract reusable composables/tokens rather than expanding one monolithic composable.
+- Centralize colors, typography, spacing and shapes in a Sonora theme file (e.g. `SonoraTheme.kt`); replace repeated literals in `SonoraApp.kt` with theme references without changing the visual values above.
+- Keep playback state sourced from Media3 controller/service. UI must not become a second playback state machine.
+- Keep MediaStore/library work outside composable render paths; expose observable state to Compose and avoid polling the controller every 500 ms if a listener/flow can provide updates.
+- Persist favourites/playlists through existing storage mechanism or a repository abstraction; do not put persistence logic into visual components.
+- Preserve stable keys in lazy lists and avoid recomposition-heavy derived work in item lambdas.
+- Add content descriptions to icon-only actions; ensure TalkBack order, selected state and slider semantics are meaningful.
+- Do not alter desktop Rust/GPUI code for this Android UI task.
+
+## Acceptance criteria
+
+1. Existing core features remain functional: library discovery, Home/Search/Library, favourites, playlists, mini-player, Now Playing and queue.
+2. All screens use tokenized Sonora palette and consistent typography/spacing.
+3. Playback UI stays synchronized with Media3, including notification/lock-screen actions.
+4. Empty, loading, permission-denied, error and populated states are covered.
+5. Touch targets and TalkBack labels/state are verified.
+6. UI is checked on a compact phone and a large phone; landscape and large-font layouts do not clip critical controls.
+7. Android debug build succeeds and screenshots are attached for Home, Library, Now Playing and Queue.
+8. Features outside current Android capabilities are called out as follow-up work, not silently implied by a mockup.
+
+## Reference projects
+
+- Sonora product/source: https://github.com/sonorahq/sonora
+- Android implementation: https://github.com/adarshkoshy/sonora-android
+- Laya interaction reference: https://github.com/impin2rex/Laya
+- Mornye Android/media UX reference: https://github.com/mornyeapp/Mornye
+
+## Coordination request
+
+Please respond on the pull request with:
+
+1. Whether you accept this visual direction and implementation boundary.
+2. Which Android files/components you intend to change.
+3. Any conflict with current architecture or feature scope.
+4. Proposed sequence: theme tokens → shared components → Home/Library/Search → mini-player/Now Playing/Queue → accessibility and device QA.
+
+Do not begin a broad rewrite before confirming files and boundaries.
