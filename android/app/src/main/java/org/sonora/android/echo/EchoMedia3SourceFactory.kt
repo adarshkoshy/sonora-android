@@ -9,7 +9,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.datasource.ForwardingDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import java.util.Base64
@@ -63,20 +64,20 @@ class EchoMedia3SourceFactory(
         val httpFactory = OkHttpDataSource.Factory(client)
             .setDefaultRequestProperties(headers)
 
-        val scopedFactory = DataSource.Factory {
-            val upstream = httpFactory.createDataSource()
-            object : ForwardingDataSource(upstream) {
-                override fun open(dataSpec: DataSpec): Long {
+        val scopedFactory = ResolvingDataSource.Factory(
+            httpFactory,
+            object : ResolvingDataSource.Resolver {
+                override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
                     val requestedHost = dataSpec.uri.host?.lowercase()
                     require(requestedHost == sourceHost) {
                         "Stream manifest requested a different host; refusing to forward provider headers"
                     }
                     val request = dataSpec.buildUpon().setHttpMethod(method)
                     if (body != null) request.setHttpBody(body)
-                    return super.open(request.build())
+                    return request.build()
                 }
             }
-        }
+        )
 
         val mimeType = when (candidate.kind) {
             EchoSourceKind.PROGRESSIVE -> null
@@ -98,6 +99,6 @@ class EchoMedia3SourceFactory(
             .apply { mimeType?.let(::setMimeType) }
             .build()
 
-        return DefaultMediaSourceFactory(appContext, scopedFactory).createMediaSource(item)
+        return DefaultMediaSourceFactory(scopedFactory, DefaultExtractorsFactory()).createMediaSource(item)
     }
 }
