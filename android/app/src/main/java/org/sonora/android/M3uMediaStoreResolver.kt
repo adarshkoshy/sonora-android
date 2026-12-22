@@ -59,7 +59,12 @@ class M3uMediaStoreResolver(context: Context) {
                 unmatched += entry.location
                 return@forEach
             }
-            val candidates = indexed[key].orEmpty().distinct()
+            val candidates = indexed[key].orEmpty().distinct().ifEmpty {
+                indexed.entries
+                    .filter { (indexedPath, _) -> indexedPath.endsWith("/$key") }
+                    .flatMap { it.value }
+                    .distinct()
+            }
             when (candidates.size) {
                 0 -> unmatched += entry.location
                 1 -> matched += candidates.single()
