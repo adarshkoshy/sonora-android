@@ -2,18 +2,21 @@
 
 Native Android companion application for Sonora. This project lives alongside the existing Rust/GPUI desktop application; it does not replace or modify desktop sources.
 
-## Implemented
+## Features
 
-- Kotlin Android app with Jetpack Compose and a dark Sonora-inspired interface
+- Kotlin Android app built with Jetpack Compose and a dark Sonora-inspired interface
 - Home, search, local library, favourites and playlists screens
 - Device-local audio discovery through Android MediaStore
+- Album and artist browsing with artwork and track counts
 - Local album artwork loading
 - Media3 ExoPlayer with a MediaSession background playback service
 - Audio focus and audio-becoming-noisy handling
-- Queue playback with previous/next controls
-- Compact mini-player and full-screen now-playing view
-- Seek controls and elapsed/total time
+- Background playback with previous/next controls and a synchronized mini-player
+- Full-screen now-playing view with seek controls, elapsed/total time and artwork
+- Shuffle and repeat modes (off, repeat one and repeat all)
+- Playback queue viewer with current-track indication, direct track selection and per-track removal
 - Locally persisted favourites and playlists
+- Playlist creation, playback, rename and deletion with a deletion confirmation
 
 ## Build
 
@@ -26,16 +29,16 @@ cd android
 gradle assembleDebug
 ```
 
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also runs the Android debug build for changes under `android/` and uploads the APK as a workflow artifact when successful.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions runs the Android debug build for changes under `android/` and uploads the APK as a workflow artifact when successful. See [Android build workflow](../.github/workflows/android.yml) and the repository's [Actions runs](https://github.com/adarshkoshy/sonora-android/actions).
 
-## Next steps
+## Development roadmap
 
-- Resolve any issues found by the first CI build
-- Add playlist rename/delete and queue editing
-- Add album and artist browsing
-- Improve notification and lock-screen controls
+- Verify queue-management changes through CI and physical-device testing
+- Add drag-and-drop queue reordering and a clear-queue action
+- Improve playback-state restoration after app/process restarts
+- Continue testing notification and lock-screen controls across Android versions
+- Add release signing and a repeatable release build
 - Add provider integrations only through supported official APIs and account terms
-- Test on physical Android devices and release signing
 
 ## License
 
