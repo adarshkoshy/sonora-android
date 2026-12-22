@@ -97,7 +97,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                     }
                 }
             }
-            val audioUri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            val audioUri = android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL)
             context.contentResolver.registerContentObserver(audioUri, true, observer)
             onDispose {
                 context.contentResolver.unregisterContentObserver(observer)
