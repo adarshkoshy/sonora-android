@@ -14,6 +14,8 @@ class M3uLocationTest {
     @Test
     fun acceptsLocalFileUris() {
         assertEquals("storage/emulated/0/music/song.mp3", M3uLocation.key("file:///storage/emulated/0/Music/song.mp3"))
+        assertEquals("storage/emulated/0/music/my song.mp3", M3uLocation.key("file:///storage/emulated/0/Music/My%20Song.mp3"))
+        assertNull(M3uLocation.key("file://%invalid"))
     }
 
     @Test
