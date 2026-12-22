@@ -154,7 +154,7 @@ internal object MornyeRepositoryClient {
                 val entry = zip.nextEntry ?: break
                 entries++
                 require(entries <= 512) { "Package contains too many files." }
-                val path = entry.name.replace('\\\\', '/')
+                val path = entry.name.replace('\\', '/')
                 require(!path.startsWith("/") && path.split('/').none { it == ".." || it.isEmpty() }) {
                     "Package contains an unsafe archive path."
                 }
@@ -176,7 +176,8 @@ internal object MornyeRepositoryClient {
             }
         }
         val parsed = manifest ?: error("Package does not contain manifest.json.")
-        val manifestId = parsed.optString("id", parsed.optString("identifier", extension.id))
+        val manifestId = parsed.optString("id").ifBlank { parsed.optString("identifier") }
+        require(manifestId.isNotBlank()) { "Manifest is missing its extension identifier." }
         require(manifestId == extension.id) { "Manifest identifier does not match the registry entry." }
         val name = parsed.optString("name", extension.name).ifBlank { extension.name }
         val version = parsed.optString("version", extension.version ?: "").ifBlank { extension.version ?: "unknown" }
