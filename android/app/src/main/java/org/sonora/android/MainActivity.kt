@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
@@ -17,6 +18,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 
 class MainActivity : ComponentActivity() {
+    private val accountViewModel: SonoraAccountViewModel by viewModels()
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController by mutableStateOf<MediaController?>(null)
     private var audioPermissionGranted by mutableStateOf(false)
@@ -40,7 +42,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             SonoraApp(
                 controller = mediaController,
-                hasPermission = audioPermissionGranted
+                hasPermission = audioPermissionGranted,
+                accountViewModel = accountViewModel
             )
         }
     }
