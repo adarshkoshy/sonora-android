@@ -39,10 +39,10 @@ object LrcLyricsParser {
             val text = timestampPattern.replace(line, "").trim()
             if (text.isEmpty()) return@forEach
 
-            timestamps.forEach { match ->
-                val minutes = match.groupValues[1].toLongOrNull() ?: return@forEach
+            timestamps.forEach timestampLoop@ { match ->
+                val minutes = match.groupValues[1].toLongOrNull() ?: return@timestampLoop
                 val seconds = match.groupValues[2].toLongOrNull() ?: return@forEach
-                if (seconds !in 0L..59L) return@forEach
+                if (seconds !in 0L..59L) return@timestampLoop
 
                 val fraction = match.groupValues[3]
                 val fractionMs = when (fraction.length) {
