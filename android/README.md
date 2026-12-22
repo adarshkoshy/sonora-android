@@ -14,7 +14,7 @@ Native Android companion application for Sonora. This project lives alongside th
 - Background playback with previous/next controls and a synchronized mini-player
 - Full-screen now-playing view with seek controls, elapsed/total time and artwork
 - Shuffle and repeat modes (off, repeat one and repeat all)
-- Playback queue viewer with current-track indication, direct track selection and per-track removal
+- Playback queue viewer with current-track indication, direct track selection, per-track removal, move-up/move-down reordering and clear-queue confirmation
 - Locally persisted favourites and playlists
 - Playlist creation, playback, rename and deletion with a deletion confirmation
 
@@ -34,7 +34,7 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub
 ## Development roadmap
 
 - Verify queue-management changes through CI and physical-device testing
-- Add drag-and-drop queue reordering and a clear-queue action
+- Consider drag-and-drop queue reordering as a future usability enhancement
 - Improve playback-state restoration after app/process restarts
 - Continue testing notification and lock-screen controls across Android versions
 - Add release signing and a repeatable release build
