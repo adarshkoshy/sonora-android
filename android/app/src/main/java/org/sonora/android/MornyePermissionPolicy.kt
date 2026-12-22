@@ -188,8 +188,38 @@ internal object MornyePermissionPolicy {
         if (!isGranted(context, extensionId, MornyeCapability.NETWORK_REQUEST.permissionId)) return false
         val allowed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .getStringSet("hosts:$extensionId", emptySet()).orEmpty()
-        val normalized = host.trim().lowercase()
-        return normalized.isNotBlank() && allowed.any { it.equals(normalized, ignoreCase = true) }
+        val normalized = host.trim().trimEnd('.').lowercase()
+        return normalized.isNotBlank() && allowed.any {
+            it.trim().trimEnd('.').equals(normalized, ignoreCase = true)
+        }
+    }
+
+    /** HTTPS-only URL authorization for the future network bridge; performs no request. */
+    fun isNetworkUrlAllowed(context: Context, extensionId: String, address: String): Boolean {
+        val uri = runCatching { android.net.Uri.parse(address) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.userInfo.isNullOrBlank()) return false
+        val host = uri.host ?: return false
+        if (uri.port != -1 && uri.port != 443) return false
+        return isNetworkHostAllowed(context, extensionId, host)
+    }
+
+    /** Replace all grants from a review, revoking permissions omitted or no longer supported. */
+    fun replaceGrants(
+        context: Context,
+        extensionId: String,
+        review: MornyePermissionReview,
+        requestedGrants: Map<String, Boolean>
+    ) {
+        revokeAll(context, extensionId)
+        review.requests.forEach { request ->
+            val capability = request.supportedCapability ?: return@forEach
+            val granted = requestedGrants[request.id] == true
+            setGranted(context, extensionId, request.id, granted)
+            if (capability == MornyeCapability.NETWORK_REQUEST && granted) {
+                setNetworkHosts(context, extensionId, request.allowedHosts)
+            }
+        }
     }
 
     fun revokeAll(context: Context, extensionId: String) {
