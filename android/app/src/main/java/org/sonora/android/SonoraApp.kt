@@ -171,6 +171,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             }
         ) { padding ->
             AnimatedContent(
+                modifier = Modifier.padding(padding).fillMaxSize(),
                 targetState = destination,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "sonora-destination"
