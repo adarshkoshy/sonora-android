@@ -1,0 +1,151 @@
+# Echo extension compatibility feasibility
+
+**Status:** research and architecture proposal; no Echo extension execution or online playback is implemented by this document.
+
+## Executive summary
+
+Echo is a meaningful second extension ecosystem for Sonora because its Android implementation defines music extensions with catalogue/search clients and a track-streaming client. The older Echo Android host discovers extension APKs, reads Android package metadata, and dynamically loads extension classes. Its common extension contract models HTTP requests, stream variants, HLS/DASH, request headers, and byte-stream providers.
+
+The repository's `main` README says development focus has shifted to a Compose Multiplatform remake and points users to the `compose` branch. Inspection of that branch's current source tree shows a new multiplatform client/playback UI, but no equivalent extension API/runtime tree. Therefore, the concrete compatibility target must be versioned explicitly: the legacy Android Echo extension ABI is not automatically the same as any future multiplatform ABI.
+
+**Recommendation:** build an Echo compatibility adapter behind Sonora's extension capability boundary. Do not directly reuse Echo's APK loader in Sonora's main process, and do not claim generic Echo APK compatibility until an isolated-runtime proof of concept passes.
+
+## Upstream findings
+
+Repositories inspected:
+
+- Echo: https://github.com/brahmkshatriya/echo
+- Legacy Android extension contract: `main` branch, `common/src/commonMain/kotlin/dev/brahmkshatriya/echo/common`
+- Current multiplatform rewrite: `compose` branch
+
+### Legacy music extension contract
+
+The legacy common API separates the extension into capability clients. The music extension can expose:
+
+- A base extension client and optional login client.
+- Home, search/quick-search and library feeds.
+- Track, album, artist and playlist clients.
+- A `TrackClient` with `loadTrack(track, isDownload)`, `loadStreamableMedia(streamable, isDownload)`, and optional track feed loading.
+- Lyrics and tracking capabilities as separate extension clients.
+
+The stream model is richer than a plain URL. A loaded server media can contain multiple sources, optionally merged. HTTP sources carry a `NetworkRequest` (URL, headers, HTTP method and optional body), source type (progressive, HLS or DASH), quality/title and live flag. Raw sources expose a position-aware input provider with a declared byte length. Widevine decryption is represented in the model too.
+
+This means a safe adapter needs to preserve source selection, headers, media type, seek/range behavior and stream lifetime. It must not flatten every result to a bare URL.
+
+### Legacy installation and execution model
+
+The legacy host discovers APKs from installed packages and a local extensions directory. It reads package metadata and required feature declarations, then uses a `DexClassLoader` to instantiate extension classes. The loader also extracts native libraries from the APK.
+
+That is dynamic code execution in the host application process, not a sandbox. A third-party extension could execute with the host app's effective process privileges. Sonora must not silently adopt this trust model.
+
+### Current multiplatform branch
+
+The current `compose` branch is a multiplatform rewrite. Its inspected tree contains Android, desktop, iOS and web app targets and a shared client/playback UI. The current tree does not expose the legacy `common/.../Extension.kt`, `MusicExtensionsProvider`, or legacy extension APK loader paths. Treat this as a distinct upstream generation until the Echo maintainers publish a stable plugin ABI for it.
+
+## Sonora integration proposal
+
+### 1. Normalize Echo media into Sonora provider models
+
+Create an internal provider boundary that maps:
+
+- Echo media identity and metadata -> Sonora remote track/album/artist/playlist DTOs.
+- Search/feed pages -> Sonora paged catalogue results.
+- Echo streamables -> Sonora stream candidates, preserving quality and source type.
+- Echo HTTP request headers -> per-item playback request headers, never global player headers.
+- Echo raw input providers -> a bounded streaming bridge only if seek and length semantics can be honored.
+- Extension login state -> a dedicated per-extension credential vault, separate from Sonora account credentials.
+
+The adapter should declare supported capabilities per extension. Unsupported operations return an explicit unsupported result rather than silently failing or pretending to work.
+
+### 2. Playback path
+
+The preferred playback path is:
+
+1. Sonora asks the adapter to load the selected Echo track.
+2. The adapter returns typed stream candidates.
+3. Sonora validates the source scheme, host policy, request headers, content type and stream type.
+4. Media3 receives a per-item data source with the extension's required headers and range/seek behavior.
+5. Errors, expired links and token refresh are surfaced through a bounded adapter call; credentials and sensitive headers are never logged.
+
+Progressive and HLS sources are the first useful targets. DASH can follow after Media3 compatibility tests. Raw sources require a separate seekable bridge and should not be advertised until range/position behavior is proven. Widevine/decryption is out of initial scope and must not be implemented by bypassing DRM or provider restrictions.
+
+### 3. Runtime and trust boundary
+
+**Do not load third-party DEX into Sonora's main process.**
+
+Preferred investigation order:
+
+- Ask Echo maintainers whether a stable, documented IPC/service API or a multiplatform extension ABI is planned.
+- Prototype an isolated extension worker with a narrow, versioned IPC contract and explicit host-brokered capabilities.
+- If an isolated worker cannot safely load the legacy APK under Android platform constraints, support only extensions that explicitly implement a Sonora/Echo bridge contract, or build a reviewed first-party adapter for a specific provider.
+- Keep the extension runtime disabled until package signature/hash, ABI version, declared capabilities, network destination policy, request quotas, timeouts, cancellation and crash recovery are enforced.
+
+An isolated process alone is not a complete security guarantee. Validate Android UID/permission behavior, file access, native library loading, network access and IPC authorization in a device proof of concept before relying on it.
+
+### 4. Permissions
+
+Initial grantable capabilities:
+
+- `catalog.search`
+- `catalog.browse`
+- `playback.resolve`
+- `network.request` with explicit HTTPS host allowlist and per-request limits
+- `account.secret.read` only through a scoped credential broker, never raw vault access
+
+Default-deny capabilities:
+
+- Arbitrary filesystem/storage access
+- Contacts, location, microphone or unrelated device APIs
+- Arbitrary cleartext HTTP
+- Unrestricted background execution
+- Arbitrary intents, package installation or shell execution
+- DRM bypass, paywall circumvention or access-control circumvention
+
+A user must review the extension identity, publisher, requested hosts and capabilities before enabling it. Revocation must immediately invalidate brokered credentials and active sessions.
+
+### 5. Repository and package handling
+
+The legacy Echo host supports installed extension APKs and APKs stored in its own extension directory. Do not assume its repository index format is the same as Mornye's `registry.json` format. Treat Echo repository ingestion as a separate adapter:
+
+- Fetch only explicit HTTPS repository endpoints.
+- Parse a versioned index schema with strict size and field limits.
+- Validate package identity, extension ID, version, ABI and publisher/signing identity.
+- Verify a pinned SHA-256 digest before installation or execution.
+- Reject path traversal, nested archive bombs, unexpected native libraries and unbounded downloads.
+- Show source repository and publisher provenance in the UI.
+
+A valid checksum proves file integrity against the supplied index; it does not prove that the publisher or extension is trustworthy.
+
+## Licensing and upstream etiquette
+
+Echo's repository uses the Unabandon Public License (UPL). Its license text incorporates GPLv3 and adds a public-source requirement for derivative works. Before linking, bundling, modifying or distributing Echo code or libraries, obtain a legal review of the exact dependency and distribution model. This proposal is a clean-room description of behavior and API mapping; it does not copy Echo implementation source into Sonora.
+
+Echo's `AI_POLICY.md` asks contributors to disclose AI usage in PRs/issues and to test contributions before submission. Any upstream contribution should follow that policy and be reviewed by maintainers. This Sonora work should not be submitted upstream without an explicit decision and human review.
+
+## Phased implementation plan
+
+| Phase | Deliverable | Exit criteria |
+| --- | --- | --- |
+| 0 | Compatibility contract and legal/security review | Exact legacy ABI/version pinned; upstream direction clarified |
+| 1 | Pure Kotlin DTOs and mapping tests | Search/metadata/stream candidates map without loading third-party code |
+| 2 | Runtime feasibility spike | Device proof of process isolation, package access, IPC, native libs and crash containment |
+| 3 | First provider adapter | One permissively usable/test provider can search, resolve and play authorized audio |
+| 4 | Media3 streaming integration | Headers, redirects, range requests, HLS, cancellation and token expiry tested |
+| 5 | User-facing extension manager | Source provenance, capability review, enable/disable/update/revoke and diagnostics |
+
+## Acceptance tests for the first playable adapter
+
+- Search results and track metadata map to Sonora without losing provider identity.
+- Multiple stream qualities remain selectable.
+- Per-request headers are applied only to the relevant stream.
+- HTTPS host policy is enforced after redirects as well as before the request.
+- Seeking works for progressive media with byte-range support.
+- HLS playback works without leaking authorization headers to unrelated hosts.
+- Expired URLs can be refreshed without exposing credentials in logs.
+- A hung or crashing extension cannot freeze or crash the player process.
+- Revoking an extension stops its active requests and invalidates its credential grants.
+- No extension can access arbitrary local files or silently fetch remote playlist entries.
+
+## Current state
+
+This is a feasibility and design document only. Sonora does **not** yet load Echo extensions, execute third-party extension code, or provide Echo-powered online playback. Mornye compatibility remains a separate ecosystem adapter; shared permission and playback boundaries should be reused, but repository formats and plugin ABIs must remain distinct.
