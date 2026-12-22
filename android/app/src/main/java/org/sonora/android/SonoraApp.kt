@@ -157,15 +157,12 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                             playlistMessage = "Could not match playlist entries against your local music library."
                         } else {
                             val proposedName = displayName.substringBeforeLast('.').trim().take(80).ifBlank { "Imported playlist" }
-                            val existing = m3uFilesNameAvailable(proposedName)
-                            val playlistName = if (existing) proposedName else {
-                                var suffix = 2
-                                var candidate = "$proposedName ($suffix)"
-                                while (!m3uFilesNameAvailable(candidate)) {
-                                    suffix++
-                                    candidate = "$proposedName ($suffix)"
-                                }
-                                candidate
+                            val existingNames = playlistStore.names()
+                            var playlistName = proposedName
+                            var suffix = 2
+                            while (playlistName in existingNames) {
+                                playlistName = "$proposedName ($suffix)"
+                                suffix++
                             }
                             if (playlistStore.create(playlistName)) {
                                 resolution.matchedTrackIds.forEach { playlistStore.addTrack(playlistName, it) }
@@ -196,9 +193,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             }
         }
     }
-
-    fun m3uFilesNameAvailable(name: String): Boolean =
-        name.isNotBlank() && name !in playlistStore.names()
 
     fun chooseM3uImport() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
