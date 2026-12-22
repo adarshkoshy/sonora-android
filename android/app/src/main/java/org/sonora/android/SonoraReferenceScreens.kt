@@ -131,3 +131,44 @@ private fun SettingsCapabilityRow(
         Icon(Icons.Rounded.ChevronRight, null, tint = SonoraColors.Muted)
     }
 }
+
+
+@Composable
+internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("CONNECTED SOURCES", color = SonoraMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProviderQuickCard("Local files", if (hasPermission) "$trackCount tracks" else "Permission needed", hasPermission, Modifier.weight(1f))
+            ProviderQuickCard("Spotify", "Not connected", false, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProviderQuickCard("Apple Music", "Not connected", false, Modifier.weight(1f))
+            ProviderQuickCard("YouTube Music", "Not connected", false, Modifier.weight(1f))
+        }
+        Text("Streaming providers become available after their Android connectors are implemented.", color = SonoraMuted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun ProviderQuickCard(title: String, detail: String, available: Boolean, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = SonoraPanel,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, SonoraLine)
+    ) {
+        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (available) Icons.Rounded.FolderOpen else Icons.Rounded.CloudOff,
+                    contentDescription = null,
+                    tint = if (available) SonoraColors.Teal else SonoraMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(title, color = SonoraInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+            Text(detail, color = if (available) SonoraColors.Teal else SonoraMuted, fontSize = 10.sp, maxLines = 1)
+        }
+    }
+}
