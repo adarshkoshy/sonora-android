@@ -81,7 +81,7 @@ class EchoStreamMapper(
 
     private companion object {
         val ALLOWED_METHODS = setOf("GET", "HEAD", "POST")
-        val HEADER_NAME = Regex("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+        val HEADER_NAME = Regex("^[A-Za-z0-9!#$%&*+.^_|~-]+$")
         val FORBIDDEN_HEADERS = setOf(
             "host", "content-length", "transfer-encoding", "connection",
             "proxy-authorization", "proxy-authenticate", "te", "trailer", "upgrade"
