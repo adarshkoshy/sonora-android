@@ -194,10 +194,14 @@ internal object MornyeRepositoryClient {
             }
         }
         val parsed = manifest ?: error("Package does not contain manifest.json.")
-        val manifestId = parsed.optString("id").ifBlank { parsed.optString("identifier") }
+        val manifestId = parsed.optString("id")
+            .ifBlank { parsed.optString("identifier") }
+            .ifBlank { parsed.optString("name") }
         require(manifestId.isNotBlank()) { "Manifest is missing its extension identifier." }
         require(manifestId == extension.id) { "Manifest identifier does not match the registry entry." }
-        val name = parsed.optString("name", extension.name).ifBlank { extension.name }
+        val name = parsed.optString("displayName")
+            .ifBlank { parsed.optString("name", extension.name) }
+            .ifBlank { extension.name }
         val version = parsed.optString("version", extension.version ?: "").ifBlank { extension.version ?: "unknown" }
         return MornyeVerifiedPackage(name, version, MornyePermissionPolicy.parseManifest(parsed))
     }
@@ -450,6 +454,9 @@ internal fun SonoraExtensionsScreen() {
                             MornyePermissionPolicy.setGranted(
                                 context, extension.id, request.id, pendingGrants[request.id] == true
                             )
+                            if (request.id == MornyeCapability.NETWORK_REQUEST.permissionId) {
+                                MornyePermissionPolicy.setNetworkHosts(context, extension.id, request.allowedHosts)
+                            }
                         }
                     }
                     reviewTarget = null
