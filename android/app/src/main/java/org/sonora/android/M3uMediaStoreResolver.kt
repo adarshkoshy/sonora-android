@@ -131,7 +131,7 @@ internal object M3uLocation {
             trimmed.contains("://") -> return null
             else -> trimmed
         }
-        return path.replace('\\\\', '/')
+        return path.replace('\\', '/')
             .split('/')
             .filter { it.isNotBlank() && it != "." }
             .joinToString("/") { it.lowercase() }
