@@ -42,7 +42,8 @@ internal data class MornyePermissionRequest(
     val id: String,
     val required: Boolean,
     val description: String?,
-    val supportedCapability: MornyeCapability?
+    val supportedCapability: MornyeCapability?,
+    val allowedHosts: List<String> = emptyList()
 )
 
 internal data class MornyePermissionReview(
