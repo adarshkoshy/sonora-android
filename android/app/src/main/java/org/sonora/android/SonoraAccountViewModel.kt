@@ -24,6 +24,10 @@ class SonoraAccountViewModel(application: Application) : AndroidViewModel(applic
     private val mutableState = MutableStateFlow(SonoraAccountUiState())
     val state: StateFlow<SonoraAccountUiState> = mutableState.asStateFlow()
 
+    init {
+        if (api.hasSession()) refreshAccount()
+    }
+
     fun signIn(email: String, password: String) = perform {
         val session = api.login(email, password)
         mutableState.value = mutableState.value.copy(user = session.user)
@@ -43,6 +47,11 @@ class SonoraAccountViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun refreshDevices() = perform { refreshDevicesInternal() }
+
+    fun registerCurrentDevice() = perform {
+        api.registerThisDevice()
+        refreshDevicesInternal()
+    }
 
     fun revokeDevice(deviceId: String) = perform {
         api.revokeDevice(deviceId)
@@ -65,7 +74,7 @@ class SonoraAccountViewModel(application: Application) : AndroidViewModel(applic
             mutableState.value = mutableState.value.copy(loading = true, error = null)
             try {
                 action()
-            } catch (failure: Throwable) {
+            } catch (failure: Exception) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
                 mutableState.value = mutableState.value.copy(
                     error = failure.message ?: "Sonora account request failed"
