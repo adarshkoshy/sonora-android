@@ -60,7 +60,7 @@ private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 private val SonoraAccent = SonoraColors.Accent
 
-private enum class SonoraDestination { Home, Search, Library }
+private enum class SonoraDestination { Home, Search, Library, Sessions, Settings }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -183,7 +183,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         listOf(
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
                             Triple(SonoraDestination.Search, "Search", Icons.Rounded.Search),
-                            Triple(SonoraDestination.Library, "Library", Icons.Rounded.LibraryMusic)
+                            Triple(SonoraDestination.Library, "Library", Icons.Rounded.LibraryMusic),
+                            Triple(SonoraDestination.Sessions, "Sessions", Icons.Rounded.Groups),
+                            Triple(SonoraDestination.Settings, "Settings", Icons.Rounded.Settings)
                         ).forEach { (target, label, icon) ->
                             NavigationBarItem(
                                 selected = destination == target,
@@ -253,6 +255,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         onAddToPlaylist = { playlistForTrack = it },
                         preferences = preferences
                     )
+                    SonoraDestination.Sessions -> SonoraSessions()
+                    SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
                 }
             }
         }
@@ -332,10 +336,27 @@ private fun SonoraHome(
                 title = "Listen now",
                 trailing = {
                     IconButton(onClick = onOpenLibrary) {
-                        Icon(Icons.Rounded.Tune, "Library", tint = SonoraMuted)
+                        Icon(Icons.Rounded.Tune, "Open library", tint = SonoraMuted)
                     }
                 }
             )
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = onOpenLibrary, label = { Text("Local files") }, leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = onOpenLibrary, label = { Text("Favourites") }, leadingIcon = { Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = onOpenLibrary, label = { Text("Playlists") }, leadingIcon = { Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp)) })
+            }
+        }
+        item {
+            Surface(color = SonoraPanel, shape = RoundedCornerShape(SonoraCorners.Standard), border = androidx.compose.foundation.BorderStroke(1.dp, SonoraLine)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Groups, null, tint = SonoraMuted)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text("Sonora Sessions", fontWeight = FontWeight.SemiBold)
+                        Text("Shared listening is not available in this build yet.", color = SonoraMuted, fontSize = 11.sp)
+                    }
+                    Text("Coming later", color = SonoraMuted, fontSize = 10.sp)
+                }
+            }
         }
         if (!hasPermission) {
             item { SonoraEmptyState("Music access needed", "Allow audio access to browse music stored on this device.", Icons.Rounded.LibraryMusic) }
