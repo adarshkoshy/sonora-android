@@ -34,16 +34,16 @@ class SleepTimer(
 
         // A distinct runnable per start prevents an already-dispatched old timer
         // from accidentally completing a newly-started timer.
-        val task = Runnable {
+        lateinit var task: Runnable
+        task = Runnable {
             val shouldFinish = synchronized(this) {
-                if (pending !== taskReference.get()) return@Runnable
+                if (pending !== task) return@Runnable
                 pending = null
                 deadlineMs = null
                 true
             }
             if (shouldFinish) onFinished()
         }
-        taskReference.set(task)
         pending = task
         handler.postDelayed(task, durationMs)
     }
@@ -63,7 +63,4 @@ class SleepTimer(
     @Synchronized
     fun isRunning(): Boolean = pending != null
 
-    companion object {
-        private val taskReference = ThreadLocal<Runnable?>()
-    }
 }
