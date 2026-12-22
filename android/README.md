@@ -6,7 +6,7 @@ Native Android companion application for Sonora. This project lives alongside th
 
 - Kotlin Android app built with Jetpack Compose and a dark Sonora-inspired interface
 - Home, search, local library, favourites and playlists screens
-- Device-local audio discovery through Android MediaStore
+- Device-local audio discovery through Android MediaStore, including mounted external volumes
 - Automatic library refresh when MediaStore reports audio additions, removals, or metadata changes
 - Album and artist browsing with artwork and track counts
 - Local album artwork loading
