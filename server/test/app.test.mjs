@@ -59,3 +59,13 @@ test("browser CORS is limited to the configured web origin", async (t) => {
   });
   assert.notEqual(denied.headers["access-control-allow-origin"], "https://untrusted.example");
 });
+
+ 
+import { createDatabasePool } from "../dist/database.js";
+
+test("database operations require an explicit connection string", () => {
+  assert.throws(
+    () => createDatabasePool({ connectionString: "" }),
+    /DATABASE_URL is required/,
+  );
+});
