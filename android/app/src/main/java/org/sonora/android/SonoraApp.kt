@@ -111,12 +111,26 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             }
         }
     }
-    LaunchedEffect(controller, tracks) {
-        while (true) {
-            val id = controller?.currentMediaItem?.mediaId
-            tracks.firstOrNull { it.id.toString() == id }?.let { selected = it }
-            delay(500)
+    DisposableEffect(controller, tracks) {
+        fun syncSelectedTrack() {
+            val mediaId = controller?.currentMediaItem?.mediaId
+            selected = tracks.firstOrNull { it.id.toString() == mediaId }
         }
+
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                selected = mediaItem?.mediaId?.let { id ->
+                    tracks.firstOrNull { it.id.toString() == id }
+                }
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                syncSelectedTrack()
+            }
+        }
+        controller?.addListener(listener)
+        syncSelectedTrack()
+        onDispose { controller?.removeListener(listener) }
     }
 
     fun toggleFavorite(track: AudioTrack) {
@@ -608,12 +622,19 @@ private fun SonoraLibrary(
 private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, onOpen: () -> Unit) {
     var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
     var progress by remember(controller, track.id) { mutableFloatStateOf(0f) }
+    var canPrevious by remember(controller) {
+        mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) == true)
+    }
 
-    // Playback state is event-driven; only the progress thumb needs a lightweight ticker.
+    // Playback state and command availability are event-driven; only progress needs a ticker.
     DisposableEffect(controller) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+            }
+
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                canPrevious = availableCommands.contains(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
             }
         }
         controller?.addListener(listener)
@@ -658,7 +679,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
                 Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(
-                enabled = controller != null,
+                enabled = canPrevious,
                 onClick = { controller?.seekToPreviousMediaItem() }
             ) {
                 Icon(Icons.Rounded.SkipPrevious, "Previous track", tint = SonoraInk)
