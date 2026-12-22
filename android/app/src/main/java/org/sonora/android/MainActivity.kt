@@ -60,12 +60,10 @@ class MainActivity : ComponentActivity() {
         }, ContextCompat.getMainExecutor(this))
 
         setContent {
-            SonoraTheme {
-                SonoraScreen(
-                    controllerProvider = { mediaController },
-                    hasPermission = hasAudioPermission()
-                )
-            }
+            SonoraApp(
+                controller = mediaController,
+                hasPermission = hasAudioPermission()
+            )
         }
     }
 
