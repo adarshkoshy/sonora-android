@@ -27,10 +27,9 @@ class SidecarLyricsRepository(
     fun rememberSidecar(trackId: Long, uri: Uri, grantFlags: Int = Intent.FLAG_GRANT_READ_URI_PERMISSION) {
         require(trackId >= 0L)
         require(uri.scheme == "content") { "Lyrics must be selected from a content provider" }
-        appContext.contentResolver.takePersistableUriPermission(
-            uri,
-            grantFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION
-        )
+        val readGrant = grantFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        require(readGrant != 0) { "A persisted read permission is required" }
+        appContext.contentResolver.takePersistableUriPermission(uri, readGrant)
         check(preferences.edit().putString(trackKey(trackId), uri.toString()).commit())
     }
 
@@ -53,13 +52,25 @@ class SidecarLyricsRepository(
 
         val content = runCatching {
             appContext.contentResolver.openInputStream(uri)?.use { input ->
-                val bytes = input.readNBytes(maxFileBytes + 1)
-                if (bytes.size > maxFileBytes) return@use null
+                val bytes = input.readBounded(maxFileBytes)
+                    ?: return@use null
                 bytes.toString(Charsets.UTF_8)
             }
         }.getOrNull() ?: return@withContext null
 
         LrcParser.parse(content, LyricsSource.SIDECAR_LRC)
+    }
+
+    private fun java.io.InputStream.readBounded(limit: Int): ByteArray? {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            if (output.size() + count > limit) return null
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 
     private fun trackKey(trackId: Long) = "track_$trackId"
