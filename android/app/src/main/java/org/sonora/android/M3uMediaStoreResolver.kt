@@ -127,7 +127,7 @@ internal object M3uLocation {
         if (trimmed.isEmpty()) return null
         val path = when {
             trimmed.startsWith("https://", true) || trimmed.startsWith("http://", true) -> return null
-            trimmed.startsWith("file://", true) -> android.net.Uri.parse(trimmed).path ?: return null
+            trimmed.startsWith("file://", true) -> runCatching { java.net.URI(trimmed).path }.getOrNull() ?: return null
             trimmed.contains("://") -> return null
             else -> trimmed
         }
