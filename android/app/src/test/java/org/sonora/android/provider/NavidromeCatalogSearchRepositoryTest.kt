@@ -3,6 +3,11 @@ package org.sonora.android.provider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 
 class NavidromeCatalogSearchRepositoryTest {
@@ -30,6 +35,28 @@ class NavidromeCatalogSearchRepositoryTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             NavidromeCatalogSearchRepository.stableMediaId("account", "")
+        }
+    }
+
+    @Test
+    fun accountLocalExceptionDoesNotDiscardOtherProviderResults() = runBlocking {
+        val outcomes = coroutineScope {
+            listOf(
+                async { isolateProviderSearchTask<String> { error("Keystore unavailable") } },
+                async { isolateProviderSearchTask { "track-from-healthy-server" } }
+            ).awaitAll()
+        }
+
+        assertEquals("Keystore unavailable", outcomes[0].exceptionOrNull()?.message)
+        assertEquals("track-from-healthy-server", outcomes[1].getOrNull())
+    }
+
+    @Test
+    fun callerCancellationIsNotConvertedToProviderFailure() = runBlocking {
+        assertThrows(CancellationException::class.java) {
+            runBlocking {
+                isolateProviderSearchTask<String> { throw CancellationException("cancelled") }
+            }
         }
     }
 }
