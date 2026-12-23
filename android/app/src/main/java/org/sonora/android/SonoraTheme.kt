@@ -2,7 +2,6 @@ package org.sonora.android
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -50,6 +49,8 @@ internal object SonoraGlassTokens {
     val glassBlurChrome = 24.dp
     val glassBlurPanel = 40.dp
     val glassBlurDialog = 48.dp
+    const val glassAccentTintAlpha = 0.06f
+    const val glassNoiseFactor = 0.08f
 }
 
 internal object SonoraSpacing {
@@ -57,6 +58,9 @@ internal object SonoraSpacing {
     val Medium = 12.dp
     val Large = 16.dp
     val Section = 24.dp
+    val NavigationBarHeight = 68.dp
+    val GlassChromeClearance = 88.dp
+    val GlassChromeClearanceWithPlayer = 156.dp
 }
 
 internal object SonoraCorners {
@@ -125,10 +129,10 @@ internal fun Modifier.sonoraGlassSurface(
             backgroundColor = Color.Transparent,
             tints = listOf(
                 HazeTint(fill),
-                HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+                HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = SonoraGlassTokens.glassAccentTintAlpha))
             ),
             blurRadius = blurRadius,
-            noiseFactor = 0.08f,
+            noiseFactor = SonoraGlassTokens.glassNoiseFactor,
             fallbackTint = HazeTint(
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(SonoraGlassTokens.sonoraGlassCanvas)
             )
