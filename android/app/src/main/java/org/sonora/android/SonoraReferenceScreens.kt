@@ -103,7 +103,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
                 HorizontalDivider(color = SonoraColors.Line)
                 SettingsCapabilityRow(Icons.Rounded.Speaker, "Audio output", "Managed by Android system audio routing")
                 HorizontalDivider(color = SonoraColors.Line)
-                SettingsCapabilityRow(Icons.Rounded.Timer, "Sleep timer", "Not available yet")
+                SettingsCapabilityRow(Icons.Rounded.Timer, "Sleep timer", "Available in Now Playing · 15, 30, 45 or 60 minutes")
             }
         }
         Text("APPEARANCE", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
