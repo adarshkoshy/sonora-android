@@ -39,7 +39,7 @@ class NavidromeCatalogSearchRepositoryTest {
     }
 
     @Test
-    fun accountLocalExceptionDoesNotDiscardOtherProviderResults() = runBlocking {
+    fun accountLocalExceptionDoesNotDiscardOtherProviderResults(): Unit { runBlocking {
         val outcomes = coroutineScope {
             listOf(
                 async { isolateProviderSearchTask<String> { error("Keystore unavailable") } },
@@ -49,10 +49,10 @@ class NavidromeCatalogSearchRepositoryTest {
 
         assertEquals("Keystore unavailable", outcomes[0].exceptionOrNull()?.message)
         assertEquals("track-from-healthy-server", outcomes[1].getOrNull())
-    }
+    } }
 
     @Test
-    fun callerCancellationIsNotConvertedToProviderFailure() = runBlocking {
+    fun callerCancellationIsNotConvertedToProviderFailure(): Unit {
         assertThrows(CancellationException::class.java) {
             runBlocking {
                 isolateProviderSearchTask<String> { throw CancellationException("cancelled") }
