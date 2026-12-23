@@ -149,6 +149,12 @@ jobs:
         working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
         run: rustup toolchain install
 
+      # Resolve the pinned Mornye dependency before the locked Windows lint as well.
+      - name: bootstrap Mornye Cargo.lock
+        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
+        run: cargo generate-lockfile
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: lint-x86_64-pc-windows-msvc
@@ -199,6 +205,11 @@ jobs:
 
       - name: rust toolchain
         run: rustup toolchain install
+
+      # Keep the macOS locked lint on the same Mornye dependency graph.
+      - name: bootstrap Mornye Cargo.lock
+        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        run: cargo generate-lockfile
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
