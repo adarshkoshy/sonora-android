@@ -55,6 +55,7 @@ data class EchoStreamCandidate(
     val sourceId: String,
     val url: String,
     val headers: Map<String, String>,
+    val allowedHosts: Set<String>,
     val method: String,
     val bodyBase64: String?,
     val kind: EchoSourceKind,
