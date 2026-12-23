@@ -257,11 +257,11 @@ mod tests {
         .unwrap();
         manifest.validate().unwrap();
         assert!(manifest.advertises_lossless());
-        assert_eq!(
-            manifest.quality("LOSSLESS").unwrap().label,
-            "Lossless FLAC"
+        assert_eq!(manifest.quality("LOSSLESS").unwrap().label, "Lossless FLAC");
+        assert!(
+            manifest.quality("flac").is_none(),
+            "quality IDs must not be guessed"
         );
-        assert!(manifest.quality("flac").is_none(), "quality IDs must not be guessed");
     }
 
     #[test]
