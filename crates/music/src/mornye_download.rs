@@ -98,25 +98,40 @@ pub struct ProviderDownloadRequest {
     pub prepared_context: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
-/// Exact snake_case payload shape accepted by Mornye's native extension manager.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct MornyeDownloadInvocation {
-    pub track_id: String,
-    pub quality: String,
-    pub output_path: String,
+/// The JS callback arguments and request ID used by Mornye's native extension manager.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MornyeRuntimeInvocation {
+    /// Mornye passes this separately to its runtime for progress/cancellation correlation.
     pub item_id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub prepared_context: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Positional callback arguments: track ID, quality ID, output path, options.
+    pub arguments: serde_json::Value,
 }
 
 impl ProviderDownloadRequest {
-    pub fn invocation(&self) -> MornyeDownloadInvocation {
-        MornyeDownloadInvocation {
-            track_id: self.track_id.clone(),
-            quality: self.quality_id.clone(),
-            output_path: self.staging_path.to_string_lossy().into_owned(),
+    pub fn invocation(&self, resolution_timeout_ms: u64) -> MornyeRuntimeInvocation {
+        let mut options = serde_json::json!({
+            "resolutionTimeoutMs": if resolution_timeout_ms == 0 {
+                60_000
+            } else {
+                resolution_timeout_ms.min(300_000)
+            }
+        });
+        if let Some(context) = self
+            .prepared_context
+            .as_ref()
+            .filter(|context| !context.is_empty())
+        {
+            options["preparedContext"] = serde_json::Value::Object(context.clone());
+        }
+
+        MornyeRuntimeInvocation {
             item_id: self.item_id.clone(),
-            prepared_context: self.prepared_context.clone(),
+            arguments: serde_json::json!([
+                self.track_id,
+                self.quality_id,
+                self.staging_path.to_string_lossy(),
+                options
+            ]),
         }
     }
 
@@ -354,11 +369,12 @@ mod tests {
             request.validate(),
             Err(DownloadContractError::StagingPathMustBeAbsolute)
         );
-        let payload = serde_json::to_value(request.invocation()).unwrap();
-        assert_eq!(payload["track_id"], "track");
-        assert_eq!(payload["quality"], "lossless");
-        assert_eq!(payload["item_id"], "request-1");
-        assert!(payload.get("output_path").is_some());
-        assert!(payload.get("provider_id").is_none());
+        let invocation = request.invocation(0);
+        assert_eq!(invocation.item_id, "request-1");
+        assert_eq!(invocation.arguments[0], "track");
+        assert_eq!(invocation.arguments[1], "lossless");
+        assert_eq!(invocation.arguments[2], "relative/file.flac");
+        assert_eq!(invocation.arguments[3]["resolutionTimeoutMs"], 60_000);
+        assert!(invocation.arguments.get("provider_id").is_none());
     }
 }
