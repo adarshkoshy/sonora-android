@@ -38,7 +38,8 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
             }
             when (result) {
                 is ProviderAccountOperation.Connected -> {
-                    val accounts = withContext(Dispatchers.IO) { manager.accounts() }
+                    val accounts = mutableState.value.accounts
+                        .filterNot { it.account.id == result.snapshot.account.id } + result.snapshot
                     mutableState.value = mutableState.value.copy(
                         accounts = accounts,
                         isWorking = false,
@@ -70,10 +71,19 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
                         lastMessage = "Provider connection verified."
                     )
                 }
-                is ProviderAccountOperation.Failed -> mutableState.value = mutableState.value.copy(
-                    isWorking = false,
-                    errorMessage = result.message
-                )
+                is ProviderAccountOperation.Failed -> {
+                    val accounts = mutableState.value.accounts.map {
+                        if (it.account.id == accountId) it.copy(
+                            connectionState = ProviderConnectionState.NOT_VERIFIED,
+                            lastCheckError = result.message
+                        ) else it
+                    }
+                    mutableState.value = mutableState.value.copy(
+                        accounts = accounts,
+                        isWorking = false,
+                        errorMessage = result.message
+                    )
+                }
             }
         }
     }
