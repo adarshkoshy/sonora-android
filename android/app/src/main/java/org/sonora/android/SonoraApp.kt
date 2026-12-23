@@ -953,7 +953,7 @@ private fun SonoraNowPlaying(
                                 Player.REPEAT_MODE_ALL -> "Repeat all"
                                 else -> "Repeat off"
                             },
-                            tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraMuted else MaterialTheme.colorScheme.primary
+                            tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraInk else MaterialTheme.colorScheme.primary
                         )
                     }
                     IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
@@ -1098,7 +1098,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                                     },
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Rounded.KeyboardArrowUp, "Move ${track.title} up", tint = SonoraMuted)
+                                    Icon(Icons.Rounded.KeyboardArrowUp, "Move ${track.title} up", tint = SonoraInk)
                                 }
                                 IconButton(
                                     enabled = canEditQueue && index < (controller?.mediaItemCount ?: 0) - 1,
@@ -1108,7 +1108,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                                     },
                                     modifier = Modifier.size(36.dp)
                                 ) {
-                                    Icon(Icons.Rounded.KeyboardArrowDown, "Move ${track.title} down", tint = SonoraMuted)
+                                    Icon(Icons.Rounded.KeyboardArrowDown, "Move ${track.title} down", tint = SonoraInk)
                                 }
                             }
                             IconButton(
@@ -1118,7 +1118,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                                     revision++
                                 }
                             ) {
-                                Icon(Icons.Rounded.Close, "Remove ${track.title} from queue", tint = SonoraMuted)
+                                Icon(Icons.Rounded.Close, "Remove ${track.title} from queue", tint = SonoraInk)
                             }
                         }
                     }
