@@ -40,16 +40,16 @@ internal object SonoraColors {
 
 /** Centralized Liquid Glass material tokens. */
 internal object SonoraGlassTokens {
-    val Canvas = Color(0xD9101113)
-    val Fill = Color(0xB3191A1D)
-    val FillStrong = Color(0xBF191A1D)
-    val Highlight = Color(0x1AFFFFFF)
-    val Stroke = Color(0x0FFFFFFF)
-    val StrokeWidth = 1.dp
-    val HighlightInset = 0.5.dp
-    val BlurChrome = 24.dp
-    val BlurPanel = 40.dp
-    val BlurDialog = 48.dp
+    val sonoraGlassCanvas = Color(0xD9101113)
+    val sonoraGlassFill = Color(0xB3191A1D)
+    val sonoraGlassFillStrong = Color(0xBF191A1D)
+    val sonoraGlassHighlight = Color(0x1AFFFFFF)
+    val sonoraGlassStroke = Color(0x0FFFFFFF)
+    val glassStrokeWidth = 1.dp
+    val glassHighlightInset = 0.5.dp
+    val glassBlurChrome = 24.dp
+    val glassBlurPanel = 40.dp
+    val glassBlurDialog = 48.dp
 }
 
 internal object SonoraSpacing {
@@ -98,15 +98,15 @@ internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modif
         drawContent()
         val radius = cornerRadius.toPx()
         drawRoundRect(
-            color = SonoraGlassTokens.Stroke,
+            color = SonoraGlassTokens.sonoraGlassStroke,
             cornerRadius = CornerRadius(radius),
-            style = Stroke(width = SonoraGlassTokens.StrokeWidth.toPx())
+            style = Stroke(width = SonoraGlassTokens.glassStrokeWidth.toPx())
         )
         drawLine(
-            color = SonoraGlassTokens.Highlight,
-            start = Offset(radius, SonoraGlassTokens.HighlightInset.toPx()),
-            end = Offset(size.width - radius, SonoraGlassTokens.HighlightInset.toPx()),
-            strokeWidth = SonoraGlassTokens.StrokeWidth.toPx()
+            color = SonoraGlassTokens.sonoraGlassHighlight,
+            start = Offset(radius, SonoraGlassTokens.sonoraGlassHighlightInset.toPx()),
+            end = Offset(size.width - radius, SonoraGlassTokens.sonoraGlassHighlightInset.toPx()),
+            strokeWidth = SonoraGlassTokens.glassStrokeWidth.toPx()
         )
     }
 
@@ -114,8 +114,8 @@ internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modif
 @Composable
 internal fun Modifier.sonoraGlassSurface(
     hazeState: HazeState,
-    blurRadius: Dp = SonoraGlassTokens.BlurChrome,
-    fill: Color = SonoraGlassTokens.Fill,
+    blurRadius: Dp = SonoraGlassTokens.glassBlurChrome,
+    fill: Color = SonoraGlassTokens.sonoraGlassFill,
     shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(SonoraCorners.Large)
 ): Modifier = this
     .clip(shape)
@@ -130,7 +130,7 @@ internal fun Modifier.sonoraGlassSurface(
             blurRadius = blurRadius,
             noiseFactor = 0.08f,
             fallbackTint = HazeTint(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(SonoraGlassTokens.Canvas)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(SonoraGlassTokens.sonoraGlassCanvas)
             )
         )
     )
