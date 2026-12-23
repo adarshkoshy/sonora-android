@@ -40,7 +40,7 @@ internal object SonoraColors {
 /** Centralized Liquid Glass material tokens. */
 internal object SonoraGlassTokens {
     val Canvas = Color(0xD9101113)
-    val Fill = Color(0x99191A1D)
+    val Fill = Color(0xB3191A1D)
     val FillStrong = Color(0xBF191A1D)
     val Highlight = Color(0x1AFFFFFF)
     val Stroke = Color(0x0FFFFFFF)
