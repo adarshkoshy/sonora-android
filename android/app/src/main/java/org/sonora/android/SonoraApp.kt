@@ -171,7 +171,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 AnimatedContent(
                     modifier = Modifier.fillMaxSize()
-                        .padding(bottom = if (selected != null) 154.dp else 80.dp)
                         .hazeSource(hazeState),
                     targetState = destination,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -242,7 +241,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                                 hazeState = hazeState,
                                 blurRadius = SonoraGlassTokens.BlurChrome,
                                 fill = SonoraGlassTokens.Fill,
-                                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                                shape = RoundedCornerShape(topStart = SonoraCorners.Large, topEnd = SonoraCorners.Large, bottomStart = 0.dp, bottomEnd = 0.dp)
                             )
                             .height(68.dp)
                     ) {
@@ -341,7 +340,7 @@ private fun SonoraHome(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = if (selected != null) 156.dp else 88.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         item {
@@ -484,7 +483,7 @@ private fun SonoraSearch(
         } else {
             Text("${results.size} results", color = SonoraMuted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(results, key = { it.id }) { track ->
                     SonoraTrackRow(
                         track, selected?.id == track.id, track.id.toString() in favorites,
@@ -557,7 +556,7 @@ private fun SonoraLibrary(
             if (playlistTracks.isEmpty()) {
                 SonoraEmptyState("This playlist is empty", "Add tracks from the song menu.", Icons.Rounded.QueueMusic)
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(playlistTracks, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, track.id.toString() in favorites,
                             onClick = { onPlay(track, playlistTracks) },
@@ -585,7 +584,7 @@ private fun SonoraLibrary(
         when (section) {
             SonoraLibrarySection.Songs -> {
                 Text("${tracks.size} songs", color = SonoraMuted, fontSize = 12.sp)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(tracks, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, track.id.toString() in favorites,
                             onClick = { onPlay(track, tracks) },
@@ -597,7 +596,7 @@ private fun SonoraLibrary(
             SonoraLibrarySection.Favorites -> {
                 val liked = tracks.filter { it.id.toString() in favorites }
                 Text("${liked.size} liked songs", color = SonoraMuted, fontSize = 12.sp)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(liked, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, true,
                             onClick = { onPlay(track, liked) },
@@ -607,7 +606,7 @@ private fun SonoraLibrary(
                 }
             }
             SonoraLibrarySection.Albums, SonoraLibrarySection.Artists -> {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(grouped.entries.toList(), key = { it.key }) { entry ->
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(SonoraCorners.Standard))
