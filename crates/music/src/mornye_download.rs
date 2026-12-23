@@ -91,7 +91,28 @@ pub struct ProviderDownloadRequest {
     pub prepared_context: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
+/// Exact snake_case payload shape accepted by Mornye's native extension manager.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct MornyeDownloadInvocation {
+    pub track_id: String,
+    pub quality: String,
+    pub output_path: String,
+    pub item_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prepared_context: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
 impl ProviderDownloadRequest {
+    pub fn invocation(&self) -> MornyeDownloadInvocation {
+        MornyeDownloadInvocation {
+            track_id: self.track_id.clone(),
+            quality: self.quality_id.clone(),
+            output_path: self.staging_path.to_string_lossy().into_owned(),
+            item_id: self.item_id.clone(),
+            prepared_context: self.prepared_context.clone(),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), DownloadContractError> {
         if self.provider_id.trim().is_empty()
             || self.track_id.trim().is_empty()
@@ -282,5 +303,11 @@ mod tests {
             prepared_context: None,
         };
         assert_eq!(request.validate(), Err(DownloadContractError::StagingPathMustBeAbsolute));
+        let payload = serde_json::to_value(request.invocation()).unwrap();
+        assert_eq!(payload["track_id"], "track");
+        assert_eq!(payload["quality"], "lossless");
+        assert_eq!(payload["item_id"], "request-1");
+        assert!(payload.get("output_path").is_some());
+        assert!(payload.get("provider_id").is_none());
     }
 }
