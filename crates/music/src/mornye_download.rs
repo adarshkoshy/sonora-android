@@ -923,6 +923,30 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn provider_result_rejects_symlink_escape_from_staging() {
+        use std::os::unix::fs::symlink;
+
+        let temp = tempfile::tempdir().unwrap();
+        let staging = temp.path().join("staging");
+        fs::create_dir(&staging).unwrap();
+        let outside = temp.path().join("outside.flac");
+        fs::write(&outside, b"fixture").unwrap();
+        let link = staging.join("linked.flac");
+        symlink(&outside, &link).unwrap();
+
+        let result = ProviderDownloadResult {
+            success: true,
+            file_path: Some(link),
+            ..Default::default()
+        };
+        assert_eq!(
+            result.staged_file(&staging),
+            Err(DownloadContractError::OutputEscapesStaging)
+        );
+    }
+
     #[test]
     fn flac_label_does_not_override_measured_codec() {
         let verified = VerifiedAudioMetadata {
