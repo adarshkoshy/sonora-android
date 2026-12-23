@@ -105,16 +105,16 @@ class ProviderPlaybackCommandsTest {
     private fun entriesAtPayloadSize(targetBytes: Int): List<ProviderPlaybackCommands.QueueEntry> {
         val count = 40
         val base = List(count) {
-            ProviderPlaybackCommands.QueueEntry("a", "s", "", null, null, null)
+            ProviderPlaybackCommands.QueueEntry("a", "s", "x", null, null, null)
         }
         var remaining = targetBytes -
             ProviderPlaybackCommands.encode(base).toByteArray(Charsets.UTF_8).size
-        require(remaining in 0..(count * ProviderPlaybackCommands.MAX_TITLE_BYTES))
+        require(remaining in 0..(count * (ProviderPlaybackCommands.MAX_TITLE_BYTES - 1)))
 
         return base.map { entry ->
-            val titleBytes = minOf(remaining, ProviderPlaybackCommands.MAX_TITLE_BYTES)
-            remaining -= titleBytes
-            entry.copy(title = "x".repeat(titleBytes))
+            val extraTitleBytes = minOf(remaining, ProviderPlaybackCommands.MAX_TITLE_BYTES - 1)
+            remaining -= extraTitleBytes
+            entry.copy(title = "x".repeat(1 + extraTitleBytes))
         }.also {
             assertEquals(0, remaining)
         }
