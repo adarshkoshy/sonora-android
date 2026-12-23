@@ -356,6 +356,7 @@ pub struct DownloadAttemptFailure {
 pub enum DownloadExecutionError {
     InvalidStagingRoot,
     InvalidItemId,
+    InvalidTrackId,
     NoEligibleQuality,
     AllProvidersFailed(Vec<DownloadAttemptFailure>),
 }
@@ -376,6 +377,9 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
         })
     {
         return Err(DownloadExecutionError::InvalidItemId);
+    }
+    if track_id.trim().is_empty() {
+        return Err(DownloadExecutionError::InvalidTrackId);
     }
 
     let ranked = rank_download_attempts(providers, preference)
@@ -428,6 +432,16 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
             staging_path: attempt_root.clone(),
             prepared_context: None,
         };
+
+        if request.validate().is_err() {
+            let _ = std::fs::remove_dir_all(&attempt_root);
+            failures.push(DownloadAttemptFailure {
+                provider_id: selection.provider_id.clone(),
+                quality_id: selection.quality_id.clone(),
+                reason: "host generated an invalid provider request".into(),
+            });
+            continue;
+        }
 
         let result = match runtime.invoke(request).await {
             Ok(result) => result,
@@ -1084,6 +1098,35 @@ mod tests {
         assert!(result.selection.used_fallback);
         assert_eq!(result.attempts_made, 1);
         assert!(result.staged_file.is_file());
+    }
+
+    #[tokio::test]
+    async fn executor_rejects_blank_track_id_before_provider_invocation() {
+        let providers = vec![DownloadProviderCandidate {
+            provider_id: "provider".into(),
+            provider_name: "Provider".into(),
+            priority: 0,
+            quality_options: vec![quality("flac", "lossless", "FLAC")],
+        }];
+        let staging = tempfile::tempdir().unwrap();
+        let runtime = MockRuntime {
+            available: ["provider".to_string()].into_iter().collect(),
+            fail_invoke: std::collections::HashSet::new(),
+        };
+        let result = execute_download_attempts(
+            &runtime,
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("provider".into()),
+                quality_id: "flac".into(),
+            },
+            " ",
+            "download-invalid-track",
+            staging.path(),
+        )
+        .await;
+        assert_eq!(result, Err(DownloadExecutionError::InvalidTrackId));
+        assert_eq!(std::fs::read_dir(staging.path()).unwrap().count(), 0);
     }
 
     struct EscapingRuntime;
