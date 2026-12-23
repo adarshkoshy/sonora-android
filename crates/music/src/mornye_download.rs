@@ -236,13 +236,10 @@ pub fn rank_download_attempts<'a>(
 
 /// Resolve a preferred source/quality against providers ordered by priority.
 ///
-/// Resolution order:
-/// 1. Exact quality ID from the preferred provider.
-/// 2. Same audio kind from the preferred provider.
-/// 3. Exact quality ID from the next providers by priority.
-/// 4. Same audio kind from the next providers by priority.
-/// 5. First advertised option from the next eligible provider.
-///
+/// Uses the same source-first ordering as `rank_download_attempts`: exact requested option
+/// from the preferred source, then exact option from other sources, same-kind alternatives
+/// from other sources, and finally lower advertised options. Provider manifest order is
+/// retained as each provider's own best-to-worst ordering.
 /// Provider manifest option order is retained as its own best-to-worst ordering.
 pub fn resolve_download_selection(
     providers: &[DownloadProviderCandidate],
@@ -435,6 +432,7 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
         let result = match runtime.invoke(request).await {
             Ok(result) => result,
             Err(reason) => {
+                let _ = std::fs::remove_dir_all(&attempt_root);
                 failures.push(DownloadAttemptFailure {
                     provider_id: selection.provider_id.clone(),
                     quality_id: selection.quality_id.clone(),
@@ -451,11 +449,14 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
                     attempts_made: index + 1,
                 });
             }
-            Err(error) => failures.push(DownloadAttemptFailure {
-                provider_id: selection.provider_id.clone(),
-                quality_id: selection.quality_id.clone(),
-                reason: format!("{error:?}"),
-            }),
+            Err(error) => {
+                let _ = std::fs::remove_dir_all(&attempt_root);
+                failures.push(DownloadAttemptFailure {
+                    provider_id: selection.provider_id.clone(),
+                    quality_id: selection.quality_id.clone(),
+                    reason: format!("{error:?}"),
+                });
+            }
         }
     }
 
@@ -1083,6 +1084,56 @@ mod tests {
         assert!(result.selection.used_fallback);
         assert_eq!(result.attempts_made, 1);
         assert!(result.staged_file.is_file());
+    }
+
+    struct EscapingRuntime;
+
+    #[async_trait::async_trait]
+    impl MornyeDownloadRuntime for EscapingRuntime {
+        async fn quality_available(
+            &self,
+            _provider_id: &str,
+            _track_id: &str,
+            _quality_id: &str,
+        ) -> Result<bool, String> {
+            Ok(true)
+        }
+
+        async fn invoke(
+            &self,
+            _request: ProviderDownloadRequest,
+        ) -> Result<ProviderDownloadResult, String> {
+            Ok(ProviderDownloadResult {
+                success: true,
+                file_path: Some(PathBuf::from("/tmp/sonora-outside-provider-output")),
+                ..Default::default()
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn executor_rejects_outside_file_and_cleans_failed_staging_attempt() {
+        let providers = vec![DownloadProviderCandidate {
+            provider_id: "untrusted".into(),
+            provider_name: "Untrusted".into(),
+            priority: 0,
+            quality_options: vec![quality("flac", "lossless", "FLAC")],
+        }];
+        let staging = tempfile::tempdir().unwrap();
+        let result = execute_download_attempts(
+            &EscapingRuntime,
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("untrusted".into()),
+                quality_id: "flac".into(),
+            },
+            "track-escape",
+            "download-escape",
+            staging.path(),
+        )
+        .await;
+        assert!(matches!(result, Err(DownloadExecutionError::AllProvidersFailed(_))));
+        assert!(!staging.path().join("download-escape-0").exists());
     }
 
     #[tokio::test]
