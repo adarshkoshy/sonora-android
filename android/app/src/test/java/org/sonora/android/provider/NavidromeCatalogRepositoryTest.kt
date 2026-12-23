@@ -41,10 +41,10 @@ class NavidromeCatalogRepositoryTest {
         val opaque = ProviderStreamRequestFactory.opaqueUri("home", "song")
         val request = ProviderStreamRequestFactory.create(
             opaque, "https://music.example.com/music", "private-api-key"
-        )
+        ) ?: error("Expected a valid stream request")
 
-        assertEquals("https://music.example.com/music/rest/stream", request?.uri.toString())
-        assertTrue(request?.body?.toString(Charsets.UTF_8)?.contains("apiKey=private-api-key") == true)
+        assertEquals("https://music.example.com/music/rest/stream", request.uri.toString())
+        assertTrue(request.body.toString(Charsets.UTF_8).contains("apiKey=private-api-key"))
         assertTrue(!request.uri.toString().contains("private-api-key"))
     }
 
