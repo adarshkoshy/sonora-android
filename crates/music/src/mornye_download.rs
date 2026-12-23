@@ -255,7 +255,10 @@ impl DownloadProgress {
     }
 
     pub fn validate(self) -> Result<(), DownloadContractError> {
-        if self.total_bytes.is_some_and(|total| total == 0 || self.bytes_received > total) {
+        if self
+            .total_bytes
+            .is_some_and(|total| total == 0 || self.bytes_received > total)
+        {
             return Err(DownloadContractError::InvalidProgress);
         }
         Ok(())
@@ -323,16 +326,28 @@ impl DownloadStateMachine {
         self.state
     }
 
-    pub fn transition(
-        &mut self,
-        next: DownloadLifecycle,
-    ) -> Result<(), DownloadContractError> {
+    pub fn transition(&mut self, next: DownloadLifecycle) -> Result<(), DownloadContractError> {
         let allowed = matches!(
             (self.state, next),
-            (DownloadLifecycle::Queued, DownloadLifecycle::Resolving | DownloadLifecycle::Cancelled)
-                | (DownloadLifecycle::Resolving, DownloadLifecycle::Downloading | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
-                | (DownloadLifecycle::Downloading, DownloadLifecycle::Finalizing | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
-                | (DownloadLifecycle::Finalizing, DownloadLifecycle::Completed | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
+            (
+                DownloadLifecycle::Queued,
+                DownloadLifecycle::Resolving | DownloadLifecycle::Cancelled
+            ) | (
+                DownloadLifecycle::Resolving,
+                DownloadLifecycle::Downloading
+                    | DownloadLifecycle::Failed
+                    | DownloadLifecycle::Cancelled
+            ) | (
+                DownloadLifecycle::Downloading,
+                DownloadLifecycle::Finalizing
+                    | DownloadLifecycle::Failed
+                    | DownloadLifecycle::Cancelled
+            ) | (
+                DownloadLifecycle::Finalizing,
+                DownloadLifecycle::Completed
+                    | DownloadLifecycle::Failed
+                    | DownloadLifecycle::Cancelled
+            )
         );
         if !allowed {
             return Err(DownloadContractError::InvalidLifecycleTransition {
@@ -486,7 +501,10 @@ mod tests {
                 total_bytes: Some(10),
             },
         };
-        assert_eq!(invalid.validate(), Err(DownloadContractError::InvalidProgress));
+        assert_eq!(
+            invalid.validate(),
+            Err(DownloadContractError::InvalidProgress)
+        );
 
         let missing_id = DownloadEvent::Message {
             item_id: " ".into(),
