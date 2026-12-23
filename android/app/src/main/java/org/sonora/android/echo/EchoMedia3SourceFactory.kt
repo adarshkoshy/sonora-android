@@ -10,8 +10,6 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
-import java.util.Base64
-import java.util.Locale
 import okhttp3.OkHttpClient
 
 /**
@@ -39,7 +37,7 @@ class EchoMedia3SourceFactory(
         require(!candidate.isVideo) { "Video-only Echo sources are not supported" }
 
         val headers = candidate.headers.toMap()
-        val body = candidate.bodyBase64?.let { Base64.getDecoder().decode(it) }
+        val requestPolicy = EchoRequestPolicy(candidate)
         val method = when (candidate.method) {
             "GET" -> DataSpec.HTTP_METHOD_GET
             "POST" -> DataSpec.HTTP_METHOD_POST
@@ -49,10 +47,6 @@ class EchoMedia3SourceFactory(
             "HLS and DASH manifests must use GET requests"
         }
 
-        val approvedHosts = candidate.allowedHosts.map { it.lowercase(Locale.ROOT) }.toSet()
-        require(Uri.parse(candidate.url).host?.lowercase(Locale.ROOT) in approvedHosts) {
-            "Source host is not in the approved host set"
-        }
         // Do not follow redirects: a provider-controlled redirect must not receive the
         // original candidate's authorization headers.
         val client = OkHttpClient.Builder()
@@ -68,32 +62,18 @@ class EchoMedia3SourceFactory(
             httpFactory,
             object : ResolvingDataSource.Resolver {
                 override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
-                    val requestedUri = dataSpec.uri
-                    val requestedHost = requestedUri.host?.lowercase(Locale.ROOT)
-                    require(
-                        requestedUri.scheme.equals("https", ignoreCase = true) &&
-                            requestedHost in approvedHosts &&
-                            (requestedUri.port == -1 || requestedUri.port == 443) &&
-                            requestedUri.userInfo == null && requestedUri.fragment == null
-                    ) {
-                        "Stream request destination is not approved; refusing to forward provider headers"
-                    }
-                    val isRootRequest = requestedUri.toString() == candidate.url
-                    val request = dataSpec.buildUpon()
-                    if (isRootRequest) {
-                        // Provider credentials are attached only to the original stream host.
-                        // Approved CDN hosts may serve child segments but never inherit auth.
-                        request.setHttpRequestHeaders(headers)
-                        request.setHttpMethod(method)
-                        if (body != null) request.setHttpBody(body)
-                    } else {
-                        // Child manifests and segments are GET requests, never replay the root POST body
-                        // or the root host's authorization/cookie headers.
-                        request.setHttpRequestHeaders(emptyMap())
-                            .setHttpMethod(DataSpec.HTTP_METHOD_GET)
-                            .setHttpBody(null)
-                    }
-                    return request.build()
+                    val overrides = requestPolicy.resolve(dataSpec.uri.toString())
+                    return dataSpec.buildUpon()
+                        .setHttpRequestHeaders(overrides.headers)
+                        .setHttpMethod(
+                            when (overrides.method) {
+                                "GET" -> DataSpec.HTTP_METHOD_GET
+                                "POST" -> DataSpec.HTTP_METHOD_POST
+                                else -> throw java.io.IOException("Unsupported Echo request method")
+                            }
+                        )
+                        .setHttpBody(overrides.body)
+                        .build()
                 }
             }
         )
