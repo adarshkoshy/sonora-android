@@ -297,8 +297,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
-                    onValueChange = { newPlaylistName = it },                    singleLine = true,
-                    placeholder = { Text("Playlist name") }
+                    onValueChange = { newPlaylistName = it },                    singleLine = true,                    placeholder = { Text("Playlist name") }
                 )
             },
             confirmButton = { TextButton(onClick = ::createNewPlaylist) { Text("Create") } },
@@ -597,8 +596,7 @@ private fun SonoraLibrary(
                 val liked = tracks.filter { it.id.toString() in favorites }
                 Text("${liked.size} liked songs", color = SonoraMuted, fontSize = 12.sp)
                 LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {                    items(liked, key = { it.id }) { track ->
-                        SonoraTrackRow(track, selected?.id == track.id, true,
-                            onClick = { onPlay(track, liked) },
+                        SonoraTrackRow(track, selected?.id == track.id, true,                            onClick = { onPlay(track, liked) },
                             onFavorite = { onToggleFavorite(track) },
                             onPlaylist = { onAddToPlaylist(track) })
                     }
@@ -897,8 +895,7 @@ private fun SonoraNowPlaying(
             SonoraArtwork(
                 model = track.artworkUri,
                 contentDescription = "Album artwork for ${track.album}",
-                modifier = Modifier.fillMaxWidth()
-                    .aspectRatio(1f).heightIn(max = if (compactHeight) 260.dp else 420.dp),
+                modifier = Modifier.fillMaxWidth()                    .aspectRatio(1f).heightIn(max = if (compactHeight) 260.dp else 420.dp),
                 cornerRadius = SonoraCorners.Standard
             )
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -936,7 +933,8 @@ private fun SonoraNowPlaying(
             ) {
                 Column {
                     Slider(
-                        value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),                        onValueChange = {
+                        value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
+                        onValueChange = {
                             dragging = true
                             position = it.toLong()
                         },
@@ -1198,7 +1196,3 @@ private fun playTrack(controller: MediaController?, track: AudioTrack, queue: Li
             .build()
     }
     val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
-    controller.setMediaItems(items, index, 0L)
-    controller.prepare()
-    controller.play()
-}
