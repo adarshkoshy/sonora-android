@@ -14,6 +14,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import java.util.Base64
+import java.util.Locale
 import okhttp3.OkHttpClient
 
 /**
@@ -50,8 +51,10 @@ class EchoMedia3SourceFactory(
             "HLS and DASH manifests must use GET requests"
         }
 
-        val sourceHost = Uri.parse(candidate.url).host?.lowercase()
-            ?: throw IllegalArgumentException("A valid source host is required")
+        val approvedHosts = candidate.allowedHosts.map { it.lowercase(Locale.ROOT) }.toSet()
+        require(Uri.parse(candidate.url).host?.lowercase(Locale.ROOT) in approvedHosts) {
+            "Source host is not in the approved host set"
+        }
         // Do not follow redirects: a provider-controlled redirect must not receive the
         // original candidate's authorization headers.
         val client = OkHttpClient.Builder()
@@ -68,12 +71,20 @@ class EchoMedia3SourceFactory(
             httpFactory,
             object : ResolvingDataSource.Resolver {
                 override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
-                    val requestedHost = dataSpec.uri.host?.lowercase()
-                    require(requestedHost == sourceHost) {
-                        "Stream manifest requested a different host; refusing to forward provider headers"
+                    val requestedUri = dataSpec.uri
+                    val requestedHost = requestedUri.host?.lowercase(Locale.ROOT)
+                    require(requestedUri.scheme.equals("https", ignoreCase = true) && requestedHost in approvedHosts) {
+                        "Stream request destination is not approved; refusing to forward provider headers"
                     }
-                    val request = dataSpec.buildUpon().setHttpMethod(method)
-                    if (body != null) request.setHttpBody(body)
+                    val isRootRequest = requestedUri.toString() == candidate.url
+                    val request = dataSpec.buildUpon()
+                    if (isRootRequest) {
+                        request.setHttpMethod(method)
+                        if (body != null) request.setHttpBody(body)
+                    } else {
+                        // Child manifests and segments are GET requests, never replay the root POST body.
+                        request.setHttpMethod(DataSpec.HTTP_METHOD_GET).setHttpBody(null)
+                    }
                     return request.build()
                 }
             }
