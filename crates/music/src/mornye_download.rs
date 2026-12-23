@@ -186,6 +186,13 @@ pub fn rank_download_attempts<'a>(
             }
         }
     }
+    // After exact-quality and same-kind choices from other providers, retain the user's
+    // preferred source as a final source-local fallback before trying arbitrary other qualities.
+    if let Some(provider) = preferred_provider {
+        if let Some(option) = provider.quality_options.first() {
+            add(provider, option);
+        }
+    }
     for provider in &ordered {
         if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
             continue;
