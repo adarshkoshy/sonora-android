@@ -437,11 +437,8 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
     let mut failures = Vec::new();
 
     for (index, selection) in ranked.iter().enumerate() {
-        let availability = runtime.quality_available(
-            &selection.provider_id,
-            track_id,
-            &selection.quality_id,
-        );
+        let availability =
+            runtime.quality_available(&selection.provider_id, track_id, &selection.quality_id);
         let available = tokio::select! {
             biased;
             _ = wait_for_download_cancellation(&mut cancellation) => {
@@ -1188,10 +1185,7 @@ mod tests {
         started.notified().await;
         sender.send(true).unwrap();
 
-        assert_eq!(
-            task.await.unwrap(),
-            Err(DownloadExecutionError::Cancelled)
-        );
+        assert_eq!(task.await.unwrap(), Err(DownloadExecutionError::Cancelled));
         assert!(cancelled.load(std::sync::atomic::Ordering::SeqCst));
         assert_eq!(std::fs::read_dir(staging.path()).unwrap().count(), 0);
     }
