@@ -9,7 +9,7 @@ This repository keeps the Android host native while defining a small shared cont
 
 ## Local API
 
-Run `npm install`, then `npm run start:api`. The service binds to loopback (`127.0.0.1:4317`) by default.
+Run `npm install`, then `npm run start:api`. The service binds to loopback (`127.0.0.1:4317`) by default. Browser development origins are restricted to an explicit localhost allowlist; pass an `allowedOrigins` list when embedding the server.
 
 - `GET /health` — health status.
 - `GET /v1/providers` — configured provider catalog (empty until the native/extension runtime supplies providers).
