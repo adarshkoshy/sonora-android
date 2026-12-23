@@ -9,6 +9,7 @@ export interface SonoraClient {
 }
 export declare function createSonoraClient(options?: {
   baseUrl?: string;
+  apiToken?: string;
   fetchImpl?: typeof fetch;
 }): SonoraClient;
 export declare function useSonoraProviders(client: SonoraClient): {
