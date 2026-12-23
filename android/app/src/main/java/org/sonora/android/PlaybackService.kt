@@ -28,6 +28,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
 import org.sonora.android.provider.NavidromeProviderRepository
+import org.sonora.android.provider.ProviderPlaybackCommands
 import org.sonora.android.provider.ProviderDataSourceFactory
 
 class PlaybackService : MediaSessionService() {
@@ -46,6 +47,7 @@ class PlaybackService : MediaSessionService() {
                 .buildUpon()
                 .add(SessionCommand(SleepTimerCommands.START, Bundle.EMPTY))
                 .add(SessionCommand(SleepTimerCommands.CANCEL, Bundle.EMPTY))
+                .add(SessionCommand(ProviderPlaybackCommands.PLAY_QUEUE, Bundle.EMPTY))
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -71,6 +73,23 @@ class PlaybackService : MediaSessionService() {
                             Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                         }
                     }
+                }
+                ProviderPlaybackCommands.PLAY_QUEUE -> {
+                    runCatching {
+                        val json = args.getString(ProviderPlaybackCommands.KEY_QUEUE_JSON)
+                            ?: error("Provider queue payload is missing")
+                        val entries = ProviderPlaybackCommands.decode(json)
+                        val startIndex = args.getInt(ProviderPlaybackCommands.KEY_START_INDEX, 0)
+                        require(startIndex in entries.indices) { "Invalid provider queue start index" }
+                        val items = ProviderPlaybackCommands.mediaItems(entries)
+                        val exoPlayer = checkNotNull(player) { "Playback service is not ready" }
+                        exoPlayer.setMediaItems(items, startIndex, 0L)
+                        exoPlayer.prepare()
+                        exoPlayer.play()
+                    }.fold(
+                        { Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS)) },
+                        { Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE)) }
+                    )
                 }
                 SleepTimerCommands.CANCEL -> {
                     cancelSleepTimer(clearPersistedDeadline = true)
