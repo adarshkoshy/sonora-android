@@ -37,12 +37,14 @@ object ProviderStreamRequestFactory {
         if (apiKey.isBlank()) return null
         val normalizedBase = normalizeNavidromeBaseUrl(baseUrl) ?: return null
         val endpoint = Uri.parse("$normalizedBase/rest/stream")
+        // Navidrome uses "format=raw" to request original bytes without transcoding.
+        // "f" controls the Subsonic response format (XML/JSON), not audio format.
         val fields = linkedMapOf(
             "id" to segments[1],
             "apiKey" to apiKey,
             "v" to "1.16.1",
             "c" to clientName,
-            "f" to "raw"
+            "format" to "raw"
         )
         val body = fields.entries.joinToString("&") { (key, value) ->
             "${encode(key)}=${encode(value)}"
