@@ -30,7 +30,7 @@ internal fun Modifier.sonoraGlass(
         listOf(
             Color.White.copy(alpha = 0.105f * strength),
             tint.copy(alpha = 0.105f * strength),
-            Color(0xFF171A22).copy(alpha = 0.58f),
+            Color(0xFF171A22).copy(alpha = 0.34f),
             tint.copy(alpha = 0.045f * strength)
         )
     )
