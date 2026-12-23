@@ -28,7 +28,11 @@ class EchoMedia3SourceFactory(
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000
 ) {
-    private val appContext = context.applicationContext
+    init {
+        require(connectTimeoutMs in 1..60_000)
+        require(readTimeoutMs in 1..60_000)
+        context.applicationContext // Bind factory lifetime to the application, not an Activity.
+    }
 
     fun create(
         track: EchoRemoteTrack,
@@ -43,7 +47,6 @@ class EchoMedia3SourceFactory(
         val body = candidate.bodyBase64?.let { Base64.getDecoder().decode(it) }
         val method = when (candidate.method) {
             "GET" -> DataSpec.HTTP_METHOD_GET
-            "HEAD" -> DataSpec.HTTP_METHOD_HEAD
             "POST" -> DataSpec.HTTP_METHOD_POST
             else -> throw IllegalArgumentException("Unsupported HTTP method")
         }
@@ -73,7 +76,12 @@ class EchoMedia3SourceFactory(
                 override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
                     val requestedUri = dataSpec.uri
                     val requestedHost = requestedUri.host?.lowercase(Locale.ROOT)
-                    require(requestedUri.scheme.equals("https", ignoreCase = true) && requestedHost in approvedHosts) {
+                    require(
+                        requestedUri.scheme.equals("https", ignoreCase = true) &&
+                            requestedHost in approvedHosts &&
+                            (requestedUri.port == -1 || requestedUri.port == 443) &&
+                            requestedUri.userInfo == null && requestedUri.fragment == null
+                    ) {
                         "Stream request destination is not approved; refusing to forward provider headers"
                     }
                     val isRootRequest = requestedUri.toString() == candidate.url
