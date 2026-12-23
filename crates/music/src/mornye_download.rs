@@ -791,7 +791,10 @@ mod tests {
         assert_eq!(attempts[0].quality_id, "flac");
         assert_eq!(attempts[1].provider_id, "preferred");
         assert_eq!(attempts[1].quality_id, "mp3");
+        assert!(attempts[1].used_fallback);
+        assert!(attempts[1].fallback_reason.is_some());
         assert_eq!(attempts[2].provider_id, "last");
+        assert_eq!(attempts.len(), 3);
     }
 
     #[test]
