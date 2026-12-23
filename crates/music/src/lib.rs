@@ -18,6 +18,8 @@ mod item_id;
 pub mod link;
 mod models;
 pub mod mornye_download;
+#[cfg(target_os = "android")]
+pub mod mornye_runtime;
 pub mod mornye_manifest;
 pub mod order;
 pub mod potoken;
