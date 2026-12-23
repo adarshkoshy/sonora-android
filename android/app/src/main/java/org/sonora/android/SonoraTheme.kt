@@ -1,21 +1,32 @@
 package org.sonora.android
 
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Shape
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
-/**
- * Stable Sonora brand colors. Keep artwork-derived colors out of this palette;
- * artwork may tint immersive surfaces locally without changing app chrome.
- */
+/** Stable Sonora content and typography tokens. Wallpaper accents come from Material You. */
 internal object SonoraColors {
     val Canvas = Color(0xFF101113)
     val Panel = Color(0xFF191A1D)
@@ -23,9 +34,19 @@ internal object SonoraColors {
     val Line = Color(0xFF303237)
     val Ink = Color(0xFFF2F1EF)
     val Muted = Color(0xFF9A9BA1)
-    val Accent = Color(0xFF9B6BFF)
-    val AccentSoft = Color(0xFF6D4BC3)
-    val Teal = Color(0xFF42D6C5)
+    val Accent = Color(0xFFE5E0D7)
+}
+
+/** Centralized Liquid Glass material tokens. */
+internal object SonoraGlassTokens {
+    val Canvas = Color(0xD9101113)
+    val Fill = Color(0x99191A1D)
+    val FillStrong = Color(0xBF191A1D)
+    val Highlight = Color(0x1AFFFFFF)
+    val Stroke = Color(0x0FFFFFFF)
+    val BlurChrome = 24.dp
+    val BlurPanel = 40.dp
+    val BlurDialog = 48.dp
 }
 
 internal object SonoraSpacing {
@@ -43,7 +64,6 @@ internal object SonoraCorners {
 
 private val SonoraColorScheme = darkColorScheme(
     primary = SonoraColors.Accent,
-    secondary = SonoraColors.Teal,
     onPrimary = SonoraColors.Canvas,
     background = SonoraColors.Canvas,
     onBackground = SonoraColors.Ink,
@@ -69,7 +89,46 @@ private val SonoraTypography = Typography().let { base ->
     )
 }
 
-/** Uses the device wallpaper/system accent on Android 12+, with a stable fallback. */
+/** Draws a restrained perimeter stroke and the top-edge specular highlight. */
+internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modifier =
+    drawWithContent {
+        drawContent()
+        val radius = cornerRadius.toPx()
+        drawRoundRect(
+            color = SonoraGlassTokens.Stroke,
+            cornerRadius = CornerRadius(radius),
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawLine(
+            color = SonoraGlassTokens.Highlight,
+            start = Offset(radius, 0.5.dp.toPx()),
+            end = Offset(size.width - radius, 0.5.dp.toPx()),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+
+/** Source-backed frosted material with a deterministic dark fallback tint. */
+internal fun Modifier.sonoraGlassSurface(
+    hazeState: HazeState,
+    blurRadius: Dp = SonoraGlassTokens.BlurChrome,
+    fill: Color = SonoraGlassTokens.Fill,
+    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(SonoraCorners.Large)
+): Modifier = this
+    .clip(shape)
+    .hazeEffect(
+        state = hazeState,
+        style = HazeStyle(
+            backgroundColor = Color.Transparent,
+            tints = listOf(HazeTint(fill)),
+            blurRadius = blurRadius,
+            noiseFactor = 0.08f,
+            fallbackTint = HazeTint(SonoraGlassTokens.Canvas)
+        )
+    )
+    .background(fill, shape)
+    .glassBorder()
+
+/** Uses the device wallpaper/system accent on Android 12+, with a neutral fallback. */
 @Composable
 internal fun SonoraTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
