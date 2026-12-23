@@ -39,6 +39,13 @@ class NavidromeCatalogSearchRepositoryTest {
     }
 
     @Test
+    fun providerBaseUrlRequiresHttpsAndSupportsReverseProxyPaths() {
+        assertEquals("https://music.example.com/music", normalizeNavidromeBaseUrl("https://music.example.com/music/rest/"))
+        assertEquals(null, normalizeNavidromeBaseUrl("http://music.example.com"))
+        assertEquals(null, normalizeNavidromeBaseUrl("https://user:pass@music.example.com"))
+    }
+
+    @Test
     fun accountLocalExceptionDoesNotDiscardOtherProviderResults(): Unit { runBlocking {
         val outcomes = coroutineScope {
             listOf(
