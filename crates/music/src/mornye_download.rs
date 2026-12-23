@@ -262,6 +262,44 @@ impl DownloadProgress {
     }
 }
 
+/// Events emitted by the host download worker for one correlated request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case")]
+pub enum DownloadEvent {
+    StateChanged {
+        item_id: String,
+        state: DownloadLifecycle,
+    },
+    Progress {
+        item_id: String,
+        progress: DownloadProgress,
+    },
+    Message {
+        item_id: String,
+        message: String,
+    },
+}
+
+impl DownloadEvent {
+    pub fn item_id(&self) -> &str {
+        match self {
+            Self::StateChanged { item_id, .. }
+            | Self::Progress { item_id, .. }
+            | Self::Message { item_id, .. } => item_id,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), DownloadContractError> {
+        if self.item_id().trim().is_empty() {
+            return Err(DownloadContractError::MissingRequestField);
+        }
+        if let Self::Progress { progress, .. } = self {
+            progress.validate()?;
+        }
+        Ok(())
+    }
+}
+
 /// Enforces the host-owned download lifecycle; provider callbacks cannot mark a file complete.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DownloadStateMachine {
@@ -427,6 +465,37 @@ mod tests {
             sample_rate: Some(96000),
         };
         assert!(!verified.is_flac());
+    }
+
+    #[test]
+    fn download_events_are_correlated_and_progress_is_validated() {
+        let event = DownloadEvent::Progress {
+            item_id: "download-42".into(),
+            progress: DownloadProgress {
+                bytes_received: 512,
+                total_bytes: None,
+            },
+        };
+        event.validate().unwrap();
+        assert_eq!(event.item_id(), "download-42");
+
+        let invalid = DownloadEvent::Progress {
+            item_id: "download-42".into(),
+            progress: DownloadProgress {
+                bytes_received: 20,
+                total_bytes: Some(10),
+            },
+        };
+        assert_eq!(invalid.validate(), Err(DownloadContractError::InvalidProgress));
+
+        let missing_id = DownloadEvent::Message {
+            item_id: " ".into(),
+            message: "working".into(),
+        };
+        assert_eq!(
+            missing_id.validate(),
+            Err(DownloadContractError::MissingRequestField)
+        );
     }
 
     #[test]
