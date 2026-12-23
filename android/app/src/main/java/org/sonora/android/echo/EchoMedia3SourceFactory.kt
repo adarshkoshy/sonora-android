@@ -48,7 +48,6 @@ class EchoMedia3SourceFactory(
             .followSslRedirects(false)
             .connectTimeout(java.time.Duration.ofMillis(connectTimeoutMs.toLong()))
             .readTimeout(java.time.Duration.ofMillis(readTimeoutMs.toLong()))
-            .callTimeout(java.time.Duration.ofMillis((connectTimeoutMs + readTimeoutMs).toLong()))
             .build()
         val httpFactory = OkHttpDataSource.Factory(client)
 
