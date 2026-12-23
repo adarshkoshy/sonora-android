@@ -3,6 +3,7 @@ package org.sonora.android.provider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 
 /**
  * A provider-qualified search hit. IDs are namespaced by account so equal Subsonic
@@ -52,6 +53,7 @@ class NavidromeCatalogSearchRepository(
         val results = coroutineScope {
             accounts.map { account ->
                 async {
+                    try {
                     val client = providers.client(account.id)
                     if (client == null) {
                         Triple(
@@ -89,6 +91,26 @@ class NavidromeCatalogSearchRepository(
                                 emptyList()
                             )
                         }
+                    }
+                    } catch (cancelled: CancellationException) {
+                        // Cancellation belongs to the caller; never downgrade it to a
+                        // provider-local error or let structured concurrency be hidden.
+                        throw cancelled
+                    } catch (error: Exception) {
+                        // Keystore/account lookup and hit mapping can fail outside the
+                        // client's ProviderResult wrapper. Isolate those failures so one
+                        // broken account cannot cancel successful searches elsewhere.
+                        Triple(
+                            account,
+                            ProviderSearchSourceState(
+                                account.id,
+                                account.displayName,
+                                false,
+                                0,
+                                error.message ?: "Provider search failed"
+                            ),
+                            emptyList()
+                        )
                     }
                 }
             }.awaitAll()
