@@ -29,6 +29,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -163,21 +166,85 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     }
 
     SonoraTheme {
-        Scaffold(
-            containerColor = SonoraCanvas,
-            bottomBar = {
-                Column(Modifier.background(SonoraCanvas)) {
+        val hazeState = rememberHazeState()
+        Scaffold(containerColor = SonoraCanvas) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                AnimatedContent(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(bottom = if (selected != null) 154.dp else 80.dp)
+                        .hazeSource(hazeState),
+                    targetState = destination,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "sonora-destination"
+                ) { page ->
+                    when (page) {
+                        SonoraDestination.Home -> SonoraHome(
+                            tracks = tracks,
+                            hasPermission = hasPermission,
+                            selected = selected,
+                            favorites = favoriteIds,
+                            onPlay = { start(it) },
+                            onOpenLibrary = { destination = SonoraDestination.Library },
+                            onToggleFavorite = ::toggleFavorite,
+                            onAddToPlaylist = { playlistForTrack = it }
+                        )
+                        SonoraDestination.Search -> SonoraSearch(
+                            tracks = tracks,
+                            query = search,
+                            onQuery = { search = it },
+                            selected = selected,
+                            favorites = favoriteIds,
+                            onPlay = { start(it) },
+                            onToggleFavorite = ::toggleFavorite,
+                            onAddToPlaylist = { playlistForTrack = it }
+                        )
+                        SonoraDestination.Library -> SonoraLibrary(
+                            tracks = tracks,
+                            hasPermission = hasPermission,
+                            section = section,
+                            onSection = { section = it; activePlaylist = null },
+                            selected = selected,
+                            favorites = favoriteIds,
+                            playlists = playlistNames,
+                            activePlaylist = activePlaylist,
+                            playlistRevision = playlistRevision,
+                            onOpenPlaylist = { activePlaylist = it },
+                            onCreatePlaylist = { createPlaylist = true },
+                            onDeletePlaylist = { name ->
+                                preferences.edit().remove("playlist_$name")
+                                    .putStringSet("playlist_names", playlistNames - name).apply()
+                                playlistNames = playlistNames - name
+                                if (activePlaylist == name) activePlaylist = null
+                            },
+                            onPlay = { track, queue -> start(track, queue) },
+                            onToggleFavorite = ::toggleFavorite,
+                            onAddToPlaylist = { playlistForTrack = it },
+                            preferences = preferences
+                        )
+                        SonoraDestination.Sessions -> SonoraSessions()
+                        SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                     selected?.let { track ->
                         SonoraMiniPlayer(
                             track = track,
                             controller = controller,
+                            hazeState = hazeState,
                             onOpen = { showPlayer = true }
                         )
                     }
                     NavigationBar(
-                        containerColor = SonoraCanvas,
+                        containerColor = Color.Transparent,
                         tonalElevation = 0.dp,
-                        modifier = Modifier.height(68.dp)
+                        modifier = Modifier.fillMaxWidth()
+                            .sonoraGlassSurface(
+                                hazeState = hazeState,
+                                blurRadius = SonoraGlassTokens.BlurChrome,
+                                fill = SonoraGlassTokens.Fill,
+                                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+                            )
+                            .height(68.dp)
                     ) {
                         listOf(
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
@@ -192,70 +259,15 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                                 icon = { Icon(icon, contentDescription = label) },
                                 label = { Text(label, fontSize = 11.sp) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = SonoraInk,
-                                    selectedTextColor = SonoraInk,
-                                    indicatorColor = SonoraRaised,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                     unselectedIconColor = SonoraMuted,
                                     unselectedTextColor = SonoraMuted
                                 )
                             )
                         }
                     }
-                }
-            }
-        ) { padding ->
-            AnimatedContent(
-                modifier = Modifier.padding(padding).fillMaxSize(),
-                targetState = destination,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "sonora-destination"
-            ) { page ->
-                when (page) {
-                    SonoraDestination.Home -> SonoraHome(
-                        tracks = tracks,
-                        hasPermission = hasPermission,
-                        selected = selected,
-                        favorites = favoriteIds,
-                        onPlay = { start(it) },
-                        onOpenLibrary = { destination = SonoraDestination.Library },
-                        onToggleFavorite = ::toggleFavorite,
-                        onAddToPlaylist = { playlistForTrack = it }
-                    )
-                    SonoraDestination.Search -> SonoraSearch(
-                        tracks = tracks,
-                        query = search,
-                        onQuery = { search = it },
-                        selected = selected,
-                        favorites = favoriteIds,
-                        onPlay = { start(it) },
-                        onToggleFavorite = ::toggleFavorite,
-                        onAddToPlaylist = { playlistForTrack = it }
-                    )
-                    SonoraDestination.Library -> SonoraLibrary(
-                        tracks = tracks,
-                        hasPermission = hasPermission,
-                        section = section,
-                        onSection = { section = it; activePlaylist = null },
-                        selected = selected,
-                        favorites = favoriteIds,
-                        playlists = playlistNames,
-                        activePlaylist = activePlaylist,
-                        playlistRevision = playlistRevision,
-                        onOpenPlaylist = { activePlaylist = it },
-                        onCreatePlaylist = { createPlaylist = true },
-                        onDeletePlaylist = { name ->
-                            preferences.edit().remove("playlist_$name")
-                                .putStringSet("playlist_names", playlistNames - name).apply()
-                            playlistNames = playlistNames - name
-                            if (activePlaylist == name) activePlaylist = null
-                        },
-                        onPlay = { track, queue -> start(track, queue) },
-                        onToggleFavorite = ::toggleFavorite,
-                        onAddToPlaylist = { playlistForTrack = it },
-                        preferences = preferences
-                    )
-                    SonoraDestination.Sessions -> SonoraSessions()
-                    SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
                 }
             }
         }
@@ -268,17 +280,19 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             favorites = favoriteIds,
             isFavorite = selected!!.id.toString() in favoriteIds,
             onToggleFavorite = { toggleFavorite(selected!!) },
+            hazeState = hazeState,
             onClose = { showPlayer = false },
             onQueue = { showQueue = true }
         )
     }
     if (showQueue) {
-        SonoraQueueDialog(controller = controller, tracks = tracks, onDismiss = { showQueue = false })
+        SonoraQueueDialog(controller = controller, tracks = tracks, hazeState = hazeState, onDismiss = { showQueue = false })
     }
     if (createPlaylist) {
         AlertDialog(
             onDismissRequest = { createPlaylist = false },
-            containerColor = SonoraPanel,
+            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+            containerColor = Color.Transparent,
             title = { Text("New playlist") },
             text = {
                 OutlinedTextField(
@@ -295,7 +309,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     playlistForTrack?.let { track ->
         AlertDialog(
             onDismissRequest = { playlistForTrack = null },
-            containerColor = SonoraPanel,
+            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+            containerColor = Color.Transparent,
             title = { Text("Add to playlist") },
             text = {
                 if (playlistNames.isEmpty()) Text("Create a playlist first.")
@@ -642,7 +657,7 @@ private fun SonoraLibrary(
 }
 
 @Composable
-private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, onOpen: () -> Unit) {
+private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, hazeState: HazeState, onOpen: () -> Unit) {
     var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
     var progress by remember(controller, track.id) { mutableFloatStateOf(0f) }
     var canPrevious by remember(controller) {
@@ -677,8 +692,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
 
     Column(
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
-            .clip(RoundedCornerShape(SonoraCorners.Standard))
-            .background(SonoraPanel)
+            .sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurPanel, SonoraGlassTokens.FillStrong, RoundedCornerShape(SonoraCorners.Standard))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
     ) {
         Row(
@@ -746,6 +760,7 @@ private fun SonoraNowPlaying(
     favorites: Set<String>,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    hazeState: HazeState,
     onClose: () -> Unit,
     onQueue: () -> Unit
 ) {
@@ -821,7 +836,7 @@ private fun SonoraNowPlaying(
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas).hazeSource(hazeState)) {
             val compactHeight = maxHeight < 700.dp
             val compactWidth = maxWidth < 360.dp
             Column(
@@ -991,7 +1006,7 @@ private fun SonoraNowPlaying(
 }
 
 @Composable
-private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTrack>, onDismiss: () -> Unit) {
+private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTrack>, hazeState: HazeState, onDismiss: () -> Unit) {
     var revision by remember(controller) { mutableIntStateOf(0) }
     var canEditQueue by remember(controller) {
         mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) == true)
@@ -1028,8 +1043,9 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
     }
 
     AlertDialog(
+        modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
         onDismissRequest = onDismiss,
-        containerColor = SonoraPanel,
+        containerColor = Color.Transparent,
         title = { Text("Up next") },
         text = {
             if (queue.isEmpty()) {
