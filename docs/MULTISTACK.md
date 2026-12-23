@@ -20,7 +20,8 @@ The API does not load or execute extensions, fetch media, bypass service restric
 ## Authentication and transport
 
 - The Node API remains loopback-only by default and does not require a token for that local development mode.
-- Set `SONORA_API_TOKEN` to a random secret of at least 32 characters before binding the service to a non-loopback interface with `HOST`. Requests to provider and download-resolution endpoints must then include `Authorization: Bearer <token>`.
+- Binding beyond loopback requires `SONORA_API_TOKEN` (at least 32 characters), `SONORA_TLS_CERT_FILE`, and `SONORA_TLS_KEY_FILE`. The service then starts HTTPS directly; it does not expose bearer credentials over plain HTTP.
+- Requests to provider and download-resolution endpoints must include `Authorization: Bearer <token>`. The health endpoint remains unauthenticated.
 - The Android `SonoraApiClient` requires an HTTPS origin and a caller-supplied bearer token. It rejects embedded URL credentials, query strings, fragments, and API base paths.
 - The React client permits plain HTTP only for localhost development. Remote endpoints must use HTTPS and a bearer token.
 - Do not hardcode API tokens in source, BuildConfig, APK resources, or browser bundles. The host application must obtain and store user-provided credentials through an appropriate secure mechanism before constructing the client.
