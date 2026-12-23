@@ -27,7 +27,7 @@ This direction replaces the earlier 'Quiet Signal' flat-panel direction. Blur an
 | `sonoraAccent` | `#E5E0D7` | Neutral fallback accent; dynamic wallpaper accent takes precedence on Android 12+ |
 | `sonoraLine` | `#303237` | Dividers on opaque content surfaces only |
 | `sonoraGlassCanvas` | `#D9101113` (~85% alpha) | Near-black base scrim when blur is unavailable |
-| `sonoraGlassFill` | `#99191A1D` (60% alpha) | Default frosted chrome fill; tune within 55–70% for contrast |
+| `sonoraGlassFill` | `#B3191A1D` (70% alpha) | Default frosted chrome fill; tune within 55–70% for contrast |
 | `sonoraGlassFillStrong` | `#BF191A1D` (~75% alpha) | Mini-player and dialogs requiring stronger legibility |
 | `sonoraGlassHighlight` | `#1AFFFFFF` (10% alpha) | Top-edge specular highlight |
 | `sonoraGlassStroke` | `#0FFFFFFF` (~6% alpha) | Faint perimeter stroke; opaque-content fallback may use `sonoraLine` at ~40% |
