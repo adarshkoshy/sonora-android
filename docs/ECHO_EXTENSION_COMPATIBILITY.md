@@ -188,3 +188,17 @@ Raw Echo byte-stream providers are deliberately not mapped yet because their sus
 The fork's current `ExtensionParser.loadFrom` creates a `DexLoader` and instantiates extension classes with `DexClassLoader` in the host app process. This is not an isolated or sandboxed execution boundary. Sonora does not copy or invoke this loader. Generic third-party Echo APK execution remains disabled pending a device-verified IPC/isolated-worker design and license/dependency review.
 
 No Echo extension APK is installed or executed by this adapter foundation. The Media3 source factory is now connected to the service-owned player through a service API, but no extension discovery-to-playback path or physical-device online playback validation is complete.
+
+
+## Media3 source integration (in progress)
+
+The adapter now has an `EchoMediaSourceFactory` that constructs Media3 HLS, DASH or progressive sources from a validated candidate:
+
+- Uses a dedicated OkHttp client and Media3 data-source factory per candidate.
+- Preserves candidate-scoped request headers.
+- Applies the Echo method/body only to the root manifest/media request; HLS/DASH child requests use GET.
+- Re-checks HTTPS scheme and exact approved host for every Media3 request, including child manifests and segments.
+- Disables automatic HTTP redirects. A 3xx response fails closed rather than forwarding extension-scoped headers to an unverified destination.
+- Rejects non-approved child CDN hosts; provider adapters must explicitly include legitimate CDN hosts in the candidate allowlist.
+
+This is the first Media3 source-construction layer. It is not yet wired into the playback service or exposed through the UI, and physical playback/seek/token-refresh tests remain outstanding. Redirect-following providers need a future explicit redirect resolver that validates each hop and strips sensitive headers on host changes; automatic redirects stay disabled.
