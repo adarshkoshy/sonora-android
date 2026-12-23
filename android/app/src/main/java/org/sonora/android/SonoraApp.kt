@@ -1196,3 +1196,7 @@ private fun playTrack(controller: MediaController?, track: AudioTrack, queue: Li
             .build()
     }
     val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+    controller.setMediaItems(items, index, 0L)
+    controller.prepare()
+    controller.play()
+}
