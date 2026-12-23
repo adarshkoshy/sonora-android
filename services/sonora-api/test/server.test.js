@@ -64,3 +64,13 @@ test("oversized resolver bodies are rejected", async () => {
     assert.equal(response.status, 413);
   });
 });
+
+test("browser preflight is allowed only for configured local development origins", async () => {
+  await withServer({}, async base => {
+    const allowed = await fetch(`${base}/v1/providers`, { method: "OPTIONS", headers: { origin: "http://localhost:5173" } });
+    assert.equal(allowed.status, 204);
+    assert.equal(allowed.headers.get("access-control-allow-origin"), "http://localhost:5173");
+    const denied = await fetch(`${base}/v1/providers`, { method: "OPTIONS", headers: { origin: "https://untrusted.example" } });
+    assert.equal(denied.status, 403);
+  });
+});
