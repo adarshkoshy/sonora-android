@@ -261,8 +261,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
                                     indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                    unselectedIconColor = SonoraMuted,
-                                    unselectedTextColor = SonoraMuted
+                                    unselectedIconColor = SonoraInk,
+                                    unselectedTextColor = SonoraInk
                                 )
                             )
                         }
@@ -712,7 +712,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
+                Text(track.artist, color = SonoraInk, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(
                 enabled = canPrevious,
@@ -921,8 +921,8 @@ private fun SonoraNowPlaying(
                         )
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(sonoraTime(position), color = SonoraMuted, fontSize = 11.sp)
-                        Text(sonoraTime(duration), color = SonoraMuted, fontSize = 11.sp)
+                        Text(sonoraTime(position), color = SonoraInk, fontSize = 11.sp)
+                        Text(sonoraTime(duration), color = SonoraInk, fontSize = 11.sp)
                     }
                 }
                 Row(
@@ -1050,7 +1050,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
         title = { Text("Up next") },
         text = {
             if (queue.isEmpty()) {
-                Text("Nothing queued.", color = SonoraMuted)
+                Text("Nothing queued.", color = SonoraInk)
             } else {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(queue, key = { it.first }) { (index, track, current) ->
