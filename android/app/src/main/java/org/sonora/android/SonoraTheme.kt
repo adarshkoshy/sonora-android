@@ -139,7 +139,6 @@ internal fun Modifier.sonoraGlassSurface(
             )
         )
     )
-    .background(fill, shape)
     .glassBorder(borderCornerRadius)
 
 /** Uses the device wallpaper/system accent on Android 12+, with a neutral fallback. */
