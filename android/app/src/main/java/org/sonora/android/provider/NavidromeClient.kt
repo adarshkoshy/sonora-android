@@ -82,6 +82,24 @@ class NavidromeClient(
         }
     }
 
+    suspend fun getArtistAlbums(artistId: String): ProviderResult<List<RemoteAlbum>> {
+        if (artistId.isBlank()) return ProviderResult.Failure(
+            ProviderError.InvalidConfiguration("Artist ID cannot be blank"))
+        return request("getArtist", mapOf("id" to artistId)) { response ->
+            val albums = response.optJSONObject("artist")?.optJSONArray("album") ?: JSONArray()
+            buildList {
+                for (i in 0 until albums.length()) {
+                    val album = albums.optJSONObject(i) ?: continue
+                    val id = album.optString("id").takeIf(String::isNotBlank) ?: continue
+                    add(RemoteAlbum(id, album.optString("name", "Unknown album"),
+                        album.optString("artist").takeIf(String::isNotBlank),
+                        album.optInt("songCount").takeIf { it > 0 },
+                        album.optString("coverArt").takeIf(String::isNotBlank)))
+                }
+            }
+        }
+    }
+
     suspend fun getAlbumSongs(albumId: String): ProviderResult<List<RemoteSong>> {
         if (albumId.isBlank()) return ProviderResult.Failure(
             ProviderError.InvalidConfiguration("Album ID cannot be blank"))
