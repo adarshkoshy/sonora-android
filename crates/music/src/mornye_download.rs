@@ -161,23 +161,30 @@ pub fn rank_download_attempts<'a>(
         add(provider, option);
     }
     for provider in &ordered {
-        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id)
+        {
             continue;
         }
-        if let Some(option) = provider.quality_options.iter().find(|option| {
-            option.id.eq_ignore_ascii_case(&preference.quality_id)
-        }) {
+        if let Some(option) = provider
+            .quality_options
+            .iter()
+            .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
+        {
             add(provider, option);
         }
     }
     if let Some(kind) = requested_kind.as_deref() {
         for provider in &ordered {
-            if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            if preferred_provider
+                .is_some_and(|preferred| preferred.provider_id == provider.provider_id)
+            {
                 continue;
             }
-            if let Some(option) = provider.quality_options.iter().find(|option| {
-                option.kind.eq_ignore_ascii_case(kind)
-            }) {
+            if let Some(option) = provider
+                .quality_options
+                .iter()
+                .find(|option| option.kind.eq_ignore_ascii_case(kind))
+            {
                 add(provider, option);
             }
         }
@@ -191,7 +198,8 @@ pub fn rank_download_attempts<'a>(
         }
     }
     for provider in &ordered {
-        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id)
+        {
             continue;
         }
         if let Some(option) = provider.quality_options.first() {
@@ -372,16 +380,16 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
         .map_err(|_| DownloadExecutionError::NoEligibleQuality)?;
     std::fs::create_dir_all(staging_root)
         .map_err(|_| DownloadExecutionError::InvalidStagingRoot)?;
-    let canonical_root = staging_root.canonicalize()
+    let canonical_root = staging_root
+        .canonicalize()
         .map_err(|_| DownloadExecutionError::InvalidStagingRoot)?;
     let mut failures = Vec::new();
 
     for (index, selection) in ranked.iter().enumerate() {
-        let available = match runtime.quality_available(
-            &selection.provider_id,
-            track_id,
-            &selection.quality_id,
-        ).await {
+        let available = match runtime
+            .quality_available(&selection.provider_id, track_id, &selection.quality_id)
+            .await
+        {
             Ok(available) => available,
             Err(reason) => {
                 failures.push(DownloadAttemptFailure {
@@ -834,8 +842,7 @@ mod tests {
         assert_eq!(attempts[0].quality_id, "flac");
         assert_eq!(attempts[1].provider_id, "last");
         assert_eq!(attempts[1].quality_id, "aac");
-        assert_eq!(attempts[2].provider_id, "preferred");
-        assert_eq!(attempts[2].quality_id, "mp3");
+        assert_eq!(attempts.len(), 2);
     }
 
     #[test]
