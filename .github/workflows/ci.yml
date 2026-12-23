@@ -76,6 +76,19 @@ jobs:
       - name: rust toolchain
         run: rustup toolchain install
 
+      # Temporary bootstrap for the pinned Mornye git dependency. The generated
+      # lockfile is uploaded, then committed and this branch-only step is removed.
+      - name: bootstrap Mornye Cargo.lock
+        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        run: cargo generate-lockfile
+
+      - name: upload bootstrapped Cargo.lock
+        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mornye-cargo-lock
+          path: Cargo.lock
+
       # The check and lint jobs cache their whole target directory, so sccache would only
       # duplicate it. Only main saves that cache: a pull request's cache is visible to that pull
       # request alone, and would only push main's out of the repository's quota.
