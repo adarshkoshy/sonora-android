@@ -1,0 +1,286 @@
+//! Clean-room contract for Mornye-compatible download providers.
+//!
+//! This module deliberately does not execute extension code. A runtime adapter must invoke the
+//! installed extension in an isolated worker, then pass its untrusted result through this
+//! contract and the host-owned file finalizer before publishing a download.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+pub const DOWNLOAD_PROVIDER_TYPE: &str = "download_provider";
+
+/// A download quality advertised by an extension manifest.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadQualityOption {
+    pub id: String,
+    #[serde(default)]
+    pub kind: String,
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
+    /// Provider-specific settings are passed through without interpreting their semantics.
+    #[serde(default)]
+    pub settings: Vec<serde_json::Value>,
+}
+
+impl DownloadQualityOption {
+    pub fn validate(&self) -> Result<(), DownloadContractError> {
+        if self.id.trim().is_empty() || self.label.trim().is_empty() {
+            return Err(DownloadContractError::InvalidQuality);
+        }
+        if !matches!(self.kind.trim().to_ascii_lowercase().as_str(), "" | "lossless" | "lossy" | "spatial") {
+            return Err(DownloadContractError::InvalidQualityKind(self.kind.clone()));
+        }
+        Ok(())
+    }
+}
+
+/// The subset of a Mornye manifest needed by Sonora's download-provider picker.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadProviderManifest {
+    pub name: String,
+    #[serde(rename = "type", default)]
+    pub types: Vec<String>,
+    #[serde(default)]
+    pub quality_options: Vec<DownloadQualityOption>,
+}
+
+impl DownloadProviderManifest {
+    pub fn validate(&self) -> Result<(), DownloadContractError> {
+        if self.name.trim().is_empty() {
+            return Err(DownloadContractError::MissingProviderId);
+        }
+        if !self.types.iter().any(|kind| kind == DOWNLOAD_PROVIDER_TYPE) {
+            return Err(DownloadContractError::NotDownloadProvider);
+        }
+        let mut ids = std::collections::HashSet::new();
+        for option in &self.quality_options {
+            option.validate()?;
+            if !ids.insert(option.id.to_ascii_lowercase()) {
+                return Err(DownloadContractError::DuplicateQuality(option.id.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Return only an exact manifest-advertised quality. Sonora must not invent a FLAC option.
+    pub fn quality(&self, id: &str) -> Option<&DownloadQualityOption> {
+        self.quality_options.iter().find(|option| option.id.eq_ignore_ascii_case(id.trim()))
+    }
+
+    pub fn advertises_lossless(&self) -> bool {
+        self.quality_options.iter().any(|option| option.kind.eq_ignore_ascii_case("lossless"))
+    }
+}
+
+/// Host-owned request fields passed to an isolated Mornye extension runtime.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderDownloadRequest {
+    pub provider_id: String,
+    pub track_id: String,
+    pub quality_id: String,
+    /// A unique request ID used for progress/cancellation correlation.
+    pub item_id: String,
+    /// Host-generated staging destination. Never a user-controlled arbitrary path.
+    pub staging_path: PathBuf,
+    #[serde(default)]
+    pub prepared_context: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+impl ProviderDownloadRequest {
+    pub fn validate(&self) -> Result<(), DownloadContractError> {
+        if self.provider_id.trim().is_empty()
+            || self.track_id.trim().is_empty()
+            || self.quality_id.trim().is_empty()
+            || self.item_id.trim().is_empty()
+        {
+            return Err(DownloadContractError::MissingRequestField);
+        }
+        if !self.staging_path.is_absolute() {
+            return Err(DownloadContractError::StagingPathMustBeAbsolute);
+        }
+        Ok(())
+    }
+}
+
+/// Untrusted callback result from Mornye's download provider.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderDownloadResult {
+    pub success: bool,
+    #[serde(default)]
+    pub file_path: Option<PathBuf>,
+    #[serde(default)]
+    pub already_exists: bool,
+    #[serde(default)]
+    pub audio_codec: Option<String>,
+    #[serde(default)]
+    pub bit_depth: Option<u16>,
+    #[serde(default)]
+    pub sample_rate: Option<u32>,
+    #[serde(default)]
+    pub output_extension: Option<String>,
+    #[serde(default)]
+    pub actual_extension: Option<String>,
+    #[serde(default)]
+    pub actual_container: Option<String>,
+    #[serde(default)]
+    pub requires_container_conversion: bool,
+    #[serde(default)]
+    pub error_type: Option<String>,
+    #[serde(default)]
+    pub error_message: Option<String>,
+}
+
+impl ProviderDownloadResult {
+    /// Resolve the callback's output only if it is a regular file inside the host staging root.
+    /// Canonicalization prevents traversal and symlink escapes.
+    pub fn staged_file(&self, staging_root: &Path) -> Result<PathBuf, DownloadContractError> {
+        if !self.success {
+            return Err(DownloadContractError::ProviderFailed(
+                self.error_message.clone().unwrap_or_else(|| "provider reported failure".into()),
+            ));
+        }
+        let candidate = self.file_path.as_deref().ok_or(DownloadContractError::MissingOutput)?;
+        let root = staging_root.canonicalize().map_err(|_| DownloadContractError::InvalidStagingRoot)?;
+        let file = candidate.canonicalize().map_err(|_| DownloadContractError::MissingOutput)?;
+        if !file.starts_with(&root) {
+            return Err(DownloadContractError::OutputEscapesStaging);
+        }
+        if !file.is_file() {
+            return Err(DownloadContractError::OutputNotRegularFile);
+        }
+        Ok(file)
+    }
+}
+
+/// File metadata measured by the host's codec/container probe after download/finalization.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedAudioMetadata {
+    pub codec: String,
+    pub container: String,
+    pub bit_depth: Option<u16>,
+    pub sample_rate: Option<u32>,
+}
+
+impl VerifiedAudioMetadata {
+    /// True only when the measured codec is FLAC; filenames and provider labels do not count.
+    pub fn is_flac(&self) -> bool {
+        self.codec.eq_ignore_ascii_case("flac")
+    }
+}
+
+/// Download state exposed to UI observers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadLifecycle {
+    Queued,
+    Resolving,
+    Downloading,
+    Finalizing,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DownloadContractError {
+    MissingProviderId,
+    NotDownloadProvider,
+    InvalidQuality,
+    InvalidQualityKind(String),
+    DuplicateQuality(String),
+    MissingRequestField,
+    StagingPathMustBeAbsolute,
+    ProviderFailed(String),
+    MissingOutput,
+    InvalidStagingRoot,
+    OutputEscapesStaging,
+    OutputNotRegularFile,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn parses_mornye_download_provider_quality_options() {
+        let manifest: DownloadProviderManifest = serde_json::from_value(serde_json::json!({
+            "name": "sample.downloader",
+            "type": ["metadata_provider", "download_provider"],
+            "qualityOptions": [
+                {"id": "lossless", "kind": "lossless", "label": "Lossless FLAC"},
+                {"id": "320", "kind": "lossy", "label": "MP3 320"}
+            ]
+        })).unwrap();
+        manifest.validate().unwrap();
+        assert!(manifest.advertises_lossless());
+        assert_eq!(manifest.quality("LOSSLESS").unwrap().label, "Lossless FLAC");
+        assert!(manifest.quality("flac").is_none(), "quality IDs must not be guessed");
+    }
+
+    #[test]
+    fn rejects_metadata_only_provider_and_duplicate_quality_ids() {
+        let metadata_only = DownloadProviderManifest {
+            name: "metadata.only".into(),
+            types: vec!["metadata_provider".into()],
+            quality_options: vec![],
+        };
+        assert_eq!(metadata_only.validate(), Err(DownloadContractError::NotDownloadProvider));
+
+        let duplicate = DownloadProviderManifest {
+            name: "duplicate".into(),
+            types: vec![DOWNLOAD_PROVIDER_TYPE.into()],
+            quality_options: vec![
+                DownloadQualityOption { id: "flac".into(), kind: "lossless".into(), label: "FLAC".into(), description: String::new(), settings: vec![] },
+                DownloadQualityOption { id: "FLAC".into(), kind: "lossless".into(), label: "Other".into(), description: String::new(), settings: vec![] }
+            ],
+        };
+        assert!(matches!(duplicate.validate(), Err(DownloadContractError::DuplicateQuality(_))));
+    }
+
+    #[test]
+    fn provider_result_must_resolve_inside_staging_root() {
+        let temp = tempfile::tempdir().unwrap();
+        let staging = temp.path().join("staging");
+        fs::create_dir(&staging).unwrap();
+        let audio = staging.join("track.flac");
+        fs::write(&audio, b"fixture").unwrap();
+        let result = ProviderDownloadResult { success: true, file_path: Some(audio), ..Default::default() };
+        assert!(result.staged_file(&staging).is_ok());
+
+        let outside = temp.path().join("outside.flac");
+        fs::write(&outside, b"fixture").unwrap();
+        let escaped = ProviderDownloadResult { success: true, file_path: Some(outside), ..Default::default() };
+        assert_eq!(escaped.staged_file(&staging), Err(DownloadContractError::OutputEscapesStaging));
+    }
+
+    #[test]
+    fn flac_label_does_not_override_measured_codec() {
+        let verified = VerifiedAudioMetadata {
+            codec: "aac".into(),
+            container: "mp4".into(),
+            bit_depth: Some(24),
+            sample_rate: Some(96000),
+        };
+        assert!(!verified.is_flac());
+    }
+
+    #[test]
+    fn validates_request_and_requires_host_staging_path() {
+        let request = ProviderDownloadRequest {
+            provider_id: "provider".into(),
+            track_id: "track".into(),
+            quality_id: "lossless".into(),
+            item_id: "request-1".into(),
+            staging_path: PathBuf::from("relative/file.flac"),
+            prepared_context: None,
+        };
+        assert_eq!(request.validate(), Err(DownloadContractError::StagingPathMustBeAbsolute));
+    }
+}
