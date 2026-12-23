@@ -43,9 +43,10 @@ internal fun SonoraSessions() {
     ) {
         SonoraPageHeader("Listen together", "Sessions")
         Surface(
-            color = SonoraColors.Panel,
+            modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Large), emphasis = 1.1f),
+            color = androidx.compose.ui.graphics.Color.Transparent,
             shape = RoundedCornerShape(SonoraCorners.Large),
-            border = BorderStroke(1.dp, SonoraColors.Line)
+            border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(20.dp),
@@ -73,7 +74,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
     ) {
         SonoraPageHeader("App preferences", "Settings")
         Text("LIBRARY & SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.FolderOpen, null, tint = SonoraColors.Ink)
@@ -95,7 +96,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("PLAYBACK & AUDIO", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsCapabilityRow(Icons.Rounded.GraphicEq, "Equalizer", "No Android equalizer integration yet")
                 HorizontalDivider(color = SonoraColors.Line)
@@ -107,7 +108,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("APPEARANCE", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -118,7 +119,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("ABOUT", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Settings, null, tint = SonoraColors.Muted)
                 Text("Sonora for Android", Modifier.weight(1f).padding(horizontal = 12.dp))
@@ -164,10 +165,10 @@ internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) 
 @Composable
 private fun ProviderQuickCard(title: String, detail: String, available: Boolean, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier,
-        color = SonoraColors.Panel,
+        modifier = modifier.sonoraGlass(shape = RoundedCornerShape(12.dp), emphasis = if (available) 1.05f else 0.65f),
+        color = androidx.compose.ui.graphics.Color.Transparent,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, SonoraColors.Line)
+        border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent)
     ) {
         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

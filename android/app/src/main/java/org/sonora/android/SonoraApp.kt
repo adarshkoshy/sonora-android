@@ -320,7 +320,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         Scaffold(
             containerColor = SonoraCanvas,
             bottomBar = {
-                Column(Modifier.background(SonoraCanvas)) {
+                Column(Modifier.background(SonoraCanvas.copy(alpha = 0.94f))) {
                     selected?.let { track ->
                         SonoraMiniPlayer(
                             track = track,
@@ -329,9 +329,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         )
                     }
                     NavigationBar(
-                        containerColor = SonoraCanvas,
+                        containerColor = Color.Transparent,
                         tonalElevation = 0.dp,
-                        modifier = Modifier.height(68.dp)
+                        modifier = Modifier.height(76.dp).sonoraGlass(shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), emphasis = 0.9f)
                     ) {
                         listOf(
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
@@ -532,7 +532,7 @@ private fun SonoraHome(
             }
         }
         item {
-            Surface(color = SonoraPanel, shape = RoundedCornerShape(SonoraCorners.Standard), border = androidx.compose.foundation.BorderStroke(1.dp, SonoraLine)) {
+            Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard), border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Groups, null, tint = SonoraMuted)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -637,10 +637,10 @@ private fun SonoraSearch(
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = SonoraPanel,
-                focusedContainerColor = SonoraPanel,
-                unfocusedBorderColor = SonoraLine,
-                focusedBorderColor = SonoraMuted
+                unfocusedContainerColor = Color.White.copy(alpha = 0.055f),
+                focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
             )
         )
         Spacer(Modifier.height(16.dp))
@@ -758,14 +758,27 @@ private fun SonoraLibrary(
                     selected = section == item,
                     onClick = { onSection(item) },
                     label = { Text(item.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                    shape = RoundedCornerShape(50)
+                    shape = RoundedCornerShape(50),
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Color.White.copy(alpha = 0.045f),
+                        labelColor = SonoraMuted,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                        selectedLabelColor = SonoraInk
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = section == item,
+                        borderColor = Color.White.copy(alpha = 0.10f),
+                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                    )
                 )
             }
         }
         Spacer(Modifier.height(12.dp))
         when (section) {
             SonoraLibrarySection.Songs -> {
-                Text("${tracks.size} songs", color = SonoraMuted, fontSize = 12.sp)
+                Text("${tracks.size} songs", color = SonoraMuted, fontSize = 12.sp,
+                    modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(50), emphasis = 0.45f).padding(horizontal = 12.dp, vertical = 6.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(tracks, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, track.id.toString() in favorites,
@@ -777,7 +790,8 @@ private fun SonoraLibrary(
             }
             SonoraLibrarySection.Favorites -> {
                 val liked = tracks.filter { it.id.toString() in favorites }
-                Text("${liked.size} liked songs", color = SonoraMuted, fontSize = 12.sp)
+                Text("${liked.size} liked songs", color = SonoraMuted, fontSize = 12.sp,
+                    modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(50), emphasis = 0.45f).padding(horizontal = 12.dp, vertical = 6.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(liked, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, true,
@@ -791,9 +805,9 @@ private fun SonoraLibrary(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(grouped.entries.toList(), key = { it.key }) { entry ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(SonoraCorners.Standard))
+                            Modifier.fillMaxWidth().sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard), emphasis = 0.72f)
                                 .clickable { onPlay(entry.value.first(), entry.value) }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = 8.dp, horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SonoraArtwork(
@@ -817,10 +831,11 @@ private fun SonoraLibrary(
                 else LazyColumn {
                     items(playlists.sorted(), key = { it }) { name ->
                         Row(
-                            Modifier.fillMaxWidth().clickable { onOpenPlaylist(name) }.padding(vertical = 10.dp),
+                            Modifier.fillMaxWidth().sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard), emphasis = 0.82f)
+                                .clickable { onOpenPlaylist(name) }.padding(vertical = 10.dp, horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(SonoraRaised), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(56.dp).sonoraGlass(shape = RoundedCornerShape(10.dp), emphasis = 0.9f), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Rounded.QueueMusic, null, tint = SonoraMuted, modifier = Modifier.size(26.dp))
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -873,8 +888,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
 
     Column(
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
-            .clip(RoundedCornerShape(SonoraCorners.Standard))
-            .background(SonoraPanel)
+            .sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard), emphasis = 1.15f)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
     ) {
         Row(
@@ -1022,7 +1036,7 @@ private fun SonoraNowPlaying(
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), SonoraCanvas, SonoraCanvas)))) {
             val compactHeight = maxHeight < 700.dp
             val compactWidth = maxWidth < 360.dp
             Column(
@@ -1071,8 +1085,7 @@ private fun SonoraNowPlaying(
                 Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(SonoraPanel).padding(16.dp),
+                Modifier.fillMaxWidth().sonoraGlass(shape = RoundedCornerShape(16.dp), emphasis = 1.2f).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1326,7 +1339,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = SonoraPanel,
+        containerColor = Color(0xE6191A20),
         title = { Text("Up next") },
         text = {
             if (queue.isEmpty()) {
@@ -1335,7 +1348,10 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(queue, key = { it.first }) { (index, track, current) ->
                         Row(
-                            Modifier.fillMaxWidth()
+                            Modifier.fillMaxWidth().sonoraGlass(
+                                shape = RoundedCornerShape(12.dp),
+                                emphasis = if (current) 1.2f else 0.62f
+                            )
                                 .semantics {
                                     contentDescription = "${track.title}, ${track.artist}"
                                     stateDescription = if (current) "Currently playing" else "In queue, position ${index + 1}"
