@@ -243,7 +243,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                                 fill = SonoraGlassTokens.sonoraGlassFill,
                                 shape = RoundedCornerShape(topStart = SonoraCorners.Large, topEnd = SonoraCorners.Large, bottomStart = 0.dp, bottomEnd = 0.dp)
                             )
-                            .height(68.dp)
+                            .height(SonoraSpacing.NavigationBarHeight)
                     ) {
                         listOf(
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
@@ -341,7 +341,7 @@ private fun SonoraHome(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = if (selected != null) 156.dp else 88.dp),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
         item {
@@ -892,8 +892,8 @@ private fun SonoraNowPlaying(
                         fill = SonoraGlassTokens.sonoraGlassFillStrong,
                         shape = RoundedCornerShape(SonoraCorners.Large)
                     )
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(SonoraSpacing.Large),
+                verticalArrangement = Arrangement.spacedBy(SonoraSpacing.Medium)
             ) {
                 Column {
                     Slider(
