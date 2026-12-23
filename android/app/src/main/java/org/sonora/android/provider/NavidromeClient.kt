@@ -1,5 +1,6 @@
 package org.sonora.android.provider
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -14,7 +15,8 @@ class NavidromeClient(
     private val apiKey: String,
     private val clientName: String = "Sonora",
     private val connectTimeoutMs: Int = 10_000,
-    private val readTimeoutMs: Int = 15_000
+    private val readTimeoutMs: Int = 15_000,
+    private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) {
     init { require(apiKey.isNotBlank()) }
 
@@ -130,7 +132,7 @@ class NavidromeClient(
         val base = normalizeNavidromeBaseUrl(account.baseUrl) ?: return@withContext ProviderResult.Failure(
             ProviderError.InvalidConfiguration("Server URL must be a valid HTTPS URL"))
         val connection = try {
-            (URL("$base/rest/$endpoint").openConnection() as HttpURLConnection).apply {
+            connectionFactory(URL("$base/rest/$endpoint")).apply {
                 requestMethod = "POST"
                 instanceFollowRedirects = false
                 connectTimeout = connectTimeoutMs
@@ -140,6 +142,8 @@ class NavidromeClient(
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                 setRequestProperty("User-Agent", "Sonora/0.1")
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return@withContext ProviderResult.Failure(ProviderError.Network(error.message ?: "Connection failed"))
         }
@@ -167,6 +171,8 @@ class NavidromeClient(
                 return@withContext ProviderResult.Failure(failure)
             }
             ProviderResult.Success(parse(root))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             ProviderResult.Failure(ProviderError.Network(error.message ?: "Provider request failed"))
         } finally {
