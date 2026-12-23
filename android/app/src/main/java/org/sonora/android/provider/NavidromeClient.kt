@@ -15,7 +15,8 @@ class NavidromeClient(
     private val apiKey: String,
     private val clientName: String = "Sonora",
     private val connectTimeoutMs: Int = 10_000,
-    private val readTimeoutMs: Int = 15_000
+    private val readTimeoutMs: Int = 15_000,
+    private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) {
     init { require(apiKey.isNotBlank()) }
 
@@ -131,7 +132,7 @@ class NavidromeClient(
         val base = normalizeNavidromeBaseUrl(account.baseUrl) ?: return@withContext ProviderResult.Failure(
             ProviderError.InvalidConfiguration("Server URL must be a valid HTTPS URL"))
         val connection = try {
-            (URL("$base/rest/$endpoint").openConnection() as HttpURLConnection).apply {
+            connectionFactory(URL("$base/rest/$endpoint")).apply {
                 requestMethod = "POST"
                 instanceFollowRedirects = false
                 connectTimeout = connectTimeoutMs
