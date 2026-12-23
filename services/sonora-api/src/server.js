@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { resolveDownloadSelection, validateProvider, MAX_PROVIDER_COUNT } from "@sonora/contracts";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -45,7 +47,8 @@ async function readJson(request) {
 export function createServer({
   providers = [],
   apiToken = null,
-  allowedOrigins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"]
+  allowedOrigins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"],
+  tlsOptions = null
 } = {}) {
   if (!Array.isArray(providers) || providers.length > MAX_PROVIDER_COUNT) {
     throw new TypeError("Configured provider catalog is invalid");
@@ -55,7 +58,7 @@ export function createServer({
     throw new TypeError(`API token must contain at least ${MIN_API_TOKEN_LENGTH} characters`);
   }
 
-  return createHttpServer(async (request, response) => {
+  const handler = async (request, response) => {
     const origin = request.headers.origin;
     if (origin && allowedOrigins.includes(origin)) {
       response.setHeader("access-control-allow-origin", origin);
@@ -88,7 +91,9 @@ export function createServer({
       }
     }
     return sendJson(response, 404, { error: "Not found" });
-  });
+  };
+
+  return tlsOptions ? createHttpsServer(tlsOptions, handler) : createHttpServer(handler);
 }
 
 export function startServer() {
@@ -96,12 +101,23 @@ export function startServer() {
   const host = process.env.HOST ?? "127.0.0.1";
   const apiToken = process.env.SONORA_API_TOKEN ?? null;
   const isLoopback = host === "127.0.0.1" || host === "::1" || host === "localhost";
-  if (!isLoopback && (!apiToken || apiToken.length < MIN_API_TOKEN_LENGTH)) {
-    throw new Error("SONORA_API_TOKEN (at least 32 characters) is required when binding beyond loopback");
+  let tlsOptions = null;
+
+  if (!isLoopback) {
+    const certFile = process.env.SONORA_TLS_CERT_FILE;
+    const keyFile = process.env.SONORA_TLS_KEY_FILE;
+    if (!apiToken || apiToken.length < MIN_API_TOKEN_LENGTH) {
+      throw new Error("SONORA_API_TOKEN (at least 32 characters) is required when binding beyond loopback");
+    }
+    if (!certFile || !keyFile) {
+      throw new Error("SONORA_TLS_CERT_FILE and SONORA_TLS_KEY_FILE are required when binding beyond loopback");
+    }
+    tlsOptions = { cert: readFileSync(certFile), key: readFileSync(keyFile) };
   }
-  const server = createServer({ apiToken });
+
+  const server = createServer({ apiToken, tlsOptions });
   server.listen(port, host, () => {
-    process.stdout.write(`Sonora API listening on http://${host}:${port}\\n`);
+    process.stdout.write(`Sonora API listening on ${tlsOptions ? "https" : "http"}://${host}:${port}\\n`);
   });
   return server;
 }
