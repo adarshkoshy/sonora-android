@@ -297,8 +297,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
-                    onValueChange = { newPlaylistName = it },
-                    singleLine = true,
+                    onValueChange = { newPlaylistName = it },                    singleLine = true,
                     placeholder = { Text("Playlist name") }
                 )
             },
@@ -597,8 +596,7 @@ private fun SonoraLibrary(
             SonoraLibrarySection.Favorites -> {
                 val liked = tracks.filter { it.id.toString() in favorites }
                 Text("${liked.size} liked songs", color = SonoraMuted, fontSize = 12.sp)
-                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    items(liked, key = { it.id }) { track ->
+                LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) 156.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {                    items(liked, key = { it.id }) { track ->
                         SonoraTrackRow(track, selected?.id == track.id, true,
                             onClick = { onPlay(track, liked) },
                             onFavorite = { onToggleFavorite(track) },
@@ -659,6 +657,8 @@ private fun SonoraLibrary(
 @Composable
 private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, hazeState: HazeState, onOpen: () -> Unit) {
     var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
+    var playbackState by remember(controller) { mutableIntStateOf(controller?.playbackState ?: Player.STATE_IDLE) }
+    var playbackError by remember(controller) { mutableStateOf(controller?.playerError?.errorCodeName) }
     var progress by remember(controller, track.id) { mutableFloatStateOf(0f) }
     var canPrevious by remember(controller) {
         mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) == true)
@@ -669,6 +669,15 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+            }
+
+            override fun onPlaybackStateChanged(playbackStateValue: Int) {
+                playbackState = playbackStateValue
+                if (playbackStateValue == Player.STATE_READY) playbackError = null
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playbackError = error.errorCodeName
             }
 
             override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
@@ -714,6 +723,15 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(track.artist, color = SonoraInk, fontSize = 11.sp, maxLines = 1)
+                val playbackMessage = when {
+                    playbackError != null -> "Playback error · $playbackError"
+                    playbackState == Player.STATE_BUFFERING -> "Buffering…"
+                    playbackState == Player.STATE_ENDED -> "Playback ended"
+                    else -> null
+                }
+                playbackMessage?.let {
+                    Text(it, color = if (playbackError != null) Color(0xFFFF8A80) else SonoraMuted, fontSize = 10.sp, maxLines = 1)
+                }
             }
             IconButton(
                 enabled = canPrevious,
@@ -765,6 +783,8 @@ private fun SonoraNowPlaying(
     onQueue: () -> Unit
 ) {
     var playing by remember(controller) { mutableStateOf(controller?.isPlaying == true) }
+    var playbackState by remember(controller) { mutableIntStateOf(controller?.playbackState ?: Player.STATE_IDLE) }
+    var playbackError by remember(controller) { mutableStateOf(controller?.playerError?.errorCodeName) }
     var position by remember(controller, track.id) { mutableLongStateOf(0L) }
     var duration by remember(controller, track.id) { mutableLongStateOf(track.durationMs.coerceAtLeast(1L)) }
     var shuffle by remember(controller) { mutableStateOf(controller?.shuffleModeEnabled == true) }
@@ -793,6 +813,15 @@ private fun SonoraNowPlaying(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+            }
+
+            override fun onPlaybackStateChanged(playbackStateValue: Int) {
+                playbackState = playbackStateValue
+                if (playbackStateValue == Player.STATE_READY) playbackError = null
+            }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playbackError = error.errorCodeName
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -883,6 +912,16 @@ private fun SonoraNowPlaying(
                 )
                 Text(track.artist, fontSize = 15.sp, color = SonoraMuted, maxLines = 1)
                 Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
+                val playbackMessage = when {
+                    playbackError != null -> "Playback error · $playbackError"
+                    playbackState == Player.STATE_BUFFERING -> "Buffering audio…"
+                    playbackState == Player.STATE_ENDED -> "Playback finished"
+                    playbackState == Player.STATE_IDLE -> "Player idle"
+                    else -> null
+                }
+                playbackMessage?.let {
+                    Text(it, color = if (playbackError != null) Color(0xFFFF8A80) else SonoraMuted, fontSize = 11.sp)
+                }
             }
             Column(
                 Modifier.fillMaxWidth()
@@ -897,8 +936,7 @@ private fun SonoraNowPlaying(
             ) {
                 Column {
                     Slider(
-                        value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                        onValueChange = {
+                        value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),                        onValueChange = {
                             dragging = true
                             position = it.toLong()
                         },
