@@ -31,7 +31,7 @@ considered connected (metadata and decryptable secret both present).
 
 - Query length is capped at 200 characters; each provider returns at most 100 songs.
 - This contract does not add a Compose screen or connection form.
-- Provider API failures are reported per account; no cross-provider ranking is applied.
+- Provider API failures and unexpected account-local exceptions are reported per account; coroutine cancellation still propagates. No cross-provider ranking is applied.
 - A UI-facing ViewModel and connection flow still need to be implemented.
 - Remote stream playback still requires real-server and device validation, including
   range/seek behavior, server transcoding and token revocation while queued.
