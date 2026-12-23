@@ -40,6 +40,8 @@ jobs:
   # ways and share nothing but the setup.
   check:
     name: ${{ matrix.name }}
+    permissions:
+      contents: write
     if: >-
       !startsWith(github.head_ref, 'release/') &&
       !contains(github.event.head_commit.message, 'from sonorahq/release/')
@@ -81,6 +83,19 @@ jobs:
       - name: bootstrap Mornye Cargo.lock
         if: github.head_ref == 'feat/mornye-native-runtime-adapter'
         run: cargo generate-lockfile
+
+      # Commit the resolved graph once from the lint matrix leg so subsequent main builds
+      # have the same locked dependency versions as this Android-only native dependency.
+      - name: commit regenerated Cargo.lock
+        if: matrix.task == 'lint' && github.head_ref == 'feat/mornye-native-runtime-adapter'
+        run: |
+          if ! git diff --quiet -- Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "build: update Cargo.lock for Mornye runtime"
+            git push origin "HEAD:$GITHUB_HEAD_REF"
+          fi
 
       - name: upload bootstrapped Cargo.lock
         if: github.head_ref == 'feat/mornye-native-runtime-adapter'
