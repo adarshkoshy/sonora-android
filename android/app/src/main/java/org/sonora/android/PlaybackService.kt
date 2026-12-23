@@ -42,7 +42,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player = exoPlayer
-        echoSourceFactory = EchoMedia3SourceFactory(this)
+        echoSourceFactory = EchoMedia3SourceFactory()
 
         restorePlayerState(exoPlayer)
         exoPlayer.addListener(object : Player.Listener {
