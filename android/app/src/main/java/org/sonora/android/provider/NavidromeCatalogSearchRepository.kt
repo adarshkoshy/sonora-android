@@ -53,7 +53,7 @@ class NavidromeCatalogSearchRepository(
         val results = coroutineScope {
             accounts.map { account ->
                 async {
-                    try {
+                    val task = isolateProviderSearchTask {
                     val client = providers.client(account.id)
                     if (client == null) {
                         Triple(
@@ -92,11 +92,8 @@ class NavidromeCatalogSearchRepository(
                             )
                         }
                     }
-                    } catch (cancelled: CancellationException) {
-                        // Cancellation belongs to the caller; never downgrade it to a
-                        // provider-local error or let structured concurrency be hidden.
-                        throw cancelled
-                    } catch (error: Exception) {
+                    }
+                    task.getOrElse { error ->
                         // Keystore/account lookup and hit mapping can fail outside the
                         // client's ProviderResult wrapper. Isolate those failures so one
                         // broken account cannot cancel successful searches elsewhere.
@@ -141,3 +138,18 @@ class NavidromeCatalogSearchRepository(
         }
     }
 }
+
+
+/**
+ * Converts an account-local failure to a value while preserving structured
+ * coroutine cancellation. Keeping this helper isolated makes the fan-out policy
+ * independently testable without Android Keystore or a live server.
+ */
+internal suspend fun <T> isolateProviderSearchTask(block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
