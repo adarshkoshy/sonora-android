@@ -23,6 +23,8 @@ class EchoRequestPolicy(private val candidate: EchoStreamCandidate) {
         require(rootHost in approvedHosts) { "Root stream host is not approved" }
         require(rootUri.port == -1 || rootUri.port == 443) { "Only the default HTTPS port is allowed" }
         require(rootUri.userInfo == null && rootUri.fragment == null) { "Unsafe root stream URL" }
+        require(candidate.method in setOf("GET", "POST")) { "Unsupported Echo request method" }
+        require(candidate.bodyBase64 == null || candidate.method == "POST") { "Request body requires POST" }
     }
 
     fun resolve(requestUrl: String): EchoResolvedRequest {
@@ -34,10 +36,12 @@ class EchoRequestPolicy(private val candidate: EchoStreamCandidate) {
         require(uri.port == -1 || uri.port == 443) { "Only the default HTTPS port is allowed" }
         require(uri.userInfo == null && uri.fragment == null) { "Unsafe stream request URL" }
 
-        return if (uri.toASCIIString() == rootUri.toASCIIString()) {
-            EchoResolvedRequest(candidate.method, candidate.headers.toMap(), rootBody?.copyOf())
-        } else {
-            EchoResolvedRequest("GET", emptyMap(), null)
-        }
+        val isRoot = uri.toASCIIString() == rootUri.toASCIIString()
+        val requestHeaders = if (host == rootHost) candidate.headers.toMap() else emptyMap()
+        return EchoResolvedRequest(
+            method = if (isRoot) candidate.method else "GET",
+            headers = requestHeaders,
+            body = if (isRoot) rootBody?.copyOf() else null
+        )
     }
 }
