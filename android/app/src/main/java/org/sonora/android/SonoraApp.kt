@@ -532,7 +532,7 @@ private fun SonoraHome(
             }
         }
         item {
-            Surface(color = SonoraPanel, shape = RoundedCornerShape(SonoraCorners.Standard), border = androidx.compose.foundation.BorderStroke(1.dp, SonoraLine)) {
+            Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard), border = androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Groups, null, tint = SonoraMuted)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -637,10 +637,10 @@ private fun SonoraSearch(
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = SonoraPanel,
-                focusedContainerColor = SonoraPanel,
-                unfocusedBorderColor = SonoraLine,
-                focusedBorderColor = SonoraMuted
+                unfocusedContainerColor = Color.White.copy(alpha = 0.055f),
+                focusedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
             )
         )
         Spacer(Modifier.height(16.dp))
