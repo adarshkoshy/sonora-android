@@ -2,11 +2,9 @@ package org.sonora.android.echo
 
 import android.content.Context
 import android.net.Uri
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
-import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -24,14 +22,12 @@ import okhttp3.OkHttpClient
  * player-wide defaults, preventing one provider's credentials from leaking into another item.
  */
 class EchoMedia3SourceFactory(
-    context: Context,
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000
 ) {
     init {
         require(connectTimeoutMs in 1..60_000)
         require(readTimeoutMs in 1..60_000)
-        context.applicationContext // Bind factory lifetime to the application, not an Activity.
     }
 
     fun create(
@@ -68,7 +64,6 @@ class EchoMedia3SourceFactory(
             .callTimeout(java.time.Duration.ofMillis((connectTimeoutMs + readTimeoutMs).toLong()))
             .build()
         val httpFactory = OkHttpDataSource.Factory(client)
-            .setDefaultRequestProperties(headers)
 
         val scopedFactory = ResolvingDataSource.Factory(
             httpFactory,
@@ -87,11 +82,17 @@ class EchoMedia3SourceFactory(
                     val isRootRequest = requestedUri.toString() == candidate.url
                     val request = dataSpec.buildUpon()
                     if (isRootRequest) {
+                        // Provider credentials are attached only to the original stream host.
+                        // Approved CDN hosts may serve child segments but never inherit auth.
+                        request.setHttpRequestHeaders(headers)
                         request.setHttpMethod(method)
                         if (body != null) request.setHttpBody(body)
                     } else {
-                        // Child manifests and segments are GET requests, never replay the root POST body.
-                        request.setHttpMethod(DataSpec.HTTP_METHOD_GET).setHttpBody(null)
+                        // Child manifests and segments are GET requests, never replay the root POST body
+                        // or the root host's authorization/cookie headers.
+                        request.setHttpRequestHeaders(emptyMap())
+                            .setHttpMethod(DataSpec.HTTP_METHOD_GET)
+                            .setHttpBody(null)
                     }
                     return request.build()
                 }
