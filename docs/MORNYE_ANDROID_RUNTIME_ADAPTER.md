@@ -40,6 +40,27 @@ commit a0de3896a30b6d31729a07b7ba999464bedd0ea9.
 This branch is an integration prototype, not a release approval. The APK packaging
 and relinking approach must be reviewed before publishing a distributable build.
 
+## Android application integration boundary
+
+The current `android/app` module is a Kotlin/Compose Gradle application and does
+not yet build or load a Rust `cdylib` through cargo-ndk/JNI. Consequently, this
+crate adapter is not callable from the installed Android APK today. The
+`cfg(target_os = "android")` gate only makes the Rust adapter available to a
+future Android Rust consumer; it does not create that consumer or bridge by
+itself.
+
+The next integration slice must:
+- define a narrow JNI/UniFFI boundary for extension install/list/enable/download/cancel;
+- build the Rust library for supported Android ABIs using the NDK and package the
+  resulting shared library in the APK;
+- expose coroutine-safe Kotlin wrappers and lifecycle shutdown;
+- keep credentials and permission decisions in the Android host, and never pass
+  unrestricted filesystem paths or arbitrary network permissions to extensions;
+- add instrumentation/fixture tests that exercise the actual APK-to-Rust boundary.
+
+Until that work is merged and tested, the Android UI must not expose Mornye
+extension execution or downloads as working features.
+
 ## Validation still required
 
 - Regenerate and commit the workspace Cargo.lock for the pinned git dependency.
