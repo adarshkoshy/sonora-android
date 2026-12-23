@@ -150,18 +150,14 @@ pub fn rank_download_attempts<'a>(
         }
     };
 
+    // Preserve the preferred provider only for an exact match. If the requested
+    // option is unavailable there, try the next provider for that same option/type
+    // before downgrading quality on the preferred source.
     if let Some(provider) = preferred_provider {
         if let Some(option) = provider.quality_options.iter().find(|option| {
             option.id.eq_ignore_ascii_case(&preference.quality_id)
         }) {
             add(provider, option);
-        }
-        if let Some(kind) = requested_kind.as_deref() {
-            if let Some(option) = provider.quality_options.iter().find(|option| {
-                option.kind.eq_ignore_ascii_case(kind)
-            }) {
-                add(provider, option);
-            }
         }
     }
     for provider in &ordered {
@@ -181,6 +177,14 @@ pub fn rank_download_attempts<'a>(
             }
             if let Some(option) = provider.quality_options.iter().find(|option| {
                 option.kind.eq_ignore_ascii_case(kind)
+            }) {
+                add(provider, option);
+            }
+        }
+        if let Some(provider) = preferred_provider {
+            if let Some(option) = provider.quality_options.iter().find(|option| {
+                option.kind.eq_ignore_ascii_case(kind)
+                    && !option.id.eq_ignore_ascii_case(&preference.quality_id)
             }) {
                 add(provider, option);
             }
@@ -813,8 +817,8 @@ mod tests {
                 quality_id: "flac".into(),
             },
         ).unwrap();
-        assert_eq!(selected.provider_id, "provider-a");
-        assert_eq!(selected.quality_id, "lossless-hi");
+        assert_eq!(selected.provider_id, "provider-b");
+        assert_eq!(selected.quality_id, "lossless-standard");
         assert!(selected.used_fallback);
     }
 
