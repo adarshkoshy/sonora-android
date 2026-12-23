@@ -32,6 +32,9 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Run Android unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
