@@ -1246,6 +1246,7 @@ mod tests {
             cancelled: cancelled.clone(),
         };
         let (sender, receiver) = tokio::sync::watch::channel(false);
+        let task_staging = staging.path().to_path_buf();
         let task = tokio::spawn(async move {
             execute_download_attempts_cancellable(
                 &runtime,
@@ -1256,7 +1257,7 @@ mod tests {
                 },
                 "track-dropped-sender",
                 "download-dropped-sender",
-                staging.path(),
+                &task_staging,
                 Some(receiver),
             )
             .await
