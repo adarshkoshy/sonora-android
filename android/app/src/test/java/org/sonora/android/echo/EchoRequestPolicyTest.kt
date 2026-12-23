@@ -31,6 +31,13 @@ class EchoRequestPolicyTest {
         assertEquals("token", String(result.body!!))
     }
 
+    @Test fun sameHostChildKeepsHostScopedHeadersButNotRootBody() {
+        val result = EchoRequestPolicy(candidate()).resolve("https://media.example.com/audio/segment.ts")
+        assertEquals("GET", result.method)
+        assertEquals("Bearer secret", result.headers["Authorization"])
+        assertNull(result.body)
+    }
+
     @Test fun approvedCdnChildGetsNoRootCredentialsOrBody() {
         val result = EchoRequestPolicy(candidate()).resolve("https://cdn.example.com/audio/segment.ts")
         assertEquals("GET", result.method)
