@@ -12,14 +12,19 @@ export function validateProvider(provider) {
       throw new TypeError(`Provider ${field} is invalid`);
     }
   }
+  if (provider.priority !== undefined && (!Number.isFinite(provider.priority) || Math.abs(provider.priority) > 1_000_000)) {
+    throw new TypeError("Provider priority is invalid");
+  }
   if (!Array.isArray(provider.qualityOptions) || provider.qualityOptions.length > MAX_OPTIONS_PER_PROVIDER) {
     throw new TypeError("Provider qualityOptions must be a bounded array");
   }
   const ids = new Set();
   for (const option of provider.qualityOptions) {
-    if (!option || typeof option.id !== "string" || !option.id.trim() ||
-        typeof option.label !== "string" || !option.label.trim() ||
-        typeof option.kind !== "string" || !QUALITY_KINDS.includes(option.kind.toLowerCase())) {
+    if (!option || typeof option !== "object" || Array.isArray(option) ||
+        typeof option.id !== "string" || !option.id.trim() || option.id.length > 256 ||
+        typeof option.label !== "string" || !option.label.trim() || option.label.length > 256 ||
+        typeof option.kind !== "string" || !QUALITY_KINDS.includes(option.kind.toLowerCase()) ||
+        (option.description !== undefined && (typeof option.description !== "string" || option.description.length > 1024))) {
       throw new TypeError("Provider contains an invalid advertised quality option");
     }
     const key = option.id.toLowerCase();
@@ -50,19 +55,24 @@ export function resolveDownloadSelection(providers, preference) {
         a.option.id.toLowerCase() === option.id.toLowerCase())) attempts.push({ provider, option });
   };
 
+  // Preserve the user's requested source when it advertises the exact option.
   add(preferred, preferred?.qualityOptions.find(o => o.id.toLowerCase() === requestedId));
+  // Otherwise prefer the same advertised option from the next eligible source.
   for (const provider of ordered) {
     if (provider.id === preferred?.id) continue;
     add(provider, provider.qualityOptions.find(o => o.id.toLowerCase() === requestedId));
   }
+  // If the option exists elsewhere, retain its audio type while changing source.
   if (requestedKind) {
     for (const provider of ordered) {
       if (provider.id === preferred?.id) continue;
       add(provider, provider.qualityOptions.find(o => o.kind.toLowerCase() === requestedKind));
     }
-    add(preferred, preferred?.qualityOptions.find(o =>
-      o.kind.toLowerCase() === requestedKind && o.id.toLowerCase() !== requestedId));
+    add(preferred, preferred?.qualityOptions.find(o => o.kind.toLowerCase() === requestedKind));
   }
+  // If the requested ID/type is unknown or unavailable everywhere, use the
+  // preferred source's first advertised option before moving through fallbacks.
+  add(preferred, preferred?.qualityOptions[0]);
   for (const provider of ordered) {
     if (provider.id === preferred?.id) continue;
     add(provider, provider.qualityOptions[0]);
