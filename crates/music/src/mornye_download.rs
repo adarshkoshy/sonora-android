@@ -1197,6 +1197,80 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn executor_rejects_cancellation_before_creating_staging_root() {
+        let providers = vec![DownloadProviderCandidate {
+            provider_id: "provider".into(),
+            provider_name: "Provider".into(),
+            priority: 0,
+            quality_options: vec![quality("flac", "lossless", "FLAC")],
+        }];
+        let temp = tempfile::tempdir().unwrap();
+        let staging = temp.path().join("not-created");
+        let runtime = MockRuntime {
+            available: ["provider".to_string()].into_iter().collect(),
+            fail_invoke: std::collections::HashSet::new(),
+        };
+        let (sender, receiver) = tokio::sync::watch::channel(true);
+        let result = execute_download_attempts_cancellable(
+            &runtime,
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("provider".into()),
+                quality_id: "flac".into(),
+            },
+            "track-pre-cancel",
+            "download-pre-cancel",
+            &staging,
+            Some(receiver),
+        )
+        .await;
+        drop(sender);
+
+        assert_eq!(result, Err(DownloadExecutionError::Cancelled));
+        assert!(!staging.exists());
+    }
+
+    #[tokio::test]
+    async fn executor_treats_dropped_cancellation_sender_as_cancelled() {
+        let providers = vec![DownloadProviderCandidate {
+            provider_id: "provider".into(),
+            provider_name: "Provider".into(),
+            priority: 0,
+            quality_options: vec![quality("flac", "lossless", "FLAC")],
+        }];
+        let staging = tempfile::tempdir().unwrap();
+        let started = std::sync::Arc::new(tokio::sync::Notify::new());
+        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let runtime = PendingRuntime {
+            started: started.clone(),
+            cancelled: cancelled.clone(),
+        };
+        let (sender, receiver) = tokio::sync::watch::channel(false);
+        let task = tokio::spawn(async move {
+            execute_download_attempts_cancellable(
+                &runtime,
+                &providers,
+                &DownloadSelectionPreference {
+                    provider_id: Some("provider".into()),
+                    quality_id: "flac".into(),
+                },
+                "track-dropped-sender",
+                "download-dropped-sender",
+                staging.path(),
+                Some(receiver),
+            )
+            .await
+        });
+
+        started.notified().await;
+        drop(sender);
+
+        assert_eq!(task.await.unwrap(), Err(DownloadExecutionError::Cancelled));
+        assert!(cancelled.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(std::fs::read_dir(staging.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
     async fn executor_cancels_active_provider_and_cleans_staging_directory() {
         let providers = vec![DownloadProviderCandidate {
             provider_id: "provider".into(),
