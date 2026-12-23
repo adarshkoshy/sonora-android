@@ -154,7 +154,7 @@ class SonoraApiClient(
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-        internal fun validateEndpoint(baseUrl: String, bearerToken: String): HttpUrl {
+        internal fun validateEndpoint(baseUrl: String, bearerToken: String?): HttpUrl {
             val endpoint = baseUrl.trimEnd('/').toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Sonora API base URL is invalid")
             require(endpoint.encodedUsername.isEmpty() && endpoint.encodedPassword.isEmpty()) {
@@ -169,7 +169,7 @@ class SonoraApiClient(
             require(endpoint.scheme == "https") {
                 "Android connections to the Sonora API require HTTPS"
             }
-            require(bearerToken.length >= 32) {
+            require(!bearerToken.isNullOrBlank() && bearerToken.length >= 32) {
                 "A bearer token of at least 32 characters is required"
             }
             return endpoint
