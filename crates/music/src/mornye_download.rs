@@ -423,9 +423,15 @@ async fn remove_staging_dir(path: &Path) {
             Ok(()) => return,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
             Err(error) if attempt == 2 => {
-                log::warn!("Could not remove download staging directory {:?}: {}", path, error);
+                log::warn!(
+                    "Could not remove download staging directory {:?}: {}",
+                    path,
+                    error
+                );
             }
-            Err(_) => tokio::time::sleep(std::time::Duration::from_millis(50 * (attempt + 1))).await,
+            Err(_) => {
+                tokio::time::sleep(std::time::Duration::from_millis(50 * (attempt + 1))).await
+            }
         }
     }
 }
