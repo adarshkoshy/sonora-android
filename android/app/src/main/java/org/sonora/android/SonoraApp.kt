@@ -239,8 +239,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         modifier = Modifier.fillMaxWidth()
                             .sonoraGlassSurface(
                                 hazeState = hazeState,
-                                blurRadius = SonoraGlassTokens.BlurChrome,
-                                fill = SonoraGlassTokens.Fill,
+                                blurRadius = SonoraGlassTokens.glassBlurChrome,
+                                fill = SonoraGlassTokens.sonoraGlassFill,
                                 shape = RoundedCornerShape(topStart = SonoraCorners.Large, topEnd = SonoraCorners.Large, bottomStart = 0.dp, bottomEnd = 0.dp)
                             )
                             .height(68.dp)
@@ -290,7 +290,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     if (createPlaylist) {
         AlertDialog(
             onDismissRequest = { createPlaylist = false },
-            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurDialog, SonoraGlassTokens.sonoraGlassFillStrong),
             shape = RoundedCornerShape(SonoraCorners.Large),
             containerColor = Color.Transparent,
             title = { Text("New playlist") },
@@ -309,7 +309,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     playlistForTrack?.let { track ->
         AlertDialog(
             onDismissRequest = { playlistForTrack = null },
-            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+            modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurDialog, SonoraGlassTokens.sonoraGlassFillStrong),
             containerColor = Color.Transparent,
             title = { Text("Add to playlist") },
             text = {
@@ -692,7 +692,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
 
     Column(
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
-            .sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurPanel, SonoraGlassTokens.FillStrong, RoundedCornerShape(SonoraCorners.Standard))
+            .sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurPanel, SonoraGlassTokens.sonoraGlassFillStrong, RoundedCornerShape(SonoraCorners.Standard))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
     ) {
         Row(
@@ -888,8 +888,8 @@ private fun SonoraNowPlaying(
                 Modifier.fillMaxWidth()
                     .sonoraGlassSurface(
                         hazeState = hazeState,
-                        blurRadius = SonoraGlassTokens.BlurPanel,
-                        fill = SonoraGlassTokens.FillStrong,
+                        blurRadius = SonoraGlassTokens.glassBlurPanel,
+                        fill = SonoraGlassTokens.sonoraGlassFillStrong,
                         shape = RoundedCornerShape(SonoraCorners.Large)
                     )
                     .padding(14.dp),
@@ -1045,7 +1045,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
     }
 
     AlertDialog(
-        modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+        modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurDialog, SonoraGlassTokens.sonoraGlassFillStrong),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(SonoraCorners.Large),
         containerColor = Color.Transparent,
