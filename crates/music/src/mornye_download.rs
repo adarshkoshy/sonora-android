@@ -83,6 +83,134 @@ impl DownloadProviderManifest {
     }
 }
 
+/// One enabled Mornye download provider and its manifest-advertised options.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadProviderCandidate {
+    pub provider_id: String,
+    pub provider_name: String,
+    /// Lower values are tried first; ties retain the supplied stable order.
+    pub priority: u32,
+    pub quality_options: Vec<DownloadQualityOption>,
+}
+
+/// User's preferred source and advertised quality option.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadSelectionPreference {
+    pub provider_id: Option<String>,
+    pub quality_id: String,
+}
+
+/// The selected provider/quality plus enough information to explain automatic fallback.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedDownloadSelection {
+    pub provider_id: String,
+    pub provider_name: String,
+    pub quality_id: String,
+    pub quality_label: String,
+    pub quality_kind: String,
+    pub used_fallback: bool,
+    pub fallback_reason: Option<String>,
+}
+
+/// Resolve a preferred source/quality against providers ordered by priority.
+///
+/// Resolution order:
+/// 1. Exact quality ID from the preferred provider.
+/// 2. Same audio kind from the preferred provider.
+/// 3. Exact quality ID from the next providers by priority.
+/// 4. Same audio kind from the next providers by priority.
+/// 5. First advertised option from the next eligible provider.
+///
+/// Provider manifest option order is retained as its own best-to-worst ordering.
+pub fn resolve_download_selection(
+    providers: &[DownloadProviderCandidate],
+    preference: &DownloadSelectionPreference,
+) -> Result<ResolvedDownloadSelection, DownloadContractError> {
+    if preference.quality_id.trim().is_empty() {
+        return Err(DownloadContractError::InvalidQuality);
+    }
+
+    let mut ordered = providers.iter().collect::<Vec<_>>();
+    ordered.sort_by_key(|provider| provider.priority);
+
+    let preferred = preference.provider_id.as_deref().and_then(|id| {
+        ordered.iter().position(|provider| provider.provider_id == id)
+    });
+    let requested_kind = preferred
+        .and_then(|index| ordered[index].quality_options.iter().find(|option| {
+            option.id.eq_ignore_ascii_case(&preference.quality_id)
+        }))
+        .or_else(|| ordered.iter().flat_map(|provider| provider.quality_options.iter())
+            .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id)))
+        .map(|option| option.kind.to_ascii_lowercase());
+
+    let mut attempts: Vec<(&DownloadProviderCandidate, &DownloadQualityOption)> = Vec::new();
+    let preferred_provider = preferred.map(|index| ordered[index]);
+
+    if let Some(provider) = preferred_provider {
+        if let Some(option) = provider.quality_options.iter().find(|option| {
+            option.id.eq_ignore_ascii_case(&preference.quality_id)
+        }) {
+            attempts.push((provider, option));
+        }
+        if let Some(kind) = requested_kind.as_deref() {
+            if let Some(option) = provider.quality_options.iter().find(|option| {
+                option.kind.eq_ignore_ascii_case(kind)
+            }) {
+                if !attempts.iter().any(|(_, existing)| existing.id == option.id) {
+                    attempts.push((provider, option));
+                }
+            }
+        }
+    }
+
+    for provider in &ordered {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            continue;
+        }
+        if let Some(option) = provider.quality_options.iter().find(|option| {
+            option.id.eq_ignore_ascii_case(&preference.quality_id)
+        }) {
+            attempts.push((provider, option));
+        }
+    }
+    if let Some(kind) = requested_kind.as_deref() {
+        for provider in &ordered {
+            if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+                continue;
+            }
+            if let Some(option) = provider.quality_options.iter().find(|option| {
+                option.kind.eq_ignore_ascii_case(kind)
+            }) {
+                attempts.push((provider, option));
+            }
+        }
+    }
+    for provider in &ordered {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            continue;
+        }
+        if let Some(option) = provider.quality_options.first() {
+            attempts.push((provider, option));
+        }
+    }
+
+    let (provider, option) = attempts.first().copied().ok_or(DownloadContractError::NoEligibleQuality)?;
+    let used_fallback = preference.provider_id.as_deref() != Some(provider.provider_id.as_str())
+        || !option.id.eq_ignore_ascii_case(&preference.quality_id);
+    Ok(ResolvedDownloadSelection {
+        provider_id: provider.provider_id.clone(),
+        provider_name: provider.provider_name.clone(),
+        quality_id: option.id.clone(),
+        quality_label: option.label.clone(),
+        quality_kind: option.kind.clone(),
+        used_fallback,
+        fallback_reason: used_fallback.then(|| {
+            "The preferred source or audio type was unavailable; selected the next eligible advertised option.".into()
+        }),
+    })
+}
+
 /// Host-owned request fields passed to an isolated Mornye extension runtime.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -375,6 +503,7 @@ pub enum DownloadContractError {
     OutputEscapesStaging,
     OutputNotRegularFile,
     InvalidProgress,
+    NoEligibleQuality,
     InvalidLifecycleTransition {
         from: DownloadLifecycle,
         to: DownloadLifecycle,
@@ -442,6 +571,102 @@ mod tests {
             duplicate.validate(),
             Err(DownloadContractError::DuplicateQuality(_))
         ));
+    }
+
+    fn quality(id: &str, kind: &str, label: &str) -> DownloadQualityOption {
+        DownloadQualityOption {
+            id: id.into(),
+            kind: kind.into(),
+            label: label.into(),
+            description: String::new(),
+            settings: vec![],
+        }
+    }
+
+    #[test]
+    fn prefers_exact_source_then_falls_back_by_provider_priority() {
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "provider-a".into(),
+                provider_name: "Provider A".into(),
+                priority: 0,
+                quality_options: vec![quality("mp3-320", "lossy", "MP3 320")],
+            },
+            DownloadProviderCandidate {
+                provider_id: "provider-b".into(),
+                provider_name: "Provider B".into(),
+                priority: 1,
+                quality_options: vec![
+                    quality("flac", "lossless", "FLAC"),
+                    quality("mp3-320", "lossy", "MP3 320"),
+                ],
+            },
+        ];
+        let exact = resolve_download_selection(
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("provider-b".into()),
+                quality_id: "flac".into(),
+            },
+        ).unwrap();
+        assert_eq!(exact.provider_id, "provider-b");
+        assert_eq!(exact.quality_id, "flac");
+        assert!(!exact.used_fallback);
+
+        let fallback = resolve_download_selection(
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("provider-a".into()),
+                quality_id: "flac".into(),
+            },
+        ).unwrap();
+        assert_eq!(fallback.provider_id, "provider-b");
+        assert_eq!(fallback.quality_id, "flac");
+        assert!(fallback.used_fallback);
+        assert!(fallback.fallback_reason.is_some());
+    }
+
+    #[test]
+    fn falls_back_to_same_audio_kind_before_lower_priority_type() {
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "provider-a".into(),
+                provider_name: "Provider A".into(),
+                priority: 0,
+                quality_options: vec![quality("lossless-hi", "lossless", "Lossless High")],
+            },
+            DownloadProviderCandidate {
+                provider_id: "provider-b".into(),
+                provider_name: "Provider B".into(),
+                priority: 1,
+                quality_options: vec![
+                    quality("lossless-standard", "lossless", "Lossless"),
+                    quality("mp3", "lossy", "MP3"),
+                ],
+            },
+        ];
+        let selected = resolve_download_selection(
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("provider-a".into()),
+                quality_id: "flac".into(),
+            },
+        ).unwrap();
+        assert_eq!(selected.provider_id, "provider-a");
+        assert_eq!(selected.quality_id, "lossless-hi");
+        assert!(selected.used_fallback);
+    }
+
+    #[test]
+    fn reports_when_no_provider_has_an_advertised_quality() {
+        let result = resolve_download_selection(
+            &[],
+            &DownloadSelectionPreference {
+                provider_id: Some("provider-a".into()),
+                quality_id: "flac".into(),
+            },
+        );
+        assert_eq!(result, Err(DownloadContractError::NoEligibleQuality));
     }
 
     #[test]
