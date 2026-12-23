@@ -165,8 +165,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         playlistForTrack = null
     }
 
+    val hazeState = rememberHazeState()
     SonoraTheme {
-        val hazeState = rememberHazeState()
         Scaffold(containerColor = SonoraCanvas) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 AnimatedContent(
