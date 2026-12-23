@@ -1,0 +1,13 @@
+{
+  "name": "@sonora/sonora-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@sonora/contracts": "0.1.0"
+  }
+}

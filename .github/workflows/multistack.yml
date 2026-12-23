@@ -1,0 +1,28 @@
+name: Multi-stack API
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'packages/**'
+      - 'services/sonora-api/**'
+      - '.github/workflows/multistack.yml'
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'package.json'
+      - 'packages/**'
+      - 'services/sonora-api/**'
+      - '.github/workflows/multistack.yml'
+
+jobs:
+  node-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
