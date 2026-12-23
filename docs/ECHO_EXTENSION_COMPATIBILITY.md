@@ -202,3 +202,8 @@ The adapter now has an `EchoMediaSourceFactory` that constructs Media3 HLS, DASH
 - Rejects non-approved child CDN hosts; provider adapters must explicitly include legitimate CDN hosts in the candidate allowlist.
 
 This is the first Media3 source-construction layer. It is not yet wired into the playback service or exposed through the UI, and physical playback/seek/token-refresh tests remain outstanding. Redirect-following providers need a future explicit redirect resolver that validates each hop and strips sensitive headers on host changes; automatic redirects stay disabled.
+
+
+### Request-policy hardening
+
+The service-integrated `EchoMedia3SourceFactory` is the active implementation (the earlier standalone prototype was removed). It validates every requested HLS/DASH child manifest and segment against the candidate's explicit host allowlist, requires HTTPS/default port, rejects URL user-info/fragments, and disables automatic redirects. Only the root request receives the candidate's configured method/body; child requests use GET. The candidate's headers are scoped to that factory and are sent only after the per-request host check. Tests also assert that the normalized approved-host set survives mapping.
