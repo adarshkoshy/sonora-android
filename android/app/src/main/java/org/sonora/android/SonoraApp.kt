@@ -1021,7 +1021,7 @@ private fun SonoraNowPlaying(
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), SonoraCanvas, SonoraCanvas)))) {
             val compactHeight = maxHeight < 700.dp
             val compactWidth = maxWidth < 360.dp
             Column(
@@ -1070,8 +1070,7 @@ private fun SonoraNowPlaying(
                 Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(SonoraPanel).padding(16.dp),
+                Modifier.fillMaxWidth().sonoraGlass(shape = RoundedCornerShape(16.dp), emphasis = 1.2f).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
