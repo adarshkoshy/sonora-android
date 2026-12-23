@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -110,6 +111,7 @@ internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modif
     }
 
 /** Source-backed frosted material with a deterministic dark fallback tint. */
+@Composable
 internal fun Modifier.sonoraGlassSurface(
     hazeState: HazeState,
     blurRadius: Dp = SonoraGlassTokens.BlurChrome,
@@ -121,10 +123,15 @@ internal fun Modifier.sonoraGlassSurface(
         state = hazeState,
         style = HazeStyle(
             backgroundColor = Color.Transparent,
-            tints = listOf(HazeTint(fill)),
+            tints = listOf(
+                HazeTint(fill),
+                HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = 0.06f))
+            ),
             blurRadius = blurRadius,
             noiseFactor = 0.08f,
-            fallbackTint = HazeTint(SonoraGlassTokens.Canvas)
+            fallbackTint = HazeTint(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(SonoraGlassTokens.Canvas)
+            )
         )
     )
     .background(fill, shape)
