@@ -307,6 +307,148 @@ impl ProviderDownloadRequest {
     }
 }
 
+
+/// Host adapter implemented by the isolated Mornye runtime.
+#[async_trait::async_trait]
+pub trait MornyeDownloadRuntime: Send + Sync {
+    /// Checks whether this provider can resolve this track at the requested quality.
+    async fn quality_available(
+        &self,
+        provider_id: &str,
+        track_id: &str,
+        quality_id: &str,
+    ) -> Result<bool, String>;
+
+    /// Invokes the provider with a host-generated staging destination.
+    async fn invoke(
+        &self,
+        request: ProviderDownloadRequest,
+    ) -> Result<ProviderDownloadResult, String>;
+}
+
+/// A provider attempt that produced a validated staged file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SuccessfulDownloadAttempt {
+    pub selection: ResolvedDownloadSelection,
+    pub staged_file: PathBuf,
+    pub attempts_made: usize,
+}
+
+/// Failures retained for diagnostics when every ranked provider attempt fails.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadAttemptFailure {
+    pub provider_id: String,
+    pub quality_id: String,
+    pub reason: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DownloadExecutionError {
+    InvalidStagingRoot,
+    InvalidItemId,
+    NoEligibleQuality,
+    AllProvidersFailed(Vec<DownloadAttemptFailure>),
+}
+
+/// Execute ranked provider attempts. A failed availability check, invocation, or staged-file
+/// validation advances to the next candidate. Only a validated file is returned to the caller.
+pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
+    runtime: &R,
+    providers: &[DownloadProviderCandidate],
+    preference: &DownloadSelectionPreference,
+    track_id: &str,
+    item_id: &str,
+    staging_root: &Path,
+) -> Result<SuccessfulDownloadAttempt, DownloadExecutionError> {
+    if item_id.trim().is_empty()
+        || !item_id.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '-' || character == '_'
+        })
+    {
+        return Err(DownloadExecutionError::InvalidItemId);
+    }
+
+    let ranked = rank_download_attempts(providers, preference)
+        .map_err(|_| DownloadExecutionError::NoEligibleQuality)?;
+    std::fs::create_dir_all(staging_root)
+        .map_err(|_| DownloadExecutionError::InvalidStagingRoot)?;
+    let canonical_root = staging_root.canonicalize()
+        .map_err(|_| DownloadExecutionError::InvalidStagingRoot)?;
+    let mut failures = Vec::new();
+
+    for (index, selection) in ranked.iter().enumerate() {
+        let available = match runtime.quality_available(
+            &selection.provider_id,
+            track_id,
+            &selection.quality_id,
+        ).await {
+            Ok(available) => available,
+            Err(reason) => {
+                failures.push(DownloadAttemptFailure {
+                    provider_id: selection.provider_id.clone(),
+                    quality_id: selection.quality_id.clone(),
+                    reason,
+                });
+                continue;
+            }
+        };
+        if !available {
+            failures.push(DownloadAttemptFailure {
+                provider_id: selection.provider_id.clone(),
+                quality_id: selection.quality_id.clone(),
+                reason: "provider cannot resolve this track at the requested quality".into(),
+            });
+            continue;
+        }
+
+        let attempt_root = canonical_root.join(format!("{item_id}-{index}"));
+        if std::fs::create_dir(&attempt_root).is_err() {
+            failures.push(DownloadAttemptFailure {
+                provider_id: selection.provider_id.clone(),
+                quality_id: selection.quality_id.clone(),
+                reason: "could not create isolated staging directory".into(),
+            });
+            continue;
+        }
+        let request = ProviderDownloadRequest {
+            provider_id: selection.provider_id.clone(),
+            track_id: track_id.to_owned(),
+            quality_id: selection.quality_id.clone(),
+            item_id: format!("{item_id}-{index}"),
+            staging_path: attempt_root.clone(),
+            prepared_context: None,
+        };
+
+        let result = match runtime.invoke(request).await {
+            Ok(result) => result,
+            Err(reason) => {
+                failures.push(DownloadAttemptFailure {
+                    provider_id: selection.provider_id.clone(),
+                    quality_id: selection.quality_id.clone(),
+                    reason,
+                });
+                continue;
+            }
+        };
+        match result.staged_file(&attempt_root) {
+            Ok(staged_file) => {
+                return Ok(SuccessfulDownloadAttempt {
+                    selection: selection.clone(),
+                    staged_file,
+                    attempts_made: index + 1,
+                });
+            }
+            Err(error) => failures.push(DownloadAttemptFailure {
+                provider_id: selection.provider_id.clone(),
+                quality_id: selection.quality_id.clone(),
+                reason: format!("{error:?}"),
+            }),
+        }
+    }
+
+    Err(DownloadExecutionError::AllProvidersFailed(failures))
+}
+
 /// Untrusted callback result from Mornye's download provider.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct ProviderDownloadResult {
