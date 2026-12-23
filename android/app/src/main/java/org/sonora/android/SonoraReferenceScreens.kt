@@ -108,7 +108,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("APPEARANCE", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -119,7 +119,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("ABOUT", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Settings, null, tint = SonoraColors.Muted)
                 Text("Sonora for Android", Modifier.weight(1f).padding(horizontal = 12.dp))
