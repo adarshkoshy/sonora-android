@@ -1,5 +1,6 @@
 package org.sonora.android.provider
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -140,6 +141,8 @@ class NavidromeClient(
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                 setRequestProperty("User-Agent", "Sonora/0.1")
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             return@withContext ProviderResult.Failure(ProviderError.Network(error.message ?: "Connection failed"))
         }
@@ -167,6 +170,8 @@ class NavidromeClient(
                 return@withContext ProviderResult.Failure(failure)
             }
             ProviderResult.Success(parse(root))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             ProviderResult.Failure(ProviderError.Network(error.message ?: "Provider request failed"))
         } finally {
