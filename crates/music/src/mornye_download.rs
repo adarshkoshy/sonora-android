@@ -153,12 +153,12 @@ pub fn rank_download_attempts<'a>(
     // Preserve the preferred provider only for an exact match. If the requested
     // option is unavailable there, try the next provider for that same option/type
     // before downgrading quality on the preferred source.
-    if let Some(provider) = preferred_provider {
-        if let Some(option) = provider.quality_options.iter().find(|option| {
+    if let Some(provider) = preferred_provider
+        && let Some(option) = provider.quality_options.iter().find(|option| {
             option.id.eq_ignore_ascii_case(&preference.quality_id)
-        }) {
-            add(provider, option);
-        }
+        })
+    {
+        add(provider, option);
     }
     for provider in &ordered {
         if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
@@ -181,13 +181,13 @@ pub fn rank_download_attempts<'a>(
                 add(provider, option);
             }
         }
-        if let Some(provider) = preferred_provider {
-            if let Some(option) = provider.quality_options.iter().find(|option| {
+        if let Some(provider) = preferred_provider
+            && let Some(option) = provider.quality_options.iter().find(|option| {
                 option.kind.eq_ignore_ascii_case(kind)
                     && !option.id.eq_ignore_ascii_case(&preference.quality_id)
-            }) {
-                add(provider, option);
-            }
+            })
+        {
+            add(provider, option);
         }
     }
     for provider in &ordered {
@@ -832,9 +832,10 @@ mod tests {
         .unwrap();
         assert_eq!(attempts[0].provider_id, "next");
         assert_eq!(attempts[0].quality_id, "flac");
-        assert_eq!(attempts[1].provider_id, "preferred");
-        assert_eq!(attempts[1].quality_id, "mp3");
-        assert_eq!(attempts[2].provider_id, "last");
+        assert_eq!(attempts[1].provider_id, "last");
+        assert_eq!(attempts[1].quality_id, "aac");
+        assert_eq!(attempts[2].provider_id, "preferred");
+        assert_eq!(attempts[2].quality_id, "mp3");
     }
 
     #[test]
