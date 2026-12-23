@@ -44,6 +44,8 @@ class NavidromeProviderRepository(context: Context) {
         accounts.remove(accountId)
     }
 
+    fun allAccounts(): List<ProviderAccount> = accounts.all()
+
     fun connectedAccounts(): List<ProviderAccount> =
         accounts.all().filter { secrets.get(it.id) != null }
 }
