@@ -1175,7 +1175,10 @@ mod tests {
             staging.path(),
         )
         .await;
-        assert!(matches!(result, Err(DownloadExecutionError::AllProvidersFailed(_))));
+        assert!(matches!(
+            result,
+            Err(DownloadExecutionError::AllProvidersFailed(_))
+        ));
         assert!(!staging.path().join("download-escape-0").exists());
     }
 
