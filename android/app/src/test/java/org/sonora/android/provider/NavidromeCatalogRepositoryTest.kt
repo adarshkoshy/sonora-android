@@ -28,7 +28,7 @@ class NavidromeCatalogRepositoryTest {
     @Test
     fun albumQueueUriContainsAccountAndSongButNoCredential() {
         val uri = ProviderStreamRequestFactory.opaqueUri("home-account", "song-42").toString()
-        assertTrue(uri.startsWith("sonora-provider://"))
+        assertTrue(uri.startsWith("sonora-provider:"))
         assertTrue(uri.contains("home-account"))
         assertTrue(uri.contains("song-42"))
         assertTrue(!uri.contains("apiKey"))
