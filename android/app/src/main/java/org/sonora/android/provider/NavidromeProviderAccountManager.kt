@@ -2,6 +2,7 @@ package org.sonora.android.provider
 
 import android.content.Context
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 /** Public, credential-free snapshot for the Settings/provider-management surface. */
 data class NavidromeAccountSnapshot(
@@ -59,6 +60,8 @@ class NavidromeProviderAccountManager(context: Context) {
                     ProviderAccountOperation.Connected(
                         NavidromeAccountSnapshot(account, info, ProviderConnectionState.CONNECTED)
                     )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (error: Exception) {
                     ProviderAccountOperation.Failed(error.message ?: "Could not securely save this account.")
                 }
