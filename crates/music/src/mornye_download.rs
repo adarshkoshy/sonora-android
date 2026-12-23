@@ -30,7 +30,10 @@ impl DownloadQualityOption {
         if self.id.trim().is_empty() || self.label.trim().is_empty() {
             return Err(DownloadContractError::InvalidQuality);
         }
-        if !matches!(self.kind.trim().to_ascii_lowercase().as_str(), "" | "lossless" | "lossy" | "spatial") {
+        if !matches!(
+            self.kind.trim().to_ascii_lowercase().as_str(),
+            "" | "lossless" | "lossy" | "spatial"
+        ) {
             return Err(DownloadContractError::InvalidQualityKind(self.kind.clone()));
         }
         Ok(())
@@ -68,11 +71,15 @@ impl DownloadProviderManifest {
 
     /// Return only an exact manifest-advertised quality. Sonora must not invent a FLAC option.
     pub fn quality(&self, id: &str) -> Option<&DownloadQualityOption> {
-        self.quality_options.iter().find(|option| option.id.eq_ignore_ascii_case(id.trim()))
+        self.quality_options
+            .iter()
+            .find(|option| option.id.eq_ignore_ascii_case(id.trim()))
     }
 
     pub fn advertises_lossless(&self) -> bool {
-        self.quality_options.iter().any(|option| option.kind.eq_ignore_ascii_case("lossless"))
+        self.quality_options
+            .iter()
+            .any(|option| option.kind.eq_ignore_ascii_case("lossless"))
     }
 }
 
@@ -130,7 +137,6 @@ impl ProviderDownloadRequest {
 
 /// Untrusted callback result from Mornye's download provider.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct ProviderDownloadResult {
     pub success: bool,
     #[serde(default)]
@@ -163,12 +169,21 @@ impl ProviderDownloadResult {
     pub fn staged_file(&self, staging_root: &Path) -> Result<PathBuf, DownloadContractError> {
         if !self.success {
             return Err(DownloadContractError::ProviderFailed(
-                self.error_message.clone().unwrap_or_else(|| "provider reported failure".into()),
+                self.error_message
+                    .clone()
+                    .unwrap_or_else(|| "provider reported failure".into()),
             ));
         }
-        let candidate = self.file_path.as_deref().ok_or(DownloadContractError::MissingOutput)?;
-        let root = staging_root.canonicalize().map_err(|_| DownloadContractError::InvalidStagingRoot)?;
-        let file = candidate.canonicalize().map_err(|_| DownloadContractError::MissingOutput)?;
+        let candidate = self
+            .file_path
+            .as_deref()
+            .ok_or(DownloadContractError::MissingOutput)?;
+        let root = staging_root
+            .canonicalize()
+            .map_err(|_| DownloadContractError::InvalidStagingRoot)?;
+        let file = candidate
+            .canonicalize()
+            .map_err(|_| DownloadContractError::MissingOutput)?;
         if !file.starts_with(&root) {
             return Err(DownloadContractError::OutputEscapesStaging);
         }
@@ -238,10 +253,14 @@ mod tests {
                 {"id": "lossless", "kind": "lossless", "label": "Lossless FLAC"},
                 {"id": "320", "kind": "lossy", "label": "MP3 320"}
             ]
-        })).unwrap();
+        }))
+        .unwrap();
         manifest.validate().unwrap();
         assert!(manifest.advertises_lossless());
-        assert_eq!(manifest.quality("LOSSLESS").unwrap().label, "Lossless FLAC");
+        assert_eq!(
+            manifest.quality("LOSSLESS").unwrap().label,
+            "Lossless FLAC"
+        );
         assert!(manifest.quality("flac").is_none(), "quality IDs must not be guessed");
     }
 
@@ -252,17 +271,35 @@ mod tests {
             types: vec!["metadata_provider".into()],
             quality_options: vec![],
         };
-        assert_eq!(metadata_only.validate(), Err(DownloadContractError::NotDownloadProvider));
+        assert_eq!(
+            metadata_only.validate(),
+            Err(DownloadContractError::NotDownloadProvider)
+        );
 
         let duplicate = DownloadProviderManifest {
             name: "duplicate".into(),
             types: vec![DOWNLOAD_PROVIDER_TYPE.into()],
             quality_options: vec![
-                DownloadQualityOption { id: "flac".into(), kind: "lossless".into(), label: "FLAC".into(), description: String::new(), settings: vec![] },
-                DownloadQualityOption { id: "FLAC".into(), kind: "lossless".into(), label: "Other".into(), description: String::new(), settings: vec![] }
+                DownloadQualityOption {
+                    id: "flac".into(),
+                    kind: "lossless".into(),
+                    label: "FLAC".into(),
+                    description: String::new(),
+                    settings: vec![],
+                },
+                DownloadQualityOption {
+                    id: "FLAC".into(),
+                    kind: "lossless".into(),
+                    label: "Other".into(),
+                    description: String::new(),
+                    settings: vec![],
+                },
             ],
         };
-        assert!(matches!(duplicate.validate(), Err(DownloadContractError::DuplicateQuality(_))));
+        assert!(matches!(
+            duplicate.validate(),
+            Err(DownloadContractError::DuplicateQuality(_))
+        ));
     }
 
     #[test]
@@ -272,13 +309,24 @@ mod tests {
         fs::create_dir(&staging).unwrap();
         let audio = staging.join("track.flac");
         fs::write(&audio, b"fixture").unwrap();
-        let result = ProviderDownloadResult { success: true, file_path: Some(audio), ..Default::default() };
+        let result = ProviderDownloadResult {
+            success: true,
+            file_path: Some(audio),
+            ..Default::default()
+        };
         assert!(result.staged_file(&staging).is_ok());
 
         let outside = temp.path().join("outside.flac");
         fs::write(&outside, b"fixture").unwrap();
-        let escaped = ProviderDownloadResult { success: true, file_path: Some(outside), ..Default::default() };
-        assert_eq!(escaped.staged_file(&staging), Err(DownloadContractError::OutputEscapesStaging));
+        let escaped = ProviderDownloadResult {
+            success: true,
+            file_path: Some(outside),
+            ..Default::default()
+        };
+        assert_eq!(
+            escaped.staged_file(&staging),
+            Err(DownloadContractError::OutputEscapesStaging)
+        );
     }
 
     #[test]
@@ -302,7 +350,10 @@ mod tests {
             staging_path: PathBuf::from("relative/file.flac"),
             prepared_context: None,
         };
-        assert_eq!(request.validate(), Err(DownloadContractError::StagingPathMustBeAbsolute));
+        assert_eq!(
+            request.validate(),
+            Err(DownloadContractError::StagingPathMustBeAbsolute)
+        );
         let payload = serde_json::to_value(request.invocation()).unwrap();
         assert_eq!(payload["track_id"], "track");
         assert_eq!(payload["quality"], "lossless");
