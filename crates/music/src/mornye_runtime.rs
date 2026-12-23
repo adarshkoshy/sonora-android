@@ -102,8 +102,8 @@ impl MornyeExtensionRuntime {
                 .get("quality_options")
                 .cloned()
                 .unwrap_or_else(|| Value::Array(Vec::new()));
-            let quality_options: Vec<DownloadQualityOption> =
-                serde_json::from_value(options).map_err(|error| {
+            let quality_options: Vec<DownloadQualityOption> = serde_json::from_value(options)
+                .map_err(|error| {
                     format!("invalid quality options from provider {provider_id}: {error}")
                 })?;
 
@@ -148,16 +148,13 @@ impl MornyeDownloadRuntime for MornyeExtensionRuntime {
         _track_id: &str,
         quality_id: &str,
     ) -> Result<bool, String> {
-        let extension = self
-            .installed_extensions()?
-            .into_iter()
-            .find(|extension| {
-                extension
-                    .get("id")
-                    .or_else(|| extension.get("name"))
-                    .and_then(Value::as_str)
-                    == Some(provider_id)
-            });
+        let extension = self.installed_extensions()?.into_iter().find(|extension| {
+            extension
+                .get("id")
+                .or_else(|| extension.get("name"))
+                .and_then(Value::as_str)
+                == Some(provider_id)
+        });
 
         let Some(extension) = extension else {
             return Ok(false);
@@ -174,9 +171,10 @@ impl MornyeDownloadRuntime for MornyeExtensionRuntime {
             .and_then(Value::as_array)
             .is_some_and(|options| {
                 options.iter().any(|option| {
-                    option.get("id").and_then(Value::as_str).is_some_and(|id| {
-                        id.eq_ignore_ascii_case(quality_id)
-                    })
+                    option
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| id.eq_ignore_ascii_case(quality_id))
                 })
             }))
     }
