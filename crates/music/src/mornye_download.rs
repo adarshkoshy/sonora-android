@@ -112,6 +112,110 @@ pub struct ResolvedDownloadSelection {
     pub fallback_reason: Option<String>,
 }
 
+/// Ordered attempts for one track. The runtime advances when a provider cannot resolve
+/// the track or fails before producing a valid staged file.
+pub fn rank_download_attempts<'a>(
+    providers: &'a [DownloadProviderCandidate],
+    preference: &DownloadSelectionPreference,
+) -> Result<Vec<ResolvedDownloadSelection>, DownloadContractError> {
+    if preference.quality_id.trim().is_empty() {
+        return Err(DownloadContractError::InvalidQuality);
+    }
+
+    let mut ordered = providers.iter().collect::<Vec<_>>();
+    ordered.sort_by_key(|provider| provider.priority);
+    let preferred = preference.provider_id.as_deref().and_then(|id| {
+        ordered.iter().position(|provider| provider.provider_id == id)
+    });
+    let requested_kind = preferred
+        .and_then(|index| {
+            ordered[index].quality_options.iter().find(|option| {
+                option.id.eq_ignore_ascii_case(&preference.quality_id)
+            })
+        })
+        .or_else(|| {
+            ordered.iter().flat_map(|provider| provider.quality_options.iter())
+                .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
+        })
+        .map(|option| option.kind.to_ascii_lowercase());
+
+    let preferred_provider = preferred.map(|index| ordered[index]);
+    let mut attempts: Vec<(&DownloadProviderCandidate, &DownloadQualityOption)> = Vec::new();
+    let mut add = |provider: &'a DownloadProviderCandidate, option: &'a DownloadQualityOption| {
+        if !attempts.iter().any(|(existing_provider, existing_option)| {
+            existing_provider.provider_id == provider.provider_id
+                && existing_option.id.eq_ignore_ascii_case(&option.id)
+        }) {
+            attempts.push((provider, option));
+        }
+    };
+
+    if let Some(provider) = preferred_provider {
+        if let Some(option) = provider.quality_options.iter().find(|option| {
+            option.id.eq_ignore_ascii_case(&preference.quality_id)
+        }) {
+            add(provider, option);
+        }
+        if let Some(kind) = requested_kind.as_deref() {
+            if let Some(option) = provider.quality_options.iter().find(|option| {
+                option.kind.eq_ignore_ascii_case(kind)
+            }) {
+                add(provider, option);
+            }
+        }
+    }
+    for provider in &ordered {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            continue;
+        }
+        if let Some(option) = provider.quality_options.iter().find(|option| {
+            option.id.eq_ignore_ascii_case(&preference.quality_id)
+        }) {
+            add(provider, option);
+        }
+    }
+    if let Some(kind) = requested_kind.as_deref() {
+        for provider in &ordered {
+            if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+                continue;
+            }
+            if let Some(option) = provider.quality_options.iter().find(|option| {
+                option.kind.eq_ignore_ascii_case(kind)
+            }) {
+                add(provider, option);
+            }
+        }
+    }
+    for provider in &ordered {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            continue;
+        }
+        if let Some(option) = provider.quality_options.first() {
+            add(provider, option);
+        }
+    }
+
+    if attempts.is_empty() {
+        return Err(DownloadContractError::NoEligibleQuality);
+    }
+
+    Ok(attempts.into_iter().map(|(provider, option)| {
+        let used_fallback = preference.provider_id.as_deref() != Some(provider.provider_id.as_str())
+            || !option.id.eq_ignore_ascii_case(&preference.quality_id);
+        ResolvedDownloadSelection {
+            provider_id: provider.provider_id.clone(),
+            provider_name: provider.provider_name.clone(),
+            quality_id: option.id.clone(),
+            quality_label: option.label.clone(),
+            quality_kind: option.kind.clone(),
+            used_fallback,
+            fallback_reason: used_fallback.then(|| {
+                "The preferred source or audio type was unavailable; selected the next eligible advertised option.".into()
+            }),
+        }
+    }).collect())
+}
+
 /// Resolve a preferred source/quality against providers ordered by priority.
 ///
 /// Resolution order:
@@ -641,6 +745,46 @@ mod tests {
         assert_eq!(fallback.quality_id, "flac");
         assert!(fallback.used_fallback);
         assert!(fallback.fallback_reason.is_some());
+    }
+
+    #[test]
+    fn ranks_multiple_provider_attempts_in_fallback_order() {
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "preferred".into(),
+                provider_name: "Preferred".into(),
+                priority: 0,
+                quality_options: vec![quality("mp3", "lossy", "MP3")],
+            },
+            DownloadProviderCandidate {
+                provider_id: "next".into(),
+                provider_name: "Next".into(),
+                priority: 1,
+                quality_options: vec![
+                    quality("flac", "lossless", "FLAC"),
+                    quality("mp3", "lossy", "MP3"),
+                ],
+            },
+            DownloadProviderCandidate {
+                provider_id: "last".into(),
+                provider_name: "Last".into(),
+                priority: 2,
+                quality_options: vec![quality("aac", "lossy", "AAC")],
+            },
+        ];
+        let attempts = rank_download_attempts(
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("preferred".into()),
+                quality_id: "flac".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(attempts[0].provider_id, "next");
+        assert_eq!(attempts[0].quality_id, "flac");
+        assert_eq!(attempts[1].provider_id, "preferred");
+        assert_eq!(attempts[1].quality_id, "mp3");
+        assert_eq!(attempts[2].provider_id, "last");
     }
 
     #[test]
