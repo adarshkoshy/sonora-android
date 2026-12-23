@@ -334,6 +334,10 @@ pub trait MornyeDownloadRuntime: Send + Sync {
         &self,
         request: ProviderDownloadRequest,
     ) -> Result<ProviderDownloadResult, String>;
+
+    /// Requests that the isolated worker stop the invocation correlated by item ID.
+    /// Implementations should terminate the worker task and release extension resources.
+    async fn cancel(&self, _item_id: &str) {}
 }
 
 /// A provider attempt that produced a validated staged file.
@@ -358,11 +362,11 @@ pub enum DownloadExecutionError {
     InvalidItemId,
     InvalidTrackId,
     NoEligibleQuality,
+    Cancelled,
     AllProvidersFailed(Vec<DownloadAttemptFailure>),
 }
 
-/// Execute ranked provider attempts. A failed availability check, invocation, or staged-file
-/// validation advances to the next candidate. Only a validated file is returned to the caller.
+/// Execute ranked provider attempts without a cancellation signal.
 pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
     runtime: &R,
     providers: &[DownloadProviderCandidate],
@@ -370,6 +374,47 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
     track_id: &str,
     item_id: &str,
     staging_root: &Path,
+) -> Result<SuccessfulDownloadAttempt, DownloadExecutionError> {
+    execute_download_attempts_cancellable(
+        runtime,
+        providers,
+        preference,
+        track_id,
+        item_id,
+        staging_root,
+        None,
+    )
+    .await
+}
+
+/// Waits until the caller signals cancellation. A dropped sender also cancels the job.
+async fn wait_for_download_cancellation(
+    cancellation: &mut Option<tokio::sync::watch::Receiver<bool>>,
+) {
+    let Some(receiver) = cancellation.as_mut() else {
+        std::future::pending::<()>().await;
+        return;
+    };
+    loop {
+        if *receiver.borrow_and_update() {
+            return;
+        }
+        if receiver.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+/// Execute provider attempts while observing an optional cancellation signal. Cancellation
+/// is terminal: the active extension is asked to stop and its staging directory is removed.
+pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
+    runtime: &R,
+    providers: &[DownloadProviderCandidate],
+    preference: &DownloadSelectionPreference,
+    track_id: &str,
+    item_id: &str,
+    staging_root: &Path,
+    mut cancellation: Option<tokio::sync::watch::Receiver<bool>>,
 ) -> Result<SuccessfulDownloadAttempt, DownloadExecutionError> {
     if item_id.trim().is_empty()
         || !item_id.chars().all(|character| {
@@ -392,18 +437,26 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
     let mut failures = Vec::new();
 
     for (index, selection) in ranked.iter().enumerate() {
-        let available = match runtime
-            .quality_available(&selection.provider_id, track_id, &selection.quality_id)
-            .await
-        {
-            Ok(available) => available,
-            Err(reason) => {
-                failures.push(DownloadAttemptFailure {
-                    provider_id: selection.provider_id.clone(),
-                    quality_id: selection.quality_id.clone(),
-                    reason,
-                });
-                continue;
+        let availability = runtime.quality_available(
+            &selection.provider_id,
+            track_id,
+            &selection.quality_id,
+        );
+        let available = tokio::select! {
+            biased;
+            _ = wait_for_download_cancellation(&mut cancellation) => {
+                return Err(DownloadExecutionError::Cancelled);
+            }
+            result = availability => match result {
+                Ok(available) => available,
+                Err(reason) => {
+                    failures.push(DownloadAttemptFailure {
+                        provider_id: selection.provider_id.clone(),
+                        quality_id: selection.quality_id.clone(),
+                        reason,
+                    });
+                    continue;
+                }
             }
         };
         if !available {
@@ -443,16 +496,26 @@ pub async fn execute_download_attempts<R: MornyeDownloadRuntime>(
             continue;
         }
 
-        let result = match runtime.invoke(request).await {
-            Ok(result) => result,
-            Err(reason) => {
+        let invocation_id = request.item_id.clone();
+        let invocation = runtime.invoke(request);
+        let result = tokio::select! {
+            biased;
+            _ = wait_for_download_cancellation(&mut cancellation) => {
+                runtime.cancel(&invocation_id).await;
                 let _ = std::fs::remove_dir_all(&attempt_root);
-                failures.push(DownloadAttemptFailure {
-                    provider_id: selection.provider_id.clone(),
-                    quality_id: selection.quality_id.clone(),
-                    reason,
-                });
-                continue;
+                return Err(DownloadExecutionError::Cancelled);
+            }
+            result = invocation => match result {
+                Ok(result) => result,
+                Err(reason) => {
+                    let _ = std::fs::remove_dir_all(&attempt_root);
+                    failures.push(DownloadAttemptFailure {
+                        provider_id: selection.provider_id.clone(),
+                        quality_id: selection.quality_id.clone(),
+                        reason,
+                    });
+                    continue;
+                }
             }
         };
         match result.staged_file(&attempt_root) {
