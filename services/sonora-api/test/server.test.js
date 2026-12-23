@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "../src/server.js";
+import { validateProvider } from "@sonora/contracts";
 
 const providers = [
   { id: "primary", name: "Primary", priority: 0, qualityOptions: [{ id: "flac", label: "FLAC · Lossless", kind: "lossless" }] },
@@ -54,6 +55,31 @@ test("resolver reports fallback when the selected source is unavailable", async 
     assert.equal(body.selection.providerId, "backup");
     assert.equal(body.selection.usedFallback, true);
   });
+});
+
+test("unknown quality IDs fall back to the preferred provider's first advertised option", async () => {
+  await withServer({ providers }, async base => {
+    const response = await fetch(`${base}/v1/download/resolve`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ preference: { providerId: "primary", qualityId: "not-advertised" } })
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.selection.providerId, "primary");
+    assert.equal(body.selection.qualityId, "flac");
+    assert.equal(body.selection.usedFallback, true);
+  });
+});
+
+test("provider quality metadata has bounded labels and descriptions", () => {
+  assert.throws(() => validateProvider({
+    id: "oversized", name: "Oversized",
+    qualityOptions: [{ id: "flac", label: "x".repeat(257), kind: "lossless" }]
+  }), /invalid advertised quality option/i);
+  assert.throws(() => validateProvider({
+    id: "oversized", name: "Oversized",
+    qualityOptions: [{ id: "flac", label: "FLAC", kind: "lossless", description: "x".repeat(1025) }]
+  }), /invalid advertised quality option/i);
 });
 
 test("oversized resolver bodies are rejected", async () => {
