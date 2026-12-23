@@ -7,7 +7,8 @@ import java.util.UUID
 data class NavidromeAccountSnapshot(
     val account: ProviderAccount,
     val serverInfo: ProviderServerInfo?,
-    val connectionState: ProviderConnectionState
+    val connectionState: ProviderConnectionState,
+    val lastCheckError: String? = null
 )
 
 enum class ProviderConnectionState { CONNECTED, CREDENTIALS_UNAVAILABLE, NOT_VERIFIED }
