@@ -120,7 +120,8 @@ internal fun Modifier.sonoraGlassSurface(
     hazeState: HazeState,
     blurRadius: Dp = SonoraGlassTokens.glassBlurChrome,
     fill: Color = SonoraGlassTokens.sonoraGlassFill,
-    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(SonoraCorners.Large)
+    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(SonoraCorners.Large),
+    borderCornerRadius: Dp = SonoraCorners.Large
 ): Modifier = this
     .clip(shape)
     .hazeEffect(
@@ -139,7 +140,7 @@ internal fun Modifier.sonoraGlassSurface(
         )
     )
     .background(fill, shape)
-    .glassBorder()
+    .glassBorder(borderCornerRadius)
 
 /** Uses the device wallpaper/system accent on Android 12+, with a neutral fallback. */
 @Composable
