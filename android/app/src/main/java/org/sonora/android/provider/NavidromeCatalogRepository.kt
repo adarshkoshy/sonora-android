@@ -46,18 +46,24 @@ data class ProviderCatalogResponse<T>(
  */
 class NavidromeCatalogRepository(private val providers: NavidromeProviderRepository) {
     suspend fun browseArtists(): ProviderCatalogResponse<ProviderArtistHit> =
-        browseAcrossAccounts { client -> client.browseArtists() } { account, artist ->
-            ProviderArtistHit(artistMediaId(account.id, artist.id), account.id, account.displayName, artist)
-        }
+        browseAcrossAccounts(
+            request = { client -> client.browseArtists() },
+            map = { account, artist ->
+                ProviderArtistHit(artistMediaId(account.id, artist.id), account.id, account.displayName, artist)
+            }
+        )
 
     suspend fun browseAlbums(
         type: String = "alphabeticalByName",
         size: Int = 50,
         offset: Int = 0
     ): ProviderCatalogResponse<ProviderAlbumHit> =
-        browseAcrossAccounts { client -> client.browseAlbums(type, size, offset) } { account, album ->
-            ProviderAlbumHit(albumMediaId(account.id, album.id), account.id, account.displayName, album)
-        }
+        browseAcrossAccounts(
+            request = { client -> client.browseAlbums(type, size, offset) },
+            map = { account, album ->
+                ProviderAlbumHit(albumMediaId(account.id, album.id), account.id, account.displayName, album)
+            }
+        )
 
     suspend fun artistAlbums(accountId: String, artistId: String): ProviderResult<List<ProviderAlbumHit>> {
         val account = providers.connectedAccounts().firstOrNull { it.id == accountId }
@@ -102,22 +108,37 @@ class NavidromeCatalogRepository(private val providers: NavidromeProviderReposit
                 async {
                     val outcome = isolateProviderSearchTask {
                         val client = providers.client(account.id)
-                            ?: return@isolateProviderSearchTask Triple(
-                                ProviderCatalogSourceState(account.id, account.displayName, false, 0,
-                                    "Reconnect this provider"), emptyList<T>())
+                            ?: return@isolateProviderSearchTask Pair(
+                                ProviderCatalogSourceState(
+                                    account.id, account.displayName, false, 0, "Reconnect this provider"
+                                ),
+                                emptyList<T>()
+                            )
                         when (val result = request(client)) {
                             is ProviderResult.Success -> {
                                 val items = result.value.map { map(account, it) }
-                                Triple(ProviderCatalogSourceState(account.id, account.displayName, true, items.size), items)
+                                Pair(
+                                    ProviderCatalogSourceState(account.id, account.displayName, true, items.size),
+                                    items
+                                )
                             }
-                            is ProviderResult.Failure -> Triple(
-                                ProviderCatalogSourceState(account.id, account.displayName, false, 0,
-                                    result.error.message ?: "Catalog request failed"), emptyList<T>())
+                            is ProviderResult.Failure -> Pair(
+                                ProviderCatalogSourceState(
+                                    account.id, account.displayName, false, 0,
+                                    result.error.message ?: "Catalog request failed"
+                                ),
+                                emptyList<T>()
+                            )
                         }
                     }
                     outcome.getOrElse { error ->
-                        Triple(ProviderCatalogSourceState(account.id, account.displayName, false, 0,
-                            error.message ?: "Catalog request failed"), emptyList())
+                        Pair(
+                            ProviderCatalogSourceState(
+                                account.id, account.displayName, false, 0,
+                                error.message ?: "Catalog request failed"
+                            ),
+                            emptyList<T>()
+                        )
                     }
                 }
             }.awaitAll()
