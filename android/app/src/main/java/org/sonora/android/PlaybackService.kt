@@ -246,6 +246,20 @@ class PlaybackService : MediaSessionService() {
             return
         }
 
+        // Echo stream MediaItems contain short-lived, provider-controlled URLs and
+        // candidate-scoped credentials. Never write those into the playback snapshot.
+        // Navidrome items use credential-free sonora-provider:// opaque identifiers and
+        // are intentionally safe to persist.
+        val containsTransientRemoteSource = (0 until exoPlayer.mediaItemCount).any { index ->
+            val item = exoPlayer.getMediaItemAt(index)
+            val scheme = item.localConfiguration?.uri?.scheme?.lowercase()
+            item.mediaId.startsWith("echo:") || scheme == "http" || scheme == "https"
+        }
+        if (containsTransientRemoteSource) {
+            preferences.edit().remove(STATE_KEY).apply()
+            return
+        }
+
         val items = JSONArray()
         for (index in 0 until exoPlayer.mediaItemCount) {
             val item = exoPlayer.getMediaItemAt(index)
