@@ -165,10 +165,10 @@ internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) 
 @Composable
 private fun ProviderQuickCard(title: String, detail: String, available: Boolean, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier,
-        color = SonoraColors.Panel,
+        modifier = modifier.sonoraGlass(shape = RoundedCornerShape(12.dp), emphasis = if (available) 1.05f else 0.65f),
+        color = androidx.compose.ui.graphics.Color.Transparent,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, SonoraColors.Line)
+        border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent)
     ) {
         Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
