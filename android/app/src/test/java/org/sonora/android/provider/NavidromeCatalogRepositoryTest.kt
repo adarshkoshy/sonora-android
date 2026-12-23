@@ -47,7 +47,10 @@ class NavidromeCatalogRepositoryTest {
         ) ?: error("Expected a valid stream request")
 
         assertEquals("https://music.example.com/music/rest/stream", request.uri.toString())
-        assertTrue(request.body.toString(Charsets.UTF_8).contains("apiKey=private-api-key"))
+        val body = request.body.toString(Charsets.UTF_8)
+        assertTrue(body.contains("apiKey=private-api-key"))
+        assertTrue(body.contains("format=raw"))
+        assertTrue(!body.contains("&f=raw"))
         assertTrue(!request.uri.toString().contains("private-api-key"))
     }
 
