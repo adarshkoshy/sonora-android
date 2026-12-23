@@ -174,13 +174,13 @@ private fun ProviderQuickCard(title: String, detail: String, available: Boolean,
                 Icon(
                     if (available) Icons.Rounded.FolderOpen else Icons.Rounded.CloudOff,
                     contentDescription = null,
-                    tint = if (available) SonoraColors.Teal else SonoraColors.Muted,
+                    tint = if (available) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(title, color = SonoraColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Text(detail, color = if (available) SonoraColors.Teal else SonoraColors.Muted, fontSize = 10.sp, maxLines = 1)
+            Text(detail, color = if (available) MaterialTheme.colorScheme.primary else SonoraColors.Muted, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
