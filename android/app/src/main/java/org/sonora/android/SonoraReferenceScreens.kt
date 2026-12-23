@@ -43,9 +43,10 @@ internal fun SonoraSessions() {
     ) {
         SonoraPageHeader("Listen together", "Sessions")
         Surface(
-            color = SonoraColors.Panel,
+            modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Large), emphasis = 1.1f),
+            color = androidx.compose.ui.graphics.Color.Transparent,
             shape = RoundedCornerShape(SonoraCorners.Large),
-            border = BorderStroke(1.dp, SonoraColors.Line)
+            border = BorderStroke(0.dp, androidx.compose.ui.graphics.Color.Transparent)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(20.dp),
@@ -73,7 +74,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
     ) {
         SonoraPageHeader("App preferences", "Settings")
         Text("LIBRARY & SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.FolderOpen, null, tint = SonoraColors.Ink)
@@ -95,7 +96,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
             }
         }
         Text("PLAYBACK & AUDIO", color = SonoraColors.Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
-        Surface(color = SonoraColors.Panel, shape = RoundedCornerShape(SonoraCorners.Standard)) {
+        Surface(modifier = Modifier.sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard)), color = androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(SonoraCorners.Standard)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsCapabilityRow(Icons.Rounded.GraphicEq, "Equalizer", "No Android equalizer integration yet")
                 HorizontalDivider(color = SonoraColors.Line)
