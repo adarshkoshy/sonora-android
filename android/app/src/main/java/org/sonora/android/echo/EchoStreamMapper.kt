@@ -52,6 +52,7 @@ class EchoStreamMapper(
             sourceId = sourceId,
             url = uri.toASCIIString(),
             headers = headers,
+            allowedHosts = normalizedHosts,
             method = method,
             bodyBase64 = body,
             kind = source.kind,
@@ -80,7 +81,7 @@ class EchoStreamMapper(
     }
 
     private companion object {
-        val ALLOWED_METHODS = setOf("GET", "HEAD", "POST")
+        val ALLOWED_METHODS = setOf("GET", "POST")
         val HEADER_NAME = Regex("^[A-Za-z0-9!#$%&*+.^_|~-]+$")
         val FORBIDDEN_HEADERS = setOf(
             "host", "content-length", "transfer-encoding", "connection",
