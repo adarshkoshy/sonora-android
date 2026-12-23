@@ -44,6 +44,8 @@ internal object SonoraGlassTokens {
     val FillStrong = Color(0xBF191A1D)
     val Highlight = Color(0x1AFFFFFF)
     val Stroke = Color(0x0FFFFFFF)
+    val StrokeWidth = 1.dp
+    val HighlightInset = 0.5.dp
     val BlurChrome = 24.dp
     val BlurPanel = 40.dp
     val BlurDialog = 48.dp
@@ -97,13 +99,13 @@ internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modif
         drawRoundRect(
             color = SonoraGlassTokens.Stroke,
             cornerRadius = CornerRadius(radius),
-            style = Stroke(width = 1.dp.toPx())
+            style = Stroke(width = SonoraGlassTokens.StrokeWidth.toPx())
         )
         drawLine(
             color = SonoraGlassTokens.Highlight,
-            start = Offset(radius, 0.5.dp.toPx()),
-            end = Offset(size.width - radius, 0.5.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
+            start = Offset(radius, SonoraGlassTokens.HighlightInset.toPx()),
+            end = Offset(size.width - radius, SonoraGlassTokens.HighlightInset.toPx()),
+            strokeWidth = SonoraGlassTokens.StrokeWidth.toPx()
         )
     }
 
