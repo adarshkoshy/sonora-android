@@ -107,28 +107,32 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
         viewModelScope.launch {
             var operationError: Exception? = null
             try {
-                withContext(Dispatchers.IO) { manager.disconnect(accountId) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                operationError = error
-            }
+                try {
+                    withContext(Dispatchers.IO) { manager.disconnect(accountId) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    operationError = error
+                }
 
-            try {
-                val accounts = withContext(Dispatchers.IO) { manager.accounts() }
-                mutableState.value = mutableState.value.copy(
-                    accounts = accounts,
-                    errorMessage = operationError?.message,
-                    lastMessage = if (operationError == null) "Provider disconnected." else null
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                mutableState.value = mutableState.value.copy(
-                    errorMessage = error.message ?: operationError?.message ?: "Could not reload provider accounts.",
-                    lastMessage = null
-                )
+                try {
+                    val accounts = withContext(Dispatchers.IO) { manager.accounts() }
+                    mutableState.value = mutableState.value.copy(
+                        accounts = accounts,
+                        errorMessage = operationError?.message,
+                        lastMessage = if (operationError == null) "Provider disconnected." else null
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    mutableState.value = mutableState.value.copy(
+                        errorMessage = error.message ?: operationError?.message ?: "Could not reload provider accounts.",
+                        lastMessage = null
+                    )
+                }
             } finally {
+                // This outer finally also runs when disconnect itself is cancelled,
+                // before the account-reload step can begin.
                 mutableState.value = mutableState.value.copy(isWorking = false)
             }
         }
