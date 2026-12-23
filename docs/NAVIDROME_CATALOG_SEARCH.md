@@ -35,3 +35,17 @@ considered connected (metadata and decryptable secret both present).
 - A UI-facing ViewModel and connection flow still need to be implemented.
 - Remote stream playback still requires real-server and device validation, including
   range/seek behavior, server transcoding and token revocation while queued.
+
+
+## Android account lifecycle contract
+
+The provider account lifecycle is exposed without Compose dependencies:
+
+- `NavidromeProviderAccountManager.connect` validates an HTTPS server URL and API key, performs an authenticated `ping`, discovers OpenSubsonic extensions on a best-effort basis, and only then persists account metadata plus the API key through the Keystore-backed repository.
+- Existing accounts are updated by matching normalized server URL and username; otherwise a new opaque account ID is generated.
+- `refresh` re-checks authentication and server capabilities without exposing credentials.
+- `disconnect` removes encrypted credentials and account metadata.
+- `NavidromeProviderViewModel` exposes a `StateFlow<NavidromeProviderUiState>` with account snapshots, busy state, and operation feedback. UI can call `connect`, `refresh`, `disconnect`, `reload`, and `clearMessages`.
+- Persisted accounts are marked `NOT_VERIFIED` until a successful refresh in the current process/session; missing or undecryptable credentials are shown as `CREDENTIALS_UNAVAILABLE`. Do not display them as verified-connected based only on stored metadata.
+
+The ViewModel is presentation-neutral. The design team owns the Compose Settings/provider-management surface and can collect its StateFlow lifecycle-aware. No Compose presentation files are modified by this contract.
