@@ -27,13 +27,23 @@ async function readJson(request) {
   }
 }
 
-export function createServer({ providers = [] } = {}) {
+export function createServer({ providers = [], allowedOrigins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000", "http://127.0.0.1:3000"] } = {}) {
   if (!Array.isArray(providers) || providers.length > MAX_PROVIDER_COUNT) {
     throw new TypeError("Configured provider catalog is invalid");
   }
   providers.forEach(validateProvider);
 
   return createHttpServer(async (request, response) => {
+    const origin = request.headers.origin;
+    if (origin && allowedOrigins.includes(origin)) {
+      response.setHeader("access-control-allow-origin", origin);
+      response.setHeader("vary", "Origin");
+      response.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+      response.setHeader("access-control-allow-headers", "content-type");
+    }
+    if (request.method === "OPTIONS") {
+      return response.writeHead(origin && allowedOrigins.includes(origin) ? 204 : 403).end();
+    }
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     if (request.method === "GET" && url.pathname === "/health") {
       return sendJson(response, 200, { status: "ok", service: "sonora-api" });
