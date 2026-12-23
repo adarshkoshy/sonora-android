@@ -11,14 +11,17 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import org.sonora.android.provider.NavidromeProviderRepository
-import org.sonora.android.provider.ProviderDataSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import org.sonora.android.provider.NavidromeProviderRepository
+import org.sonora.android.provider.ProviderDataSourceFactory
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
