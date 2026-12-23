@@ -291,6 +291,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         AlertDialog(
             onDismissRequest = { createPlaylist = false },
             modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
+            shape = RoundedCornerShape(SonoraCorners.Large),
             containerColor = Color.Transparent,
             title = { Text("New playlist") },
             text = {
@@ -1046,6 +1047,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
     AlertDialog(
         modifier = Modifier.sonoraGlassSurface(hazeState, SonoraGlassTokens.BlurDialog, SonoraGlassTokens.FillStrong),
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(SonoraCorners.Large),
         containerColor = Color.Transparent,
         title = { Text("Up next") },
         text = {
