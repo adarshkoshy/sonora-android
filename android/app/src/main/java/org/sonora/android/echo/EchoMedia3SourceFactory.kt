@@ -36,13 +36,7 @@ class EchoMedia3SourceFactory(
         }
         require(!candidate.isVideo) { "Video-only Echo sources are not supported" }
 
-        val headers = candidate.headers.toMap()
         val requestPolicy = EchoRequestPolicy(candidate)
-        val method = when (candidate.method) {
-            "GET" -> DataSpec.HTTP_METHOD_GET
-            "POST" -> DataSpec.HTTP_METHOD_POST
-            else -> throw IllegalArgumentException("Unsupported HTTP method")
-        }
         require(candidate.kind == EchoSourceKind.PROGRESSIVE || candidate.method == "GET") {
             "HLS and DASH manifests must use GET requests"
         }
