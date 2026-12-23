@@ -125,16 +125,21 @@ pub fn rank_download_attempts<'a>(
     let mut ordered = providers.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|provider| provider.priority);
     let preferred = preference.provider_id.as_deref().and_then(|id| {
-        ordered.iter().position(|provider| provider.provider_id == id)
+        ordered
+            .iter()
+            .position(|provider| provider.provider_id == id)
     });
     let requested_kind = preferred
         .and_then(|index| {
-            ordered[index].quality_options.iter().find(|option| {
-                option.id.eq_ignore_ascii_case(&preference.quality_id)
-            })
+            ordered[index]
+                .quality_options
+                .iter()
+                .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
         })
         .or_else(|| {
-            ordered.iter().flat_map(|provider| provider.quality_options.iter())
+            ordered
+                .iter()
+                .flat_map(|provider| provider.quality_options.iter())
                 .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
         })
         .map(|option| option.kind.to_ascii_lowercase());
@@ -154,9 +159,10 @@ pub fn rank_download_attempts<'a>(
     // option is unavailable there, try the next provider for that same option/type
     // before downgrading quality on the preferred source.
     if let Some(provider) = preferred_provider
-        && let Some(option) = provider.quality_options.iter().find(|option| {
-            option.id.eq_ignore_ascii_case(&preference.quality_id)
-        })
+        && let Some(option) = provider
+            .quality_options
+            .iter()
+            .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
     {
         add(provider, option);
     }
@@ -314,7 +320,6 @@ impl ProviderDownloadRequest {
         Ok(())
     }
 }
-
 
 /// Host adapter implemented by the isolated Mornye runtime.
 #[async_trait::async_trait]
@@ -787,7 +792,8 @@ mod tests {
                 provider_id: Some("provider-b".into()),
                 quality_id: "flac".into(),
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(exact.provider_id, "provider-b");
         assert_eq!(exact.quality_id, "flac");
         assert!(!exact.used_fallback);
@@ -976,6 +982,121 @@ mod tests {
             state.transition(DownloadLifecycle::Downloading),
             Err(DownloadContractError::InvalidLifecycleTransition { .. })
         ));
+    }
+
+    struct MockRuntime {
+        available: std::collections::HashSet<String>,
+        fail_invoke: std::collections::HashSet<String>,
+    }
+
+    #[async_trait::async_trait]
+    impl MornyeDownloadRuntime for MockRuntime {
+        async fn quality_available(
+            &self,
+            provider_id: &str,
+            _track_id: &str,
+            _quality_id: &str,
+        ) -> Result<bool, String> {
+            Ok(self.available.contains(provider_id))
+        }
+
+        async fn invoke(
+            &self,
+            request: ProviderDownloadRequest,
+        ) -> Result<ProviderDownloadResult, String> {
+            if self.fail_invoke.contains(&request.provider_id) {
+                return Err("mock provider failure".into());
+            }
+            let output = request.staging_path.join("track.audio");
+            fs::write(&output, b"mock audio").map_err(|error| error.to_string())?;
+            Ok(ProviderDownloadResult {
+                success: true,
+                file_path: Some(output),
+                ..Default::default()
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn executor_skips_unavailable_provider_and_returns_actual_fallback() {
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "preferred".into(),
+                provider_name: "Preferred".into(),
+                priority: 0,
+                quality_options: vec![quality("mp3", "lossy", "MP3")],
+            },
+            DownloadProviderCandidate {
+                provider_id: "lossless-source".into(),
+                provider_name: "Lossless Source".into(),
+                priority: 1,
+                quality_options: vec![quality("flac", "lossless", "FLAC")],
+            },
+        ];
+        let runtime = MockRuntime {
+            available: ["lossless-source".to_string()].into_iter().collect(),
+            fail_invoke: std::collections::HashSet::new(),
+        };
+        let staging = tempfile::tempdir().unwrap();
+        let result = execute_download_attempts(
+            &runtime,
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("preferred".into()),
+                quality_id: "flac".into(),
+            },
+            "track-1",
+            "download-1",
+            staging.path(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result.selection.provider_id, "lossless-source");
+        assert_eq!(result.selection.quality_id, "flac");
+        assert!(result.selection.used_fallback);
+        assert_eq!(result.attempts_made, 1);
+        assert!(result.staged_file.is_file());
+    }
+
+    #[tokio::test]
+    async fn executor_advances_after_provider_invocation_failure() {
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "first".into(),
+                provider_name: "First".into(),
+                priority: 0,
+                quality_options: vec![quality("flac", "lossless", "FLAC")],
+            },
+            DownloadProviderCandidate {
+                provider_id: "second".into(),
+                provider_name: "Second".into(),
+                priority: 1,
+                quality_options: vec![quality("flac", "lossless", "FLAC")],
+            },
+        ];
+        let runtime = MockRuntime {
+            available: ["first".to_string(), "second".to_string()].into_iter().collect(),
+            fail_invoke: ["first".to_string()].into_iter().collect(),
+        };
+        let staging = tempfile::tempdir().unwrap();
+        let result = execute_download_attempts(
+            &runtime,
+            &providers,
+            &DownloadSelectionPreference {
+                provider_id: Some("first".into()),
+                quality_id: "flac".into(),
+            },
+            "track-2",
+            "download-2",
+            staging.path(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result.selection.provider_id, "second");
+        assert_eq!(result.attempts_made, 2);
+        assert!(result.staged_file.is_file());
     }
 
     #[test]
