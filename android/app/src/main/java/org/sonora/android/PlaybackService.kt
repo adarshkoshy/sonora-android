@@ -38,9 +38,20 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // The provider API key is carried in a POST body. Disable redirects so a
+        // server cannot forward that body to a different host (including 307/308).
+        val httpClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(java.time.Duration.ofSeconds(15))
+            .readTimeout(java.time.Duration.ofSeconds(30))
+            .build()
+        val httpFactory = OkHttpDataSource.Factory(httpClient)
+        val baseDataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
         val providerDataSourceFactory = ProviderDataSourceFactory(
             this,
-            NavidromeProviderRepository(applicationContext)
+            NavidromeProviderRepository(applicationContext),
+            baseDataSourceFactory
         )
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(providerDataSourceFactory))
