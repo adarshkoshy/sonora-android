@@ -3,6 +3,7 @@ package org.sonora.android.provider
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,23 +34,29 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
         if (mutableState.value.isWorking) return
         mutableState.value = mutableState.value.copy(isWorking = true, errorMessage = null, lastMessage = null)
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                manager.connect(baseUrl, username, apiKey, displayName)
-            }
-            when (result) {
-                is ProviderAccountOperation.Connected -> {
-                    val accounts = mutableState.value.accounts
-                        .filterNot { it.account.id == result.snapshot.account.id } + result.snapshot
-                    mutableState.value = mutableState.value.copy(
-                        accounts = accounts,
-                        isWorking = false,
-                        lastMessage = "Provider connected and credentials saved securely."
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    manager.connect(baseUrl, username, apiKey, displayName)
+                }
+                when (result) {
+                    is ProviderAccountOperation.Connected -> {
+                        val accounts = mutableState.value.accounts
+                            .filterNot { it.account.id == result.snapshot.account.id } + result.snapshot
+                        mutableState.value = mutableState.value.copy(
+                            accounts = accounts,
+                            lastMessage = "Provider connected and credentials saved securely."
+                        )
+                    }
+                    is ProviderAccountOperation.Failed -> mutableState.value = mutableState.value.copy(
+                        errorMessage = result.message
                     )
                 }
-                is ProviderAccountOperation.Failed -> mutableState.value = mutableState.value.copy(
-                    isWorking = false,
-                    errorMessage = result.message
-                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(errorMessage = error.message ?: "Provider connection failed.")
+            } finally {
+                mutableState.value = mutableState.value.copy(isWorking = false)
             }
         }
     }
@@ -58,32 +65,38 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
         if (mutableState.value.isWorking) return
         mutableState.value = mutableState.value.copy(isWorking = true, errorMessage = null, lastMessage = null)
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { manager.refresh(accountId) }
-            when (result) {
-                is ProviderAccountOperation.Connected -> {
-                    val current = mutableState.value.accounts
-                    val refreshed = current.map {
-                        if (it.account.id == accountId) result.snapshot else it
+            try {
+                val result = withContext(Dispatchers.IO) { manager.refresh(accountId) }
+                when (result) {
+                    is ProviderAccountOperation.Connected -> {
+                        val current = mutableState.value.accounts
+                        val refreshed = current.map {
+                            if (it.account.id == accountId) result.snapshot else it
+                        }
+                        mutableState.value = mutableState.value.copy(
+                            accounts = refreshed,
+                            lastMessage = "Provider connection verified."
+                        )
                     }
-                    mutableState.value = mutableState.value.copy(
-                        accounts = refreshed,
-                        isWorking = false,
-                        lastMessage = "Provider connection verified."
-                    )
-                }
-                is ProviderAccountOperation.Failed -> {
-                    val accounts = mutableState.value.accounts.map {
-                        if (it.account.id == accountId) it.copy(
-                            connectionState = ProviderConnectionState.NOT_VERIFIED,
-                            lastCheckError = result.message
-                        ) else it
+                    is ProviderAccountOperation.Failed -> {
+                        val accounts = mutableState.value.accounts.map {
+                            if (it.account.id == accountId) it.copy(
+                                connectionState = ProviderConnectionState.NOT_VERIFIED,
+                                lastCheckError = result.message
+                            ) else it
+                        }
+                        mutableState.value = mutableState.value.copy(
+                            accounts = accounts,
+                            errorMessage = result.message
+                        )
                     }
-                    mutableState.value = mutableState.value.copy(
-                        accounts = accounts,
-                        isWorking = false,
-                        errorMessage = result.message
-                    )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(errorMessage = error.message ?: "Provider refresh failed.")
+            } finally {
+                mutableState.value = mutableState.value.copy(isWorking = false)
             }
         }
     }
@@ -92,14 +105,32 @@ class NavidromeProviderViewModel(application: Application) : AndroidViewModel(ap
         if (mutableState.value.isWorking) return
         mutableState.value = mutableState.value.copy(isWorking = true, errorMessage = null, lastMessage = null)
         viewModelScope.launch {
-            val error = runCatching { withContext(Dispatchers.IO) { manager.disconnect(accountId) } }.exceptionOrNull()
-            val accounts = withContext(Dispatchers.IO) { manager.accounts() }
-            mutableState.value = mutableState.value.copy(
-                accounts = accounts,
-                isWorking = false,
-                errorMessage = error?.message,
-                lastMessage = if (error == null) "Provider disconnected." else null
-            )
+            var operationError: Exception? = null
+            try {
+                withContext(Dispatchers.IO) { manager.disconnect(accountId) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                operationError = error
+            }
+
+            try {
+                val accounts = withContext(Dispatchers.IO) { manager.accounts() }
+                mutableState.value = mutableState.value.copy(
+                    accounts = accounts,
+                    errorMessage = operationError?.message,
+                    lastMessage = if (operationError == null) "Provider disconnected." else null
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    errorMessage = error.message ?: operationError?.message ?: "Could not reload provider accounts.",
+                    lastMessage = null
+                )
+            } finally {
+                mutableState.value = mutableState.value.copy(isWorking = false)
+            }
         }
     }
 
