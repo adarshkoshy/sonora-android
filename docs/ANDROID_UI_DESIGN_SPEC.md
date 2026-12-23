@@ -158,7 +158,7 @@ The product owner has approved the supplied six-screen reference as the Android 
 
 ### Updated visual treatment
 - Preserve Sonora's near-black canvas and layered dark panels.
-- Use restrained violet as the primary interactive accent and teal for positive/available source states; artwork remains the dominant expressive color.
+- Use the Android 12+ Material You wallpaper-derived accent as the single active interactive accent; use Sonora's neutral `#E5E0D7` fallback before Android 12. The violet/teal hues visible in the supplied reference are not fixed brand colors and must not override the system wallpaper accent. Positive/available states may use semantic styling only when it remains derived from the active system palette and passes contrast checks; artwork remains the dominant expressive color.
 - Keep typography, dividers, card radii and touch targets consistent with the tokens in `SonoraTheme.kt`.
 - The reference is an information-architecture and visual target, not evidence that every depicted provider or advanced feature is already available.
 
