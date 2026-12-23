@@ -1087,7 +1087,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(track.artist, color = SonoraMuted, fontSize = 11.sp, maxLines = 1)
+                                Text(track.artist, color = SonoraInk, fontSize = 11.sp, maxLines = 1)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(
