@@ -804,7 +804,8 @@ mod tests {
                 provider_id: Some("provider-a".into()),
                 quality_id: "flac".into(),
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(fallback.provider_id, "provider-b");
         assert_eq!(fallback.quality_id, "flac");
         assert!(fallback.used_fallback);
@@ -876,7 +877,8 @@ mod tests {
                 provider_id: Some("provider-a".into()),
                 quality_id: "flac".into(),
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(selected.provider_id, "provider-b");
         assert_eq!(selected.quality_id, "lossless-standard");
         assert!(selected.used_fallback);
@@ -1076,7 +1078,9 @@ mod tests {
             },
         ];
         let runtime = MockRuntime {
-            available: ["first".to_string(), "second".to_string()].into_iter().collect(),
+            available: ["first".to_string(), "second".to_string()]
+                .into_iter()
+                .collect(),
             fail_invoke: ["first".to_string()].into_iter().collect(),
         };
         let staging = tempfile::tempdir().unwrap();
