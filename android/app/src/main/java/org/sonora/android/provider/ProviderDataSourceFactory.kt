@@ -14,9 +14,10 @@ import androidx.media3.datasource.ResolvingDataSource
  */
 class ProviderDataSourceFactory(
     context: Context,
-    private val repository: NavidromeProviderRepository
+    private val repository: NavidromeProviderRepository,
+    baseDataSourceFactory: DataSource.Factory = DefaultDataSource.Factory(context)
 ) : DataSource.Factory {
-    private val delegate = ResolvingDataSource.Factory(DefaultDataSource.Factory(context)) { dataSpec ->
+    private val delegate = ResolvingDataSource.Factory(baseDataSourceFactory) { dataSpec ->
         val request = repository.streamRequest(dataSpec.uri)
             ?: if (dataSpec.uri.scheme == ProviderStreamRequestFactory.URI_SCHEME) {
                 throw IllegalStateException("Provider account is unavailable or stream URI is invalid")

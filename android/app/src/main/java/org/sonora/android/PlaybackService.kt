@@ -11,14 +11,17 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import org.sonora.android.provider.NavidromeProviderRepository
-import org.sonora.android.provider.ProviderDataSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
+import org.sonora.android.provider.NavidromeProviderRepository
+import org.sonora.android.provider.ProviderDataSourceFactory
 
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
@@ -38,9 +41,20 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        // The provider API key is carried in a POST body. Disable redirects so a
+        // server cannot forward that body to a different host (including 307/308).
+        val httpClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(java.time.Duration.ofSeconds(15))
+            .readTimeout(java.time.Duration.ofSeconds(30))
+            .build()
+        val httpFactory = OkHttpDataSource.Factory(httpClient)
+        val baseDataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
         val providerDataSourceFactory = ProviderDataSourceFactory(
             this,
-            NavidromeProviderRepository(applicationContext)
+            NavidromeProviderRepository(applicationContext),
+            baseDataSourceFactory
         )
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(providerDataSourceFactory))

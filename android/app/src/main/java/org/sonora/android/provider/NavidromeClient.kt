@@ -1,5 +1,6 @@
 package org.sonora.android.provider
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -69,6 +70,24 @@ class NavidromeClient(
         return request("getAlbumList2", mapOf("type" to type, "size" to size.toString(),
             "offset" to offset.toString())) { response ->
             val albums = response.optJSONObject("albumList2")?.optJSONArray("album") ?: JSONArray()
+            buildList {
+                for (i in 0 until albums.length()) {
+                    val album = albums.optJSONObject(i) ?: continue
+                    val id = album.optString("id").takeIf(String::isNotBlank) ?: continue
+                    add(RemoteAlbum(id, album.optString("name", "Unknown album"),
+                        album.optString("artist").takeIf(String::isNotBlank),
+                        album.optInt("songCount").takeIf { it > 0 },
+                        album.optString("coverArt").takeIf(String::isNotBlank)))
+                }
+            }
+        }
+    }
+
+    suspend fun getArtistAlbums(artistId: String): ProviderResult<List<RemoteAlbum>> {
+        if (artistId.isBlank()) return ProviderResult.Failure(
+            ProviderError.InvalidConfiguration("Artist ID cannot be blank"))
+        return request("getArtist", mapOf("id" to artistId)) { response ->
+            val albums = response.optJSONObject("artist")?.optJSONArray("album") ?: JSONArray()
             buildList {
                 for (i in 0 until albums.length()) {
                     val album = albums.optJSONObject(i) ?: continue
@@ -167,6 +186,8 @@ class NavidromeClient(
                 return@withContext ProviderResult.Failure(failure)
             }
             ProviderResult.Success(parse(root))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             ProviderResult.Failure(ProviderError.Network(error.message ?: "Provider request failed"))
         } finally {
