@@ -1,22 +1,20 @@
 package org.sonora.android.bridge
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
-import kotlinx.coroutines.isActive
 
 data class ProviderQualityOption(
     val id: String,
@@ -50,7 +48,7 @@ data class DownloadSelection(
  */
 class SonoraApiClient(
     baseUrl: String,
-    private val bearerToken: String? = null,
+    private val bearerToken: String,
     private val httpClient: OkHttpClient = OkHttpClient()
 ) {
     private val base: HttpUrl = validateEndpoint(baseUrl, bearerToken)
@@ -89,7 +87,7 @@ class SonoraApiClient(
         suspendCancellableCoroutine { continuation ->
             val authenticated = request.newBuilder()
                 .header("Accept", "application/json")
-                .apply { bearerToken?.let { header("Authorization", "Bearer $it") } }
+                .header("Authorization", "Bearer $bearerToken")
                 .build()
             val call = httpClient.newCall(authenticated)
             continuation.invokeOnCancellation { call.cancel() }
@@ -156,7 +154,7 @@ class SonoraApiClient(
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-        internal fun validateEndpoint(baseUrl: String, bearerToken: String?): HttpUrl {
+        internal fun validateEndpoint(baseUrl: String, bearerToken: String): HttpUrl {
             val endpoint = baseUrl.trimEnd('/').toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Sonora API base URL is invalid")
             require(endpoint.encodedUsername.isEmpty() && endpoint.encodedPassword.isEmpty()) {
@@ -171,7 +169,7 @@ class SonoraApiClient(
             require(endpoint.scheme == "https") {
                 "Android connections to the Sonora API require HTTPS"
             }
-            require(!bearerToken.isNullOrBlank() && bearerToken.length >= 32) {
+            require(bearerToken.length >= 32) {
                 "A bearer token of at least 32 characters is required"
             }
             return endpoint
