@@ -54,13 +54,17 @@ class NavidromeCatalogSearchRepository(
                 async {
                     val client = providers.client(account.id)
                     if (client == null) {
-                        account to ProviderSearchSourceState(
-                            accountId = account.id,
-                            accountName = account.displayName,
-                            succeeded = false,
-                            resultCount = 0,
-                            message = "Reconnect this provider"
-                        ) to emptyList()
+                        Triple(
+                            account,
+                            ProviderSearchSourceState(
+                                accountId = account.id,
+                                accountName = account.displayName,
+                                succeeded = false,
+                                resultCount = 0,
+                                message = "Reconnect this provider"
+                            ),
+                            emptyList()
+                        )
                     } else {
                         when (val result = client.searchSongs(normalized, countPerProvider)) {
                             is ProviderResult.Success -> {
