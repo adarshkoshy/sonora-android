@@ -207,3 +207,16 @@ This is the first Media3 source-construction layer. It is not yet wired into the
 ### Request-policy hardening
 
 The service-integrated `EchoMedia3SourceFactory` is the active implementation (the earlier standalone prototype was removed). It validates every requested HLS/DASH child manifest and segment against the candidate's explicit host allowlist, requires HTTPS/default port, rejects URL user-info/fragments, and disables automatic redirects. Only the root request receives the candidate's configured method/body; child requests use GET. The candidate's headers are scoped to that factory and are sent only after the per-request host check. Tests also assert that the normalized approved-host set survives mapping.
+
+
+### Credential-safe Media3 request routing
+
+The Media3 resolver now delegates each URI to a pure Kotlin `EchoRequestPolicy`, covered by JVM tests:
+
+- The root request uses the Echo method/body and candidate headers.
+- Subsequent requests to the same approved origin may reuse that origin's headers, but always use GET and never reuse the root body.
+- Requests to additional explicitly approved CDN origins use GET with no inherited authorization/cookie headers.
+- Every request must remain HTTPS, on an exact allowlisted host, default HTTPS port, without URL user-info or fragments.
+- Automatic redirects remain disabled, so 3xx responses fail closed.
+
+This prevents the common cross-CDN credential leak while retaining authenticated same-origin HLS/DASH segment requests. Redirect-based providers still need an explicit hop-by-hop resolver. These policy tests are separate from physical streaming tests.
