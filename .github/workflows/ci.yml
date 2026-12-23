@@ -181,6 +181,40 @@ jobs:
         working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
         run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
 
+  # The Android-only Mornye adapter is cfg-gated and therefore invisible to host checks.
+  # Compile the music crate for Android explicitly, with the NDK and libclang used by rquickjs.
+  mornye-android:
+    name: Mornye Android Rust target
+    if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang libclang-dev cmake pkg-config build-essential
+
+      - name: Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Rust toolchain and Android target
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-linux-android
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
+
+      - name: bootstrap Mornye Cargo.lock
+        run: cargo generate-lockfile
+
+      - name: compile Android Mornye adapter
+        run: cargo check --locked --package music --target aarch64-linux-android
+
   # GitHub's macOS arm64 runners are often short of machines: a job waits five or ten minutes for
   # one, or is cancelled after fifteen without running a step. Only the code that compiles for
   # macOS alone needs a Mac to lint, so a pull request asks for one only when touches-macos.py
