@@ -3,6 +3,7 @@ package org.sonora.android
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
@@ -51,6 +52,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -70,6 +72,7 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
+    val playlistStore = remember { PlaylistStore(context) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var destination by remember { mutableStateOf(SonoraDestination.Home) }
     var section by remember { mutableStateOf(SonoraLibrarySection.Songs) }
@@ -78,11 +81,17 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var showPlayer by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var favoriteIds by remember { mutableStateOf(preferences.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
-    var playlistNames by remember { mutableStateOf(preferences.getStringSet("playlist_names", emptySet())?.toSet() ?: emptySet()) }
+    var playlistNames by remember { mutableStateOf(playlistStore.names()) }
     var activePlaylist by remember { mutableStateOf<String?>(null) }
     var playlistRevision by remember { mutableIntStateOf(0) }
     var createPlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var renamePlaylist by remember { mutableStateOf(false) }
+    var renamedPlaylistName by remember { mutableStateOf("") }
+    var playlistMessage by remember { mutableStateOf<String?>(null) }
+    val playlistScope = rememberCoroutineScope()
+    val m3uFiles = remember { M3uPlaylistFileRepository(context) }
+    val m3uResolver = remember { M3uMediaStoreResolver(context) }
     var playlistForTrack by remember { mutableStateOf<AudioTrack?>(null) }
     val lyricsRepository = remember { LocalLyricsRepository(context) }
     var lyrics by remember { mutableStateOf<List<TimedLyricLine>>(emptyList()) }
@@ -124,6 +133,83 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                 if (selected?.id == trackId) lyrics = emptyList()
             }
         }
+    }
+
+    val m3uImportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            }.getOrNull().orEmpty()
+            if (!displayName.endsWith(".m3u", true) && !displayName.endsWith(".m3u8", true)) {
+                playlistMessage = "Choose an .m3u or .m3u8 playlist."
+            } else {
+                playlistScope.launch {
+                    val entries = m3uFiles.import(uri)
+                    if (entries == null) {
+                        playlistMessage = "Could not read this playlist. Check that it is a valid UTF-8 M3U file."
+                    } else {
+                        val resolution = runCatching { m3uResolver.resolve(entries) }.getOrNull()
+                        if (resolution == null) {
+                            playlistMessage = "Could not match playlist entries against your local music library."
+                        } else {
+                            val proposedName = displayName.substringBeforeLast('.').trim().take(80).ifBlank { "Imported playlist" }
+                            val existingNames = playlistStore.names()
+                            var playlistName = proposedName
+                            var suffix = 2
+                            while (playlistName in existingNames) {
+                                playlistName = "$proposedName ($suffix)"
+                                suffix++
+                            }
+                            if (playlistStore.create(playlistName)) {
+                                resolution.matchedTrackIds.forEach { playlistStore.addTrack(playlistName, it) }
+                                playlistNames = playlistStore.names()
+                                activePlaylist = playlistName
+                                section = SonoraLibrarySection.Playlists
+                                destination = SonoraDestination.Library
+                                playlistRevision++
+                                playlistMessage = "Imported ${resolution.matchedTrackIds.size} tracks. ${resolution.unmatchedLocations.size} unmatched and ${resolution.ambiguousLocations.size} ambiguous entries were skipped."
+                            } else {
+                                playlistMessage = "Could not create the imported playlist."
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val m3uExportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri ->
+        val name = activePlaylist
+        if (uri != null && name != null) {
+            playlistScope.launch {
+                val entries = m3uResolver.exportEntries(playlistStore.trackIds(name), tracks)
+                val saved = m3uFiles.export(uri, entries)
+                playlistMessage = if (saved) "Exported ${entries.size} tracks." else "Could not export this playlist."
+            }
+        }
+    }
+
+    fun chooseM3uImport() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl",
+                "application/x-mpegURL", "text/plain", "application/octet-stream"
+            ))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        m3uImportPicker.launch(intent)
+    }
+
+    fun chooseM3uExport() {
+        val name = activePlaylist ?: return
+        m3uExportPicker.launch("$name.m3u")
     }
 
     fun chooseLyrics() {
@@ -206,9 +292,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     }
     fun createNewPlaylist() {
         val name = newPlaylistName.trim()
-        if (name.isNotEmpty() && name !in playlistNames) {
-            playlistNames = playlistNames + name
-            preferences.edit().putStringSet("playlist_names", playlistNames).apply()
+        if (playlistStore.create(name)) {
+            playlistNames = playlistStore.names()
             activePlaylist = name
             section = SonoraLibrarySection.Playlists
             destination = SonoraDestination.Library
@@ -216,12 +301,18 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             createPlaylist = false
         }
     }
+    fun commitPlaylistRename() {
+        val currentName = activePlaylist ?: return
+        if (playlistStore.rename(currentName, renamedPlaylistName)) {
+            playlistNames = playlistStore.names()
+            activePlaylist = renamedPlaylistName.trim()
+            playlistRevision++
+            renamePlaylist = false
+            renamedPlaylistName = ""
+        }
+    }
     fun addToPlaylist(name: String, track: AudioTrack) {
-        val key = "playlist_" + name
-        val ids = preferences.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
-        ids.add(track.id.toString())
-        preferences.edit().putStringSet(key, ids).apply()
-        playlistRevision++
+        if (playlistStore.addTrack(name, track.id)) playlistRevision++
         playlistForTrack = null
     }
 
@@ -306,16 +397,24 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         playlistRevision = playlistRevision,
                         onOpenPlaylist = { activePlaylist = it },
                         onCreatePlaylist = { createPlaylist = true },
+                        onImportPlaylist = ::chooseM3uImport,
+                        onExportPlaylist = ::chooseM3uExport,
+                        playlistMessage = playlistMessage,
                         onDeletePlaylist = { name ->
-                            preferences.edit().remove("playlist_$name")
-                                .putStringSet("playlist_names", playlistNames - name).apply()
-                            playlistNames = playlistNames - name
+                            if (playlistStore.delete(name)) {
+                                playlistNames = playlistStore.names()
+                                playlistRevision++
+                            }
                             if (activePlaylist == name) activePlaylist = null
+                        },
+                        onRenamePlaylist = { name ->
+                            renamedPlaylistName = name
+                            renamePlaylist = true
                         },
                         onPlay = { track, queue -> start(track, queue) },
                         onToggleFavorite = ::toggleFavorite,
                         onAddToPlaylist = { playlistForTrack = it },
-                        preferences = preferences
+                        playlistStore = playlistStore
                     )
                     SonoraDestination.Sessions -> SonoraSessions()
                     SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
@@ -356,6 +455,27 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
             },
             confirmButton = { TextButton(onClick = ::createNewPlaylist) { Text("Create") } },
             dismissButton = { TextButton(onClick = { createPlaylist = false }) { Text("Cancel") } }
+        )
+    }
+    if (renamePlaylist && activePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = { renamePlaylist = false },
+            containerColor = SonoraPanel,
+            title = { Text("Rename playlist") },
+            text = {
+                OutlinedTextField(
+                    value = renamedPlaylistName,
+                    onValueChange = { renamedPlaylistName = it },
+                    singleLine = true,
+                    placeholder = { Text("Playlist name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = ::commitPlaylistRename, enabled = renamedPlaylistName.isNotBlank()) {
+                    Text("Save")
+                }
+            },
+            dismissButton = { TextButton(onClick = { renamePlaylist = false }) { Text("Cancel") } }
         )
     }
     playlistForTrack?.let { track ->
@@ -562,16 +682,20 @@ private fun SonoraLibrary(
     playlistRevision: Int,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
+    onImportPlaylist: () -> Unit,
+    onExportPlaylist: () -> Unit,
+    playlistMessage: String?,
     onDeletePlaylist: (String) -> Unit,
+    onRenamePlaylist: (String) -> Unit,
     onPlay: (AudioTrack, List<AudioTrack>) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit,
-    preferences: android.content.SharedPreferences
+    playlistStore: PlaylistStore
 ) {
     val playlistTracks = remember(activePlaylist, playlistRevision, tracks) {
         activePlaylist?.let { name ->
-            val ids = preferences.getStringSet("playlist_$name", emptySet()).orEmpty()
-            tracks.filter { it.id.toString() in ids }
+            val ids = playlistStore.trackIds(name)
+            tracks.filter { it.id in ids }
         }.orEmpty()
     }
     val grouped = remember(tracks, section) {
@@ -587,10 +711,14 @@ private fun SonoraLibrary(
             title = activePlaylist ?: "Library",
             trailing = {
                 if (section == SonoraLibrarySection.Playlists && activePlaylist == null) {
+                    IconButton(onClick = onImportPlaylist) { Icon(Icons.Rounded.LibraryMusic, "Import M3U playlist") }
                     IconButton(onClick = onCreatePlaylist) { Icon(Icons.Rounded.Add, "Create playlist") }
                 }
             }
         )
+        if (playlistMessage != null) {
+            Text(playlistMessage, color = SonoraMuted, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
         if (!hasPermission) {
             SonoraEmptyState("Music access needed", "Allow audio access to see your local library.", Icons.Rounded.LibraryMusic)
             return@Column
@@ -603,6 +731,8 @@ private fun SonoraLibrary(
                     Text("All playlists")
                 }
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = onExportPlaylist) { Text("Export", color = SonoraMuted) }
+                TextButton(onClick = { onRenamePlaylist(activePlaylist) }) { Text("Rename", color = SonoraMuted) }
                 TextButton(onClick = { onDeletePlaylist(activePlaylist) }) { Text("Delete", color = SonoraMuted) }
             }
             if (playlistTracks.isEmpty()) {
@@ -695,7 +825,7 @@ private fun SonoraLibrary(
                             }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                 Text(name, fontWeight = FontWeight.Medium)
-                                val count = preferences.getStringSet("playlist_$name", emptySet())?.size ?: 0
+                                val count = playlistStore.trackIds(name).size
                                 Text("$count songs", color = SonoraMuted, fontSize = 12.sp)
                             }
                             Icon(Icons.Rounded.ChevronRight, null, tint = SonoraMuted)
@@ -824,6 +954,8 @@ private fun SonoraNowPlaying(
     var shuffle by remember(controller) { mutableStateOf(controller?.shuffleModeEnabled == true) }
     var repeat by remember(controller) { mutableIntStateOf(controller?.repeatMode ?: Player.REPEAT_MODE_OFF) }
     var dragging by remember(controller, track.id) { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var sleepTimerMinutes by remember { mutableIntStateOf(30) }
     var canPlayPause by remember(controller) {
         mutableStateOf(controller?.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) == true)
     }
@@ -1089,13 +1221,15 @@ private fun SonoraNowPlaying(
                     Spacer(Modifier.width(6.dp))
                     Text("Queue (\${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
                 }
-                OutlinedButton(
-                    onClick = onChooseLyrics,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
+                OutlinedButton(onClick = onChooseLyrics, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Icon(Icons.Rounded.MusicNote, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (lyrics.isEmpty()) "Choose lyrics" else "Replace lyrics", fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = { showSleepTimerDialog = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Icon(Icons.Rounded.Bedtime, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Sleep timer", fontSize = 11.sp)
                 }
                 OutlinedButton(onClick = {}, enabled = false, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     Icon(Icons.Rounded.GraphicEq, null, modifier = Modifier.size(16.dp))
@@ -1105,6 +1239,51 @@ private fun SonoraNowPlaying(
             }
         }
         }
+    }
+    if (showSleepTimerDialog) {
+        AlertDialog(
+            onDismissRequest = { showSleepTimerDialog = false },
+            containerColor = SonoraPanel,
+            title = { Text("Sleep timer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Pause playback automatically after", color = SonoraMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(15, 30, 45, 60).forEach { minutes ->
+                            FilterChip(
+                                selected = sleepTimerMinutes == minutes,
+                                onClick = { sleepTimerMinutes = minutes },
+                                label = { Text("${minutes}m") }
+                            )
+                        }
+                    }
+                    Text("The timer keeps counting while playback is paused.", color = SonoraMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller?.sendCustomCommand(
+                        SessionCommand(SleepTimerCommands.START, Bundle.EMPTY),
+                        Bundle().apply {
+                            putLong(SleepTimerCommands.KEY_DURATION_MS, sleepTimerMinutes * 60_000L)
+                        }
+                    )
+                    showSleepTimerDialog = false
+                }) { Text("Start timer") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        controller?.sendCustomCommand(
+                            SessionCommand(SleepTimerCommands.CANCEL, Bundle.EMPTY),
+                            Bundle.EMPTY
+                        )
+                        showSleepTimerDialog = false
+                    }) { Text("Cancel timer") }
+                    TextButton(onClick = { showSleepTimerDialog = false }) { Text("Close") }
+                }
+            }
+        )
     }
 }
 
