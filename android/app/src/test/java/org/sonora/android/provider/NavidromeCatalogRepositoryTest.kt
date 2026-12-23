@@ -2,6 +2,7 @@ package org.sonora.android.provider
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -33,6 +34,26 @@ class NavidromeCatalogRepositoryTest {
         assertTrue(uri.contains("song-42"))
         assertTrue(!uri.contains("apiKey"))
         assertTrue(!uri.contains("secret"))
+    }
+
+    @Test
+    fun streamRequestUsesHttpsPostEndpointAndKeepsCredentialOutOfUrl() {
+        val opaque = ProviderStreamRequestFactory.opaqueUri("home", "song")
+        val request = ProviderStreamRequestFactory.create(
+            opaque, "https://music.example.com/music", "private-api-key"
+        )
+
+        assertEquals("https://music.example.com/music/rest/stream", request?.uri.toString())
+        assertTrue(request?.body?.toString(Charsets.UTF_8)?.contains("apiKey=private-api-key") == true)
+        assertTrue(!request.uri.toString().contains("private-api-key"))
+    }
+
+    @Test
+    fun decoratedOpaqueUrisAreRejected() {
+        val decorated = android.net.Uri.parse("sonora-provider:/home/song?apiKey=leak")
+        assertNull(
+            ProviderStreamRequestFactory.create(decorated, "https://music.example.com", "private-api-key")
+        )
     }
 
     @Test
