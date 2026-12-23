@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 
 pub const DOWNLOAD_PROVIDER_TYPE: &str = "download_provider";
 
+/// Maximum time spent waiting for an extension worker's cancellation callback.
+const CANCEL_CALLBACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// A download quality advertised by an extension manifest.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -405,8 +408,32 @@ async fn wait_for_download_cancellation(
     }
 }
 
+/// Returns true when cancellation was signalled or its sender was dropped.
+fn download_cancelled(cancellation: &Option<tokio::sync::watch::Receiver<bool>>) -> bool {
+    match cancellation {
+        None => false,
+        Some(receiver) => *receiver.borrow() || receiver.has_changed().is_err(),
+    }
+}
+
+/// Remove staging data through Tokio's filesystem pool, retrying transient file-lock errors.
+async fn remove_staging_dir(path: &Path) {
+    for attempt in 0..3u64 {
+        match tokio::fs::remove_dir_all(path).await {
+            Ok(()) => return,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) if attempt == 2 => {
+                log::warn!("Could not remove download staging directory {:?}: {}", path, error);
+            }
+            Err(_) => tokio::time::sleep(std::time::Duration::from_millis(50 * (attempt + 1))).await,
+        }
+    }
+}
+
 /// Execute provider attempts while observing an optional cancellation signal. Cancellation
 /// is terminal: the active extension is asked to stop and its staging directory is removed.
+/// A dropped sender also cancels the job. If completion and cancellation are ready together,
+/// the biased select gives cancellation priority and discards the completed staged file.
 pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
     runtime: &R,
     providers: &[DownloadProviderCandidate],
@@ -429,7 +456,11 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
 
     let ranked = rank_download_attempts(providers, preference)
         .map_err(|_| DownloadExecutionError::NoEligibleQuality)?;
-    std::fs::create_dir_all(staging_root)
+    if download_cancelled(&cancellation) {
+        return Err(DownloadExecutionError::Cancelled);
+    }
+    tokio::fs::create_dir_all(staging_root)
+        .await
         .map_err(|_| DownloadExecutionError::InvalidStagingRoot)?;
     let canonical_root = staging_root
         .canonicalize()
@@ -437,6 +468,9 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
     let mut failures = Vec::new();
 
     for (index, selection) in ranked.iter().enumerate() {
+        if download_cancelled(&cancellation) {
+            return Err(DownloadExecutionError::Cancelled);
+        }
         let availability =
             runtime.quality_available(&selection.provider_id, track_id, &selection.quality_id);
         let available = tokio::select! {
@@ -466,7 +500,7 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
         }
 
         let attempt_root = canonical_root.join(format!("{item_id}-{index}"));
-        if std::fs::create_dir(&attempt_root).is_err() {
+        if tokio::fs::create_dir(&attempt_root).await.is_err() {
             failures.push(DownloadAttemptFailure {
                 provider_id: selection.provider_id.clone(),
                 quality_id: selection.quality_id.clone(),
@@ -484,7 +518,7 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
         };
 
         if request.validate().is_err() {
-            let _ = std::fs::remove_dir_all(&attempt_root);
+            remove_staging_dir(&attempt_root).await;
             failures.push(DownloadAttemptFailure {
                 provider_id: selection.provider_id.clone(),
                 quality_id: selection.quality_id.clone(),
@@ -498,14 +532,18 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
         let result = tokio::select! {
             biased;
             _ = wait_for_download_cancellation(&mut cancellation) => {
-                runtime.cancel(&invocation_id).await;
-                let _ = std::fs::remove_dir_all(&attempt_root);
+                let _ = tokio::time::timeout(
+                    CANCEL_CALLBACK_TIMEOUT,
+                    runtime.cancel(&invocation_id),
+                )
+                .await;
+                remove_staging_dir(&attempt_root).await;
                 return Err(DownloadExecutionError::Cancelled);
             }
             result = invocation => match result {
                 Ok(result) => result,
                 Err(reason) => {
-                    let _ = std::fs::remove_dir_all(&attempt_root);
+                    remove_staging_dir(&attempt_root).await;
                     failures.push(DownloadAttemptFailure {
                         provider_id: selection.provider_id.clone(),
                         quality_id: selection.quality_id.clone(),
@@ -524,7 +562,7 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
                 });
             }
             Err(error) => {
-                let _ = std::fs::remove_dir_all(&attempt_root);
+                remove_staging_dir(&attempt_root).await;
                 failures.push(DownloadAttemptFailure {
                     provider_id: selection.provider_id.clone(),
                     quality_id: selection.quality_id.clone(),
@@ -532,6 +570,10 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
                 });
             }
         }
+    }
+
+    if download_cancelled(&cancellation) {
+        return Err(DownloadExecutionError::Cancelled);
     }
 
     Err(DownloadExecutionError::AllProvidersFailed(failures))
