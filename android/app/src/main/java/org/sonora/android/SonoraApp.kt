@@ -320,7 +320,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
         Scaffold(
             containerColor = SonoraCanvas,
             bottomBar = {
-                Column(Modifier.background(SonoraCanvas)) {
+                Column(Modifier.background(SonoraCanvas.copy(alpha = 0.94f))) {
                     selected?.let { track ->
                         SonoraMiniPlayer(
                             track = track,
@@ -329,9 +329,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
                         )
                     }
                     NavigationBar(
-                        containerColor = SonoraCanvas,
+                        containerColor = Color.Transparent,
                         tonalElevation = 0.dp,
-                        modifier = Modifier.height(68.dp)
+                        modifier = Modifier.height(76.dp).sonoraGlass(shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), emphasis = 0.9f)
                     ) {
                         listOf(
                             Triple(SonoraDestination.Home, "Home", Icons.Rounded.Home),
@@ -873,8 +873,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, on
 
     Column(
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
-            .clip(RoundedCornerShape(SonoraCorners.Standard))
-            .background(SonoraPanel)
+            .sonoraGlass(shape = RoundedCornerShape(SonoraCorners.Standard), emphasis = 1.15f)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
     ) {
         Row(
