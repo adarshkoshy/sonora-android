@@ -137,26 +137,37 @@ pub fn resolve_download_selection(
         ordered.iter().position(|provider| provider.provider_id == id)
     });
     let requested_kind = preferred
-        .and_then(|index| ordered[index].quality_options.iter().find(|option| {
-            option.id.eq_ignore_ascii_case(&preference.quality_id)
-        }))
-        .or_else(|| ordered.iter().flat_map(|provider| provider.quality_options.iter())
-            .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id)))
+        .and_then(|index| {
+            ordered[index]
+                .quality_options
+                .iter()
+                .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
+        })
+        .or_else(|| {
+            ordered
+                .iter()
+                .flat_map(|provider| provider.quality_options.iter())
+                .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
+        })
         .map(|option| option.kind.to_ascii_lowercase());
 
     let mut attempts: Vec<(&DownloadProviderCandidate, &DownloadQualityOption)> = Vec::new();
     let preferred_provider = preferred.map(|index| ordered[index]);
 
     if let Some(provider) = preferred_provider {
-        if let Some(option) = provider.quality_options.iter().find(|option| {
-            option.id.eq_ignore_ascii_case(&preference.quality_id)
-        }) {
+        if let Some(option) = provider
+            .quality_options
+            .iter()
+            .find(|option| option.id.eq_ignore_ascii_case(&preference.quality_id))
+        {
             attempts.push((provider, option));
         }
         if let Some(kind) = requested_kind.as_deref() {
-            if let Some(option) = provider.quality_options.iter().find(|option| {
-                option.kind.eq_ignore_ascii_case(kind)
-            }) {
+            if let Some(option) = provider
+                .quality_options
+                .iter()
+                .find(|option| option.kind.eq_ignore_ascii_case(kind))
+            {
                 if !attempts.iter().any(|(_, existing)| existing.id == option.id) {
                     attempts.push((provider, option));
                 }
@@ -165,7 +176,8 @@ pub fn resolve_download_selection(
     }
 
     for provider in &ordered {
-        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+        if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id)
+        {
             continue;
         }
         if let Some(option) = provider.quality_options.iter().find(|option| {
@@ -176,7 +188,9 @@ pub fn resolve_download_selection(
     }
     if let Some(kind) = requested_kind.as_deref() {
         for provider in &ordered {
-            if preferred_provider.is_some_and(|preferred| preferred.provider_id == provider.provider_id) {
+            if preferred_provider
+                .is_some_and(|preferred| preferred.provider_id == provider.provider_id)
+            {
                 continue;
             }
             if let Some(option) = provider.quality_options.iter().find(|option| {
@@ -195,7 +209,10 @@ pub fn resolve_download_selection(
         }
     }
 
-    let (provider, option) = attempts.first().copied().ok_or(DownloadContractError::NoEligibleQuality)?;
+    let (provider, option) = attempts
+        .first()
+        .copied()
+        .ok_or(DownloadContractError::NoEligibleQuality)?;
     let used_fallback = preference.provider_id.as_deref() != Some(provider.provider_id.as_str())
         || !option.id.eq_ignore_ascii_case(&preference.quality_id);
     Ok(ResolvedDownloadSelection {
@@ -608,7 +625,8 @@ mod tests {
                 provider_id: Some("provider-b".into()),
                 quality_id: "flac".into(),
             },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(exact.provider_id, "provider-b");
         assert_eq!(exact.quality_id, "flac");
         assert!(!exact.used_fallback);
