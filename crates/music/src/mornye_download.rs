@@ -238,6 +238,75 @@ pub enum DownloadLifecycle {
     Cancelled,
 }
 
+/// A validated progress snapshot suitable for forwarding to the UI.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadProgress {
+    pub bytes_received: u64,
+    #[serde(default)]
+    pub total_bytes: Option<u64>,
+}
+
+impl DownloadProgress {
+    pub fn fraction(self) -> Option<f32> {
+        self.total_bytes
+            .filter(|total| *total > 0)
+            .map(|total| (self.bytes_received as f64 / total as f64).clamp(0.0, 1.0) as f32)
+    }
+
+    pub fn validate(self) -> Result<(), DownloadContractError> {
+        if self.total_bytes.is_some_and(|total| total == 0 || self.bytes_received > total) {
+            return Err(DownloadContractError::InvalidProgress);
+        }
+        Ok(())
+    }
+}
+
+/// Enforces the host-owned download lifecycle; provider callbacks cannot mark a file complete.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DownloadStateMachine {
+    state: DownloadLifecycle,
+}
+
+impl Default for DownloadStateMachine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DownloadStateMachine {
+    pub fn new() -> Self {
+        Self {
+            state: DownloadLifecycle::Queued,
+        }
+    }
+
+    pub fn state(self) -> DownloadLifecycle {
+        self.state
+    }
+
+    pub fn transition(
+        &mut self,
+        next: DownloadLifecycle,
+    ) -> Result<(), DownloadContractError> {
+        let allowed = matches!(
+            (self.state, next),
+            (DownloadLifecycle::Queued, DownloadLifecycle::Resolving | DownloadLifecycle::Cancelled)
+                | (DownloadLifecycle::Resolving, DownloadLifecycle::Downloading | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
+                | (DownloadLifecycle::Downloading, DownloadLifecycle::Finalizing | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
+                | (DownloadLifecycle::Finalizing, DownloadLifecycle::Completed | DownloadLifecycle::Failed | DownloadLifecycle::Cancelled)
+        );
+        if !allowed {
+            return Err(DownloadContractError::InvalidLifecycleTransition {
+                from: self.state,
+                to: next,
+            });
+        }
+        self.state = next;
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DownloadContractError {
     MissingProviderId,
@@ -252,6 +321,11 @@ pub enum DownloadContractError {
     InvalidStagingRoot,
     OutputEscapesStaging,
     OutputNotRegularFile,
+    InvalidProgress,
+    InvalidLifecycleTransition {
+        from: DownloadLifecycle,
+        to: DownloadLifecycle,
+    },
 }
 
 #[cfg(test)]
@@ -353,6 +427,58 @@ mod tests {
             sample_rate: Some(96000),
         };
         assert!(!verified.is_flac());
+    }
+
+    #[test]
+    fn lifecycle_requires_host_finalization_before_completion() {
+        let mut state = DownloadStateMachine::new();
+        assert_eq!(state.state(), DownloadLifecycle::Queued);
+        state.transition(DownloadLifecycle::Resolving).unwrap();
+        state.transition(DownloadLifecycle::Downloading).unwrap();
+        assert!(matches!(
+            state.transition(DownloadLifecycle::Completed),
+            Err(DownloadContractError::InvalidLifecycleTransition { .. })
+        ));
+        state.transition(DownloadLifecycle::Finalizing).unwrap();
+        state.transition(DownloadLifecycle::Completed).unwrap();
+        assert!(matches!(
+            state.transition(DownloadLifecycle::Downloading),
+            Err(DownloadContractError::InvalidLifecycleTransition { .. })
+        ));
+    }
+
+    #[test]
+    fn progress_rejects_invalid_totals_and_reports_fraction() {
+        let progress = DownloadProgress {
+            bytes_received: 25,
+            total_bytes: Some(100),
+        };
+        progress.validate().unwrap();
+        assert_eq!(progress.fraction(), Some(0.25));
+        assert_eq!(
+            DownloadProgress {
+                bytes_received: 101,
+                total_bytes: Some(100),
+            }
+            .validate(),
+            Err(DownloadContractError::InvalidProgress)
+        );
+        assert_eq!(
+            DownloadProgress {
+                bytes_received: 0,
+                total_bytes: Some(0),
+            }
+            .validate(),
+            Err(DownloadContractError::InvalidProgress)
+        );
+        assert_eq!(
+            DownloadProgress {
+                bytes_received: 1024,
+                total_bytes: None,
+            }
+            .fraction(),
+            None
+        );
     }
 
     #[test]
