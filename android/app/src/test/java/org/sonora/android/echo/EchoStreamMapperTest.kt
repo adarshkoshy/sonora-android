@@ -38,6 +38,7 @@ class EchoStreamMapperTest {
         assertEquals("high", result.sourceId)
         assertEquals(320, result.quality)
         assertEquals("Bearer short-lived", result.headers["Authorization"])
+        assertTrue(result.allowedHosts.contains("media.example.com"))
         assertEquals(EchoSourceKind.PROGRESSIVE, result.kind)
     }
 
