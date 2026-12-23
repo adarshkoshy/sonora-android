@@ -30,7 +30,8 @@ object ProviderStreamRequestFactory {
         apiKey: String,
         clientName: String = "Sonora"
     ): ProviderStreamRequest? {
-        if (opaqueUri.scheme != URI_SCHEME) return null
+        if (opaqueUri.scheme != URI_SCHEME || opaqueUri.authority != null ||
+            opaqueUri.query != null || opaqueUri.fragment != null) return null
         val segments = opaqueUri.pathSegments
         if (segments.size != 2 || segments.any(String::isBlank)) return null
         if (apiKey.isBlank()) return null
