@@ -108,8 +108,8 @@ internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modif
         )
         drawLine(
             color = SonoraGlassTokens.sonoraGlassHighlight,
-            start = Offset(radius, SonoraGlassTokens.sonoraGlassHighlightInset.toPx()),
-            end = Offset(size.width - radius, SonoraGlassTokens.sonoraGlassHighlightInset.toPx()),
+            start = Offset(radius, SonoraGlassTokens.glassHighlightInset.toPx()),
+            end = Offset(size.width - radius, SonoraGlassTokens.glassHighlightInset.toPx()),
             strokeWidth = SonoraGlassTokens.glassStrokeWidth.toPx()
         )
     }
