@@ -7,6 +7,7 @@ const providers = [
   { id: "primary", name: "Primary", priority: 0, qualityOptions: [{ id: "flac", label: "FLAC · Lossless", kind: "lossless" }] },
   { id: "backup", name: "Backup", priority: 1, qualityOptions: [{ id: "aac", label: "AAC · High quality", kind: "lossy" }] }
 ];
+const apiToken = "sonora-test-token-with-more-than-32-characters";
 
 async function withServer(options, run) {
   const server = createServer(options);
@@ -29,6 +30,28 @@ test("provider catalog returns only configured manifest metadata", async () => {
     const response = await fetch(`${base}/v1/providers`);
     assert.deepEqual((await response.json()).providers, providers);
   });
+});
+
+test("protected endpoints reject missing and invalid bearer tokens", async () => {
+  await withServer({ providers, apiToken }, async base => {
+    const missing = await fetch(`${base}/v1/providers`);
+    assert.equal(missing.status, 401);
+    const invalid = await fetch(`${base}/v1/providers`, {
+      headers: { authorization: "Bearer " + "x".repeat(apiToken.length) }
+    });
+    assert.equal(invalid.status, 401);
+    const valid = await fetch(`${base}/v1/providers`, {
+      headers: { authorization: `Bearer ${apiToken}` }
+    });
+    assert.equal(valid.status, 200);
+    assert.deepEqual((await valid.json()).providers, providers);
+    const health = await fetch(`${base}/health`);
+    assert.equal(health.status, 200);
+  });
+});
+
+test("server rejects weak API tokens", () => {
+  assert.throws(() => createServer({ apiToken: "short" }), /at least 32 characters/i);
 });
 
 test("resolver selects the requested advertised option", async () => {
