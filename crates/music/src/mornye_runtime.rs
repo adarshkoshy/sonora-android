@@ -47,7 +47,11 @@ impl MornyeExtensionRuntime {
         let _load_report = manager.load_all().map_err(|error| error.to_string())?;
         Ok(Self {
             manager,
-            resolution_timeout_ms: resolution_timeout_ms.clamp(1_000, 300_000),
+            resolution_timeout_ms: if resolution_timeout_ms == 0 {
+                30_000
+            } else {
+                resolution_timeout_ms.clamp(1_000, 300_000)
+            },
         })
     }
 
