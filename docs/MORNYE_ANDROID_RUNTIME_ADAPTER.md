@@ -119,3 +119,12 @@ The ViewModel exposes the repository as a `StateFlow`. The UI/design branch can 
 Before MediaStore publication, the service verifies the staged file is non-empty and its canonical path remains inside the app-controlled staging directory. The current service copies it into `Music/Sonora` and finalizes the MediaStore pending row. It does not yet run the full audio-probe/metadata finalizer or perform physical-device validation.
 
 Unit tests cover observable state transitions and staged-file path validation, including traversal and symlink escape. Required device tests remain: Android 15+ foreground-service policy, runtime cancellation, FIFO behavior, progress reporting, MediaStore publication and library refresh.
+
+
+## Visible Android integration
+
+The Mornye download workflow is exposed from Settings → Mornye downloads. The screen imports extension packages using the Android document picker, displays enabled providers and their manifest-advertised quality options, and allows a provider/quality plus source track ID to be queued. The queue shows progress, cancellation, completion, provider/quality result and fallback-source use.
+
+The remote-search-to-download handoff is not connected yet. Until a source search result supplies its extension-specific track ID, the current screen accepts that ID manually. This is an integration-stage interface, not a claim of complete provider search or physical-device validation.
+
+The Android CI workflow runs unit tests and Compose instrumentation on API 29 and 35, captures the Mornye screen for visual review, and checks that the built APK contains the Mornye service, UI classes, data-sync permission and all three native ABIs. The main-branch pre-release workflow repeats the release-critical checks before publishing.
