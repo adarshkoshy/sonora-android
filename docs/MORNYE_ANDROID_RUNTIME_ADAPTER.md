@@ -42,19 +42,29 @@ and relinking approach must be reviewed before publishing a distributable build.
 
 ## Android application integration boundary
 
-The branch now contains a dedicated UniFFI boundary in
-`crates/mornye-android-bridge`, a Kotlin binding configuration, an NDK build
+The branch contains a dedicated UniFFI boundary in
+`crates/mornye-android-bridge`, Kotlin binding configuration, an NDK build
 script, Gradle wiring for generated Kotlin bindings/native libraries, and a
 Kotlin `MornyeRuntimeOwner` lifecycle wrapper. The bridge exposes install,
-enable, provider discovery, download invocation, cancellation and shutdown
-operations. A `MornyeMasterKeyProvider` interface leaves secure key provisioning
-to the Android host rather than persisting a key in this adapter.
+enable, provider discovery, direct invocation, ranked download execution,
+cancellation and shutdown.
 
-This wiring is not yet considered validated until the active Android CI run
-builds both ABIs, generates the Kotlin bindings, and the Gradle app build compiles
-against those generated bindings. The Kotlin application service that owns the bridge,
-Android Keystore-backed master-key provision, package picker/import flow and
-download-service integration are still outstanding.
+`AndroidKeystoreMornyeMasterKeyProvider` generates a random 256-bit Mornye
+master key and stores only its AES-GCM-encrypted form under
+`noBackupFilesDir/mornye`. The wrapping key is non-exportable and held by
+Android Keystore. `MornyeRuntimeOwner.create()` uses this provider by default;
+tests/alternate hosts can still inject the `MornyeMasterKeyProvider` interface.
+
+The bridge's `execute_download_json` runs Sonora's ranked provider/quality
+fallback pipeline, tracks active requests, and forwards cancellation to the
+runtime. It returns the selected source, advertised quality label/type,
+fallback reason, staged-file path and attempt count. The Android caller must
+still validate/probe/finalize the staged file before publishing it.
+
+This wiring is not validated until Android CI builds both ABIs, generates the
+Kotlin bindings, and compiles the app against those bindings. The Android
+application download service, package picker/import flow, progress event
+forwarding and end-to-end fixture tests remain outstanding.
 
 The host must keep credentials and permission decisions in Android and must not
 pass unrestricted filesystem paths or arbitrary network permissions to
