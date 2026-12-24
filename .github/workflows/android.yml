@@ -7,6 +7,7 @@ on:
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
       - "scripts/build_mornye_android_bridge.sh"
+      - "scripts/verify_sonora_android_apk.sh"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
@@ -62,6 +63,8 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Verify Mornye feature payload in APK
+        run: bash scripts/verify_sonora_android_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
