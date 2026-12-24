@@ -179,7 +179,7 @@ internal fun SonoraSettings(
         SettingsGroup {
             SettingsInfoRow(Icons.Rounded.MusicNote, "Sonora for Android", "A local-first music player", "PREVIEW")
             SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.Info, "Version", "0.1.0 · Android preview build", "BUILD")
+            SettingsInfoRow(Icons.Rounded.Info, "Version", "${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", "BUILD")
         }
         Text(
             "Unavailable items are informational only. They will become interactive when their Android services are integrated.",
