@@ -10,7 +10,7 @@ crate-type = ["cdylib", "staticlib"]
 [dependencies]
 music.workspace = true
 serde_json.workspace = true
-uniffi = { version = "=0.33.0", default-features = false, features = ["tokio"] }
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding", "tokio"] }
 
 [lints]
 workspace = true
