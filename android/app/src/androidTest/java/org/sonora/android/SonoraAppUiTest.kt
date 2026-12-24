@@ -171,8 +171,14 @@ class SonoraAppUiTest {
         compose.onNodeWithText("New playlist").assertIsDisplayed()
         captureScreenshot("playlist-dialog", screenshotDirectory)
 
-        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 5) {
-            "Expected five UI screenshots in ${screenshotDirectory.absolutePath}"
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Mornye downloads").performClick()
+        compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
+        captureScreenshot("mornye-downloads", screenshotDirectory)
+
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 6) {
+            "Expected six UI screenshots in ${screenshotDirectory.absolutePath}"
         }
     }
 
