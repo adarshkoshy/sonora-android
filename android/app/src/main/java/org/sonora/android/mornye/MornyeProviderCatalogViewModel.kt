@@ -34,8 +34,9 @@ class MornyeProviderCatalogViewModel : ViewModel() {
             var owner: MornyeRuntimeOwner? = null
             try {
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
-                owner = MornyeRuntimeOwner.create(appContext, version)
-                val json = owner.downloadProvidersJson(emptyList())
+                val activeOwner = MornyeRuntimeOwner.create(appContext, version)
+                owner = activeOwner
+                val json = activeOwner.downloadProvidersJson(emptyList())
                 val providers = MornyeProviderCatalogParser.parse(json)
                 mutableState.value = mutableState.value.copy(
                     loading = false,
@@ -60,7 +61,7 @@ class MornyeProviderCatalogViewModel : ViewModel() {
             var owner: MornyeRuntimeOwner? = null
             var stagedPackage: File? = null
             try {
-                stagedPackage = withContext(Dispatchers.IO) {
+                val packageFile = withContext(Dispatchers.IO) {
                     val directory = File(appContext.cacheDir, "mornye/import")
                     if (!directory.exists() && !directory.mkdirs()) {
                         throw IOException("Could not create extension import directory")
@@ -87,10 +88,12 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     if (destination.length() == 0L) throw IOException("Selected extension package is empty")
                     destination
                 }
+                stagedPackage = packageFile
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
-                owner = MornyeRuntimeOwner.create(appContext, version)
-                val installedId = owner.installPackage(stagedPackage.absolutePath)
-                withContext(Dispatchers.IO) { owner.close() }
+                val activeOwner = MornyeRuntimeOwner.create(appContext, version)
+                owner = activeOwner
+                val installedId = activeOwner.installPackage(packageFile.absolutePath)
+                withContext(Dispatchers.IO) { activeOwner.close() }
                 owner = null
                 mutableState.value = mutableState.value.copy(
                     installing = false,
