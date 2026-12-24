@@ -79,7 +79,7 @@ jobs:
       # Temporary bootstrap for the pinned Mornye git dependency. The generated
       # lockfile is uploaded, then committed and this branch-only step is removed.
       - name: bootstrap Mornye Cargo.lock
-        if: startsWith(github.head_ref, 'feat/mornye-')
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         run: cargo generate-lockfile
 
       - name: upload bootstrapped Cargo.lock
@@ -151,7 +151,7 @@ jobs:
 
       # Resolve the pinned Mornye dependency before the locked Windows lint as well.
       - name: bootstrap Mornye Cargo.lock
-        if: startsWith(github.head_ref, 'feat/mornye-')
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
         run: cargo generate-lockfile
 
@@ -262,7 +262,7 @@ jobs:
 
       # Keep the macOS locked lint on the same Mornye dependency graph.
       - name: bootstrap Mornye Cargo.lock
-        if: startsWith(github.head_ref, 'feat/mornye-')
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         run: cargo generate-lockfile
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
