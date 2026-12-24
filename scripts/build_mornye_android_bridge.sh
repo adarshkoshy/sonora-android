@@ -17,6 +17,10 @@ if [[ ! -d "$TOOLCHAIN" ]]; then
 fi
 
 SYSROOT="$TOOLCHAIN/sysroot"
+cd "$ROOT"
+# The Mornye git dependency changes the resolved workspace graph; refresh the lock before locked builds.
+cargo generate-lockfile
+
 OUT="$ROOT/android/app/build/generated/mornye"
 mkdir -p "$OUT/kotlin" "$OUT/jniLibs/arm64-v8a" "$OUT/jniLibs/armeabi-v7a"
 
