@@ -195,11 +195,11 @@ jobs:
           NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
           SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
-          echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
           # rquickjs-sys uses bindgen; point libclang at the Android target headers instead
           # of the runner's host libc headers (which are not valid for Android).
-          echo "BINDGEN_EXTRA_CLANG_ARGS=--target=aarch64-linux-android24 --sysroot=$SYSROOT -I$SYSROOT/usr/include/aarch64-linux-android" >> "$GITHUB_ENV"
+          echo "BINDGEN_EXTRA_CLANG_ARGS=--target=aarch64-linux-android26 --sysroot=$SYSROOT -I$SYSROOT/usr/include/aarch64-linux-android" >> "$GITHUB_ENV"
 
       - name: bootstrap Mornye Cargo.lock
         run: cargo generate-lockfile
