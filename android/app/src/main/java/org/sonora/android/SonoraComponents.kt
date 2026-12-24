@@ -86,14 +86,14 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
 @Composable
 internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
+        modifier.height(72.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
             .clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SonoraArtwork(
             model = track.artworkUri,
             contentDescription = null,
-            modifier = Modifier.size(68.dp),
+            modifier = Modifier.size(72.dp),
             placeholderColor = SonoraColors.Panel
         )
         Text(track.title, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
