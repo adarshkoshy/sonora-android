@@ -8,6 +8,7 @@ on:
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
       - "scripts/build_mornye_android_bridge.sh"
+      - "scripts/verify_sonora_android_apk.sh"
       - ".github/workflows/publish-prerelease.yml"
   workflow_dispatch:
 
@@ -69,6 +70,8 @@ jobs:
       - name: Assemble verified debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Verify Mornye feature payload in APK
+        run: bash scripts/verify_sonora_android_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonora-debug.apk
       - name: Publish GitHub pre-release
