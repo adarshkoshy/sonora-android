@@ -38,12 +38,12 @@ val buildMornyeAndroidBridge = tasks.register<Exec>("buildMornyeAndroidBridge") 
         System.getenv("ANDROID_NDK_HOME")
             ?: android.sdkDirectory.resolve("ndk/27.2.12479018").absolutePath,
     )
-    inputs.files(fileTree(rootProject.file("../../crates/mornye-android-bridge")) {
+    inputs.files(fileTree(rootProject.file("../crates/mornye-android-bridge")) {
         include("**/*.rs", "**/*.toml")
-    }, fileTree(rootProject.file("../../crates/music/src")) {
+    }, fileTree(rootProject.file("../crates/music/src")) {
         include("mornye_*.rs", "lib.rs")
-    }, rootProject.file("../../Cargo.toml"), rootProject.file("../../Cargo.lock"),
-        rootProject.file("../../scripts/build_mornye_android_bridge.sh"))
+    }, rootProject.file("../Cargo.toml"), rootProject.file("../Cargo.lock"),
+        rootProject.file("../scripts/build_mornye_android_bridge.sh"))
     outputs.dir(layout.buildDirectory.dir("generated/mornye"))
 }
 
