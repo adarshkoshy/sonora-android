@@ -25,15 +25,15 @@ OUT="$ROOT/android/app/build/generated/mornye"
 mkdir -p "$OUT/kotlin" "$OUT/jniLibs/arm64-v8a" "$OUT/jniLibs/armeabi-v7a"
 
 export BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$SYSROOT"
-export CC_aarch64_linux_android="$TOOLCHAIN/bin/aarch64-linux-android24-clang"
+export CC_aarch64_linux_android="$TOOLCHAIN/bin/aarch64-linux-android26-clang"
 export AR_aarch64_linux_android="$TOOLCHAIN/bin/llvm-ar"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
-export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=aarch64-linux-android24 --sysroot=$SYSROOT -I$SYSROOT/usr/include/aarch64-linux-android"
+export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=aarch64-linux-android26 --sysroot=$SYSROOT -I$SYSROOT/usr/include/aarch64-linux-android"
 
-export CC_armv7_linux_androideabi="$TOOLCHAIN/bin/armv7a-linux-androideabi24-clang"
+export CC_armv7_linux_androideabi="$TOOLCHAIN/bin/armv7a-linux-androideabi26-clang"
 export AR_armv7_linux_androideabi="$TOOLCHAIN/bin/llvm-ar"
 export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$CC_armv7_linux_androideabi"
-export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi24 --sysroot=$SYSROOT -I$SYSROOT/usr/include/arm-linux-androideabi"
+export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi26 --sysroot=$SYSROOT -I$SYSROOT/usr/include/arm-linux-androideabi"
 
 rustup target add aarch64-linux-android armv7-linux-androideabi
 cargo build --locked --release --package mornye-android-bridge --target aarch64-linux-android
