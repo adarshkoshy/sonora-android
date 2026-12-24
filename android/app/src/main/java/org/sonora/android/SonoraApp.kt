@@ -633,7 +633,12 @@ private fun SonoraLibrary(
             }
             SonoraLibrarySection.Playlists -> {
                 if (playlists.isEmpty()) SonoraEmptyState("No playlists yet", "Create a playlist to collect tracks.", Icons.Rounded.QueueMusic)
-                else LazyColumn {
+                else LazyColumn(
+                    contentPadding = PaddingValues(
+                        bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer
+                        else SonoraSpacing.GlassChromeClearance
+                    )
+                ) {
                     items(playlists.sorted(), key = { it }) { name ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onOpenPlaylist(name) }.padding(vertical = 10.dp),
