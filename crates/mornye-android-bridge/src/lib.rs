@@ -19,15 +19,15 @@ mod android {
 
     #[derive(Debug, thiserror::Error, uniffi::Error)]
     pub enum MornyeBridgeError {
-        #[error("{message}")]
-        Runtime { message: String },
-        #[error("{message}")]
-        Serialization { message: String },
+        #[error("{details}")]
+        Runtime { details: String },
+        #[error("{details}")]
+        Serialization { details: String },
     }
 
     impl From<String> for MornyeBridgeError {
-        fn from(message: String) -> Self {
-            Self::Runtime { message }
+        fn from(details: String) -> Self {
+            Self::Runtime { details: message }
         }
     }
 
@@ -82,7 +82,7 @@ mod android {
         ) -> Result<String, MornyeBridgeError> {
             let providers = self.runtime.download_providers(&priority_order)?;
             serde_json::to_string(&providers).map_err(|error| MornyeBridgeError::Serialization {
-                message: error.to_string(),
+                details: error.to_string(),
             })
         }
 
@@ -119,7 +119,7 @@ mod android {
         ) -> Result<String, MornyeBridgeError> {
             let preference: DownloadSelectionPreference = serde_json::from_str(&preference_json)
                 .map_err(|error| MornyeBridgeError::Serialization {
-                    message: format!("invalid download selection preference: {error}"),
+                    details: format!("invalid download selection preference: {error}"),
                 })?;
             let providers = self
                 .runtime
@@ -132,11 +132,11 @@ mod android {
                     self.active_downloads
                         .lock()
                         .map_err(|_| MornyeBridgeError::Runtime {
-                            message: "download registry is unavailable".into(),
+                            details: "download registry is unavailable".into(),
                         })?;
                 if active.contains_key(&item_id) {
                     return Err(MornyeBridgeError::Runtime {
-                        message: "a download with this item ID is already active".into(),
+                        details: "a download with this item ID is already active".into(),
                     });
                 }
                 active.insert(item_id.clone(), cancel_sender);
@@ -158,7 +158,7 @@ mod android {
             }
 
             let attempt = result.map_err(|error| MornyeBridgeError::Runtime {
-                message: format!("download execution failed: {error:?}"),
+                details: format!("download execution failed: {error:?}"),
             })?;
             let selection = attempt.selection;
             serde_json::to_string(&serde_json::json!({
@@ -173,7 +173,7 @@ mod android {
                 "attemptsMade": attempt.attempts_made,
             }))
             .map_err(|error| MornyeBridgeError::Serialization {
-                message: error.to_string(),
+                details: error.to_string(),
             })
         }
 
@@ -184,7 +184,7 @@ mod android {
             let request: ProviderDownloadRequest =
                 serde_json::from_str(&request_json).map_err(|error| {
                     MornyeBridgeError::Serialization {
-                        message: format!("invalid provider download request: {error}"),
+                        details: format!("invalid provider download request: {error}"),
                     }
                 })?;
             let result = self
@@ -193,7 +193,7 @@ mod android {
                 .await
                 .map_err(MornyeBridgeError::from)?;
             serde_json::to_string(&result).map_err(|error| MornyeBridgeError::Serialization {
-                message: error.to_string(),
+                details: error.to_string(),
             })
         }
 
