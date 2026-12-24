@@ -42,28 +42,27 @@ and relinking approach must be reviewed before publishing a distributable build.
 
 ## Android application integration boundary
 
-The current `android/app` module is a Kotlin/Compose Gradle application and does
-not yet build or load a Rust `cdylib` through cargo-ndk/JNI. Consequently, this
-crate adapter is not callable from the installed Android APK today. The
-`cfg(target_os = "android")` gate only makes the Rust adapter available to a
-future Android Rust consumer; it does not create that consumer or bridge by
-itself.
+The branch now contains a dedicated UniFFI boundary in
+`crates/mornye-android-bridge`, a Kotlin binding configuration, an NDK build
+script, and Gradle wiring that stages the generated Kotlin bindings and native
+libraries for arm64-v8a and armeabi-v7a. The bridge exposes install, enable,
+provider discovery, download invocation, cancellation and shutdown operations.
 
-The next integration slice must:
-- define a narrow JNI/UniFFI boundary for extension install/list/enable/download/cancel;
-- build the Rust library for supported Android ABIs using the NDK and package the
-  resulting shared library in the APK;
-- expose coroutine-safe Kotlin wrappers and lifecycle shutdown;
-- keep credentials and permission decisions in the Android host, and never pass
-  unrestricted filesystem paths or arbitrary network permissions to extensions;
-- add instrumentation/fixture tests that exercise the actual APK-to-Rust boundary.
+This wiring is not yet considered validated until the Android CI job builds both
+ABIs, generates the Kotlin bindings, and the Gradle app build compiles against
+those generated bindings. The Kotlin application service that owns the bridge,
+Android Keystore-backed master-key provision, package picker/import flow and
+download-service integration are still outstanding.
 
-Until that work is merged and tested, the Android UI must not expose Mornye
-extension execution or downloads as working features.
+The host must keep credentials and permission decisions in Android and must not
+pass unrestricted filesystem paths or arbitrary network permissions to
+extensions. Add instrumentation/fixture tests that exercise the actual
+APK-to-Rust boundary before exposing extension execution or downloads in UI.
+
 
 ## Validation still required
 
-- Regenerate and commit the workspace Cargo.lock for the pinned git dependency.
+- Commit the generated workspace Cargo.lock for the pinned git dependency; CI currently bootstraps it during validation.
 - Run Rust host checks and an Android-target compile with the Android NDK and
   libclang available for rquickjs bindings.
 - Add a fixture .mornye-ext package and test install, enabled-provider discovery,
