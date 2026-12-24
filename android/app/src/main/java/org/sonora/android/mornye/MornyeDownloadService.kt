@@ -123,6 +123,9 @@ class MornyeDownloadService : Service() {
                 .put("providerId", request.providerId)
                 .put("qualityId", request.qualityId)
                 .toString()
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.DOWNLOADING, message = "Starting provider download")
+            }
             val download = scope.async(Dispatchers.IO) {
                 activeOwner.executeDownloadJson(
                     request.priorityOrder, preference, request.trackId,
