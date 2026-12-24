@@ -5,8 +5,6 @@ import android.graphics.Bitmap
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.filter
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -97,7 +95,7 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).filter(hasClickAction()).onFirst().performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
