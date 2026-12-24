@@ -1787,6 +1787,7 @@ mod tests {
     }
 
     /// reqwest wants a rustls provider chosen before it builds a client.
+    #[allow(deprecated)]
     fn crypto() {
         rustls::crypto::ring::default_provider()
             .install_default()
