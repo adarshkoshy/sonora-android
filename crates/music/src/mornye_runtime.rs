@@ -134,6 +134,33 @@ impl MornyeExtensionRuntime {
             .map_err(|error| format!("Mornye returned invalid installed-extension data: {error}"))
     }
 
+    /// Returns the current native download progress snapshot as JSON.
+    pub fn download_progress_json(&self) -> Result<String, String> {
+        self.manager
+            .environment()
+            .download_state()
+            .all_progress()
+            .map_err(|error| error.to_string())
+    }
+
+    /// Waits for progress changes after the supplied sequence cursor.
+    /// Call from a blocking worker; the native subscription waits on a condition variable.
+    pub fn wait_download_progress_delta(
+        &self,
+        since: i64,
+        timeout_ms: i64,
+    ) -> Result<String, String> {
+        let subscription = self
+            .manager
+            .environment()
+            .download_state()
+            .subscribe_progress()
+            .map_err(|error| error.to_string())?;
+        subscription
+            .wait_delta(since, timeout_ms)
+            .map_err(|error| error.to_string())
+    }
+
     /// Call when the owning playback/download service is being destroyed.
     pub fn shutdown(&self) {
         self.manager.shutdown();
