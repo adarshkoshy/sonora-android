@@ -16,6 +16,11 @@ android {
         versionName = "0.1.0"
     }
 
+    sourceSets.getByName("main") {
+        java.srcDir(layout.buildDirectory.dir("generated/mornye/kotlin"))
+        jniLibs.srcDir(layout.buildDirectory.dir("generated/mornye/jniLibs"))
+    }
+
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
@@ -24,6 +29,25 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+val buildMornyeAndroidBridge = tasks.register<Exec>("buildMornyeAndroidBridge") {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("bash", rootProject.file("../scripts/build_mornye_android_bridge.sh").absolutePath)
+    environment(
+        "ANDROID_NDK_HOME",
+        System.getenv("ANDROID_NDK_HOME")
+            ?: android.sdkDirectory.resolve("ndk/27.2.12479018").absolutePath,
+    )
+    inputs.files(fileTree(rootProject.file("../../crates/mornye-android-bridge")) {
+        include("**/*.rs", "**/*.toml")
+    }, fileTree(rootProject.file("../../crates/music/src")) {
+        include("mornye_*.rs", "lib.rs")
+    }, rootProject.file("../../Cargo.toml"), rootProject.file("../../Cargo.lock"),
+        rootProject.file("../../scripts/build_mornye_android_bridge.sh"))
+    outputs.dir(layout.buildDirectory.dir("generated/mornye"))
+}
+
+tasks.named("preBuild").configure { dependsOn(buildMornyeAndroidBridge) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
