@@ -892,6 +892,16 @@ mod tests {
     }
 
     #[test]
+    fn download_selection_preference_uses_android_camel_case_fields() {
+        let preference: DownloadSelectionPreference = serde_json::from_str(
+            r#"{"providerId":"provider-a","qualityId":"flac"}"#,
+        )
+        .unwrap();
+        assert_eq!(preference.provider_id.as_deref(), Some("provider-a"));
+        assert_eq!(preference.quality_id, "flac");
+    }
+
+    #[test]
     fn prefers_exact_source_then_falls_back_by_provider_priority() {
         let providers = vec![
             DownloadProviderCandidate {
