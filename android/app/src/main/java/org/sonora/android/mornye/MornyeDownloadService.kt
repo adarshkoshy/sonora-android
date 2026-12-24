@@ -190,10 +190,15 @@ class MornyeDownloadService : Service() {
             }
             updateNotification("Saved via $source · $quality$fallback")
         } catch (cancelled: CancellationException) {
+            val wasUserCancellation = cancelRequestedItems.remove(request.itemId) ||
+                MornyeDownloadStateRepository.downloads.value
+                    .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
             MornyeDownloadStateRepository.update(request.itemId) {
                 it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
             }
-            throw cancelled
+            // A user-requested cancellation ends this item, not the entire FIFO queue.
+            // Coroutine cancellation from service shutdown must still propagate.
+            if (!wasUserCancellation) throw cancelled
         } catch (error: Exception) {
             val wasCancelling = MornyeDownloadStateRepository.downloads.value
                 .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
