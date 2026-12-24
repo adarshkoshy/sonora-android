@@ -41,7 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +64,8 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val catalogViewModel: MornyeProviderCatalogViewModel = viewModel()
     val downloadViewModel: MornyeDownloadViewModel = viewModel()
-    val catalog by catalogViewModel.state.collectAsState()
-    val downloads by downloadViewModel.downloads.collectAsState()
+    val catalog by catalogViewModel.state.collectAsStateWithLifecycle()
+    val downloads by downloadViewModel.downloads.collectAsStateWithLifecycle()
     var selectedProviderId by remember { mutableStateOf("") }
     var selectedQualityId by remember { mutableStateOf("") }
     var trackId by remember { mutableStateOf("") }
