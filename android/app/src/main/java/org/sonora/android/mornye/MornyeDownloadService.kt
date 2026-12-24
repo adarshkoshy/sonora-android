@@ -14,6 +14,9 @@ import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.await
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -68,8 +71,9 @@ class MornyeDownloadService : Service() {
         var owner: MornyeRuntimeOwner? = null
         try {
             val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-            owner = MornyeRuntimeOwner.create(this, version)
-            runtime = owner
+            val activeOwner = MornyeRuntimeOwner.create(this, version)
+            owner = activeOwner
+            runtime = activeOwner
             val staging = File(cacheDir, "mornye/staging").apply {
                 if (!exists() && !mkdirs()) throw IOException("Cannot create staging directory")
             }
@@ -77,12 +81,24 @@ class MornyeDownloadService : Service() {
                 .put("providerId", request.providerId)
                 .put("qualityId", request.qualityId)
                 .toString()
-            val resultJson = withContext(Dispatchers.IO) {
-                owner.executeDownloadJson(
+            val download = scope.async(Dispatchers.IO) {
+                activeOwner.executeDownloadJson(
                     request.priorityOrder, preference, request.trackId,
                     request.itemId, staging.canonicalPath
                 )
             }
+            while (!download.isCompleted) {
+                delay(PROGRESS_INTERVAL_MS)
+                val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
+                val items = snapshot?.let { runCatching { JSONObject(it).optJSONObject("items") }.getOrNull() }
+                val progress = items?.optJSONObject(request.itemId)
+                if (progress != null) {
+                    val fraction = progress.optDouble("progress", 0.0).takeIf { it.isFinite() }
+                        ?.coerceIn(0.0, 1.0) ?: 0.0
+                    updateNotification("Downloading · ${(fraction * 100).toInt()}%")
+                }
+            }
+            val resultJson = download.await()
             val result = JSONObject(resultJson)
             val stagedPath = result.optString("stagedFile").takeIf(String::isNotBlank)
                 ?: throw IOException("Provider returned no staged file")
@@ -233,5 +249,6 @@ class MornyeDownloadService : Service() {
         const val EXTRA_FILE_NAME = "file_name"
         private const val CHANNEL_ID = "sonora_downloads"
         private const val NOTIFICATION_ID = 4207
+        private const val PROGRESS_INTERVAL_MS = 1_000L
     }
 }
