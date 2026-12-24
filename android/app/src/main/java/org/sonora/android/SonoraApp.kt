@@ -482,7 +482,7 @@ private fun SonoraSearch(
                 Icons.Rounded.Search
             )
         } else if (results.isEmpty()) {
-            SonoraEmptyState("No matches", "Try a different song, artist or album.", Icons.Rounded.SearchOff)
+            SonoraEmptyState("No matches", "Try a different song, artist or album.", Icons.Rounded.SearchOff, actionLabel = "Clear search", onAction = { onQuery("") })
         } else {
             Text("${results.size} results", color = SonoraMuted, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
@@ -632,7 +632,7 @@ private fun SonoraLibrary(
                 }
             }
             SonoraLibrarySection.Playlists -> {
-                if (playlists.isEmpty()) SonoraEmptyState("No playlists yet", "Create a playlist to collect tracks.", Icons.Rounded.QueueMusic)
+                if (playlists.isEmpty()) SonoraEmptyState("No playlists yet", "Create a playlist to collect tracks.", Icons.Rounded.QueueMusic, actionLabel = "Create playlist", onAction = onCreatePlaylist)
                 else LazyColumn(
                     contentPadding = PaddingValues(
                         bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer
@@ -1143,7 +1143,7 @@ private fun SonoraQueueDialog(controller: MediaController?, tracks: List<AudioTr
                                         controller?.moveMediaItem(index, index - 1)
                                         revision++
                                     },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(Icons.Rounded.KeyboardArrowUp, "Move ${track.title} up", tint = SonoraInk)
                                 }
