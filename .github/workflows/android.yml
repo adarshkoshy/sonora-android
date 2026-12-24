@@ -74,10 +74,10 @@ jobs:
           target: google_apis
           profile: pixel_2
           emulator-boot-timeout: 900
-          script: |
-            cd android
-            gradle connectedDebugAndroidTest
-            mkdir -p ../android-ui-screenshots-api-${{ matrix.api-level }}
+          script: >-
+            cd android &&
+            gradle connectedDebugAndroidTest &&
+            mkdir -p ../android-ui-screenshots-api-${{ matrix.api-level }} &&
             adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots ../android-ui-screenshots-api-${{ matrix.api-level }}/
       - name: Upload API ${{ matrix.api-level }} UI screenshots
         if: always()
