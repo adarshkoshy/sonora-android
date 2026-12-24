@@ -37,6 +37,7 @@ class MornyeDownloadService : Service() {
     private var latestStartId: Int = 0
     private var downloadJob: Job? = null
     private val pendingRequests = ArrayDeque<DownloadRequest>()
+    private val cancelRequestedItems = mutableSetOf<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +62,7 @@ class MornyeDownloadService : Service() {
                         }
                     }
                 } else if (activeId != null) {
+                    cancelRequestedItems.add(activeId)
                     MornyeDownloadStateRepository.update(activeId) {
                         it.copy(status = MornyeDownloadStatus.CANCEL_REQUESTED, message = "Cancelling download")
                     }
@@ -116,6 +118,9 @@ class MornyeDownloadService : Service() {
             val activeOwner = MornyeRuntimeOwner.create(this, version)
             owner = activeOwner
             runtime = activeOwner
+            if (cancelRequestedItems.remove(request.itemId)) {
+                throw CancellationException("Download cancelled before provider start")
+            }
             val staging = File(cacheDir, "mornye/staging").apply {
                 if (!exists() && !mkdirs()) throw IOException("Cannot create staging directory")
             }
@@ -134,6 +139,9 @@ class MornyeDownloadService : Service() {
             }
             while (!download.isCompleted) {
                 delay(PROGRESS_INTERVAL_MS)
+                if (cancelRequestedItems.remove(request.itemId)) {
+                    runCatching { activeOwner.cancelDownload(request.itemId) }
+                }
                 val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
                 val progress = snapshot?.let {
                     runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
@@ -196,6 +204,7 @@ class MornyeDownloadService : Service() {
         } finally {
             if (runtime === owner) runtime = null
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            cancelRequestedItems.remove(request.itemId)
             activeItemId = null
         }
     }
