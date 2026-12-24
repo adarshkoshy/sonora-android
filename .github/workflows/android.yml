@@ -123,4 +123,15 @@ jobs:
           profile: pixel_2
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
-          script: cd android && gradle connectedDebugAndroidTest
+          script: |
+            cd android
+            gradle connectedDebugAndroidTest
+            mkdir -p "../ui-screenshots-api-${{ matrix.api-level }}"
+            adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots "../ui-screenshots-api-${{ matrix.api-level }}/"
+      - name: Upload API ${{ matrix.api-level }} UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonora-ui-screenshots-api-${{ matrix.api-level }}
+          path: ui-screenshots-api-${{ matrix.api-level }}/
+          if-no-files-found: warn
