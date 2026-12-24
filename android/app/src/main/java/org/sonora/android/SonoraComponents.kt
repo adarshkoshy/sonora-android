@@ -19,6 +19,7 @@ import coil.compose.AsyncImage
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -64,7 +65,13 @@ internal fun SonoraShelfTitle(title: String, subtitle: String) {
 
 /** Consistent empty and permission states across the Android destinations. */
 @Composable
-internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector) {
+internal fun SonoraEmptyState(
+    title: String,
+    message: String,
+    icon: ImageVector,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 44.dp, horizontal = SonoraSpacing.Large),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -79,6 +86,10 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
         Text(title, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Spacer(Modifier.height(5.dp))
         Text(message, color = SonoraColors.Muted, fontSize = 13.sp)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onAction) { Text(actionLabel, color = MaterialTheme.colorScheme.primary) }
+        }
     }
 }
 
@@ -127,7 +138,7 @@ internal fun SonoraTrackRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick)
             .padding(vertical = 7.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
