@@ -27,7 +27,7 @@ mod android {
 
     impl From<String> for MornyeBridgeError {
         fn from(details: String) -> Self {
-            Self::Runtime { details: message }
+            Self::Runtime { details }
         }
     }
 
