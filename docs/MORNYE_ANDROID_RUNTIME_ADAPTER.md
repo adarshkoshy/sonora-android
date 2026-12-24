@@ -100,5 +100,22 @@ Mornye's mobile runtime exposes the same progress registry used by its extension
 - Kotlin's `MornyeRuntimeOwner` calls both methods on `Dispatchers.IO`; the delta wait is blocking native work and must never run on the main thread.
 - `MornyeProgressJson` parses snapshots and deltas into typed values, clamps untrusted progress to 0..1, and rejects invalid delta sequence values.
 
-The Android download service still needs to own the polling/subscription loop, map request IDs to queue entries, throttle notification updates, persist queue state, and surface cancellation. No progress UI should be enabled until that service integration exists.
+The Android download service owns a polling loop, maps unique request IDs to FIFO queue entries, updates notification progress and exposes cancellation. The current ViewModel-facing state repository is process-local/in-memory; persistent queue recovery across process death is not implemented.
 
+
+
+## Android download service and UI-facing state
+
+The dedicated `MornyeDownloadService` is registered as a `dataSync` foreground service and is separate from the Media3 playback service. Its command boundary is `MornyeDownloadCommands.enqueue/cancel()`; UI code should call it through `MornyeDownloadViewModel` rather than starting the service directly.
+
+The service processes requests in FIFO order and reports these lifecycle states through `MornyeDownloadStateRepository.downloads`:
+
+- `QUEUED`, `PREPARING`, `DOWNLOADING`, `SAVING`
+- terminal `COMPLETED`, `FAILED`, and `CANCELLED`
+- `CANCEL_REQUESTED` while native cancellation is being acknowledged
+
+The ViewModel exposes the repository as a `StateFlow`. The UI/design branch can collect it without taking ownership of the download runtime or introducing a second download state machine. The repository is currently in-memory only; queue persistence/recovery after process death is a separate follow-up.
+
+Before MediaStore publication, the service verifies the staged file is non-empty and its canonical path remains inside the app-controlled staging directory. The current service copies it into `Music/Sonora` and finalizes the MediaStore pending row. It does not yet run the full audio-probe/metadata finalizer or perform physical-device validation.
+
+Unit tests cover observable state transitions and staged-file path validation, including traversal and symlink escape. Required device tests remain: Android 15+ foreground-service policy, runtime cancellation, FIFO behavior, progress reporting, MediaStore publication and library refresh.
