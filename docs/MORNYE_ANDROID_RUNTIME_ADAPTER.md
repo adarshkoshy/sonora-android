@@ -57,9 +57,17 @@ tests/alternate hosts can still inject the `MornyeMasterKeyProvider` interface.
 
 The bridge's `execute_download_json` runs Sonora's ranked provider/quality
 fallback pipeline, tracks active requests, and forwards cancellation to the
-runtime. It returns the selected source, advertised quality label/type,
+runtime. It accepts a JSON selection preference using `providerId` and
+`qualityId`, and returns the selected source, advertised quality label/type,
 fallback reason, staged-file path and attempt count. The Android caller must
 still validate/probe/finalize the staged file before publishing it.
+
+The Kotlin wrapper exposes this as `MornyeRuntimeOwner.executeDownloadJson()`.
+A caller should pass a host-created staging root and a unique item ID, retain
+the item ID for `cancelDownload()`, and only publish the returned file after
+the host's finalizer and audio probe succeed. For example, the preference JSON
+is `{"providerId":"source.id","qualityId":"flac"}`; the quality ID must be
+one advertised by an installed extension.
 
 This wiring is not validated until Android CI builds both ABIs, generates the
 Kotlin bindings, and compiles the app against those bindings. The Android
