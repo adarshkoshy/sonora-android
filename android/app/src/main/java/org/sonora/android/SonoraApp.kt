@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,6 +69,9 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 @Composable
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
+    BackHandler(enabled = destination == SonoraDestination.Downloads) {
+        destination = SonoraDestination.Settings
+    }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var destination by remember { mutableStateOf(SonoraDestination.Home) }
