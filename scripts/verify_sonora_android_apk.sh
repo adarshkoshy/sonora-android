@@ -32,8 +32,8 @@ grep -Fq "MornyeDownloadService" <<<"$MANIFEST_STRINGS" || {
   echo "Mornye download service is not registered in the packaged manifest" >&2
   exit 1
 }
-grep -Fq "dataSync" <<<"$MANIFEST_STRINGS" || {
-  echo "dataSync foreground-service type is missing from the packaged manifest" >&2
+grep -Fq "FOREGROUND_SERVICE_DATA_SYNC" <<<"$MANIFEST_STRINGS" || {
+  echo "FOREGROUND_SERVICE_DATA_SYNC permission is missing from the packaged manifest" >&2
   exit 1
 }
 
