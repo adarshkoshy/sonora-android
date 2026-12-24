@@ -34,6 +34,7 @@ class MornyeDownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var runtime: MornyeRuntimeOwner? = null
     private var activeItemId: String? = null
+    private var latestStartId: Int = 0
     private var downloadJob: Job? = null
     private val pendingRequests = ArrayDeque<DownloadRequest>()
 
@@ -47,9 +48,15 @@ class MornyeDownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         when (intent?.action) {
             ACTION_CANCEL -> {
-                activeItemId?.let { id -> scope.launch { runCatching { runtime?.cancelDownload(id) } } }
+                val id = activeItemId
+                if (id != null) {
+                    scope.launch { runCatching { runtime?.cancelDownload(id) } }
+                } else if (downloadJob?.isActive != true) {
+                    stopSelfResult(startId)
+                }
             }
             ACTION_DOWNLOAD -> {
                 val request = DownloadRequest.from(intent)
@@ -81,7 +88,7 @@ class MornyeDownloadService : Service() {
             updateNotification("Download queue complete", ongoing = false)
         } finally {
             stopForeground(STOP_FOREGROUND_DETACH)
-            stopSelfResult(startId)
+            stopSelfResult(latestStartId)
             downloadJob = null
         }
     }
