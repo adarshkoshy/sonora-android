@@ -64,7 +64,7 @@ APK-to-Rust boundary before exposing extension execution or downloads in UI.
 
 ## Validation still required
 
-- Commit the generated workspace Cargo.lock for the pinned git dependency; CI currently bootstraps it during validation.
+- Commit the generated workspace Cargo.lock for the pinned git dependency; the current Gradle build script regenerates it before locked native builds.
 - Run Rust host checks and an Android-target compile with the Android NDK and
   libclang available for rquickjs bindings.
 - Add a fixture .mornye-ext package and test install, enabled-provider discovery,
