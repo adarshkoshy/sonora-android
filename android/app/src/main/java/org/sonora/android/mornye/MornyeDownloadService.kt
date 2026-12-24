@@ -161,6 +161,9 @@ class MornyeDownloadService : Service() {
                 }
             }
             val resultJson = download.await()
+            if (cancelRequestedItems.remove(request.itemId)) {
+                throw CancellationException("Download cancelled before finalization")
+            }
             val result = JSONObject(resultJson)
             val stagedPath = result.optString("stagedFile").takeIf(String::isNotBlank)
                 ?: throw IOException("Provider returned no staged file")
