@@ -384,6 +384,10 @@ pub fn media_client() -> Result<&'static Client> {
         .map_err(|error| anyhow::anyhow!("cannot build the Spotify media client: {error}"))
 }
 
+// Ring remains the explicitly selected fallback provider for this client. Rustls
+// deprecates its constructor because it does not provide post-quantum algorithms;
+// changing providers here would alter the app's TLS backend and is outside this fix.
+#[allow(deprecated)]
 fn initialize_tls() {
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();

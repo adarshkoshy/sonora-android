@@ -1,0 +1,4 @@
+[bindings.kotlin]
+package_name = "org.sonora.android.mornye"
+cdylib_name = "mornye_android_bridge"
+java_8_compatible = true

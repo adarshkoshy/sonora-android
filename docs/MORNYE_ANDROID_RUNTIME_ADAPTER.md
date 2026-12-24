@@ -1,0 +1,104 @@
+# Mornye Android runtime adapter
+
+This branch adds an Android-only adapter from Sonora's download contract to the
+maintained Mornye mobile extension manager.
+
+## Runtime ownership
+
+- Mornye owns extension package validation/installation, manifest interpretation,
+  permission grants, settings, isolated QuickJS workers, callback invocation and
+  cancellation.
+- Sonora owns source/quality ranking, host-generated staging directories, staged
+  file validation, metadata probing, finalization and publication.
+- Node.js does not execute extension JavaScript. The adapter calls the native
+  Mornye manager from a blocking worker so the Android coroutine is not blocked.
+- Extension packages are installed only through Mornye's package manager; this
+  adapter does not unpack or execute arbitrary archives itself.
+
+## Download contract mapping
+
+Sonora passes the provider ID, track ID, advertised quality ID, unique request ID,
+staging directory and optional prepared context. These map to Mornye's native
+download request fields: extension ID, track ID, quality, item ID, output path and
+prepared context.
+
+The same unique item ID is used to cancel the Mornye download lease. Sonora then
+validates the returned file path against its staging directory before accepting it.
+Advertised quality labels remain sourced from each extension manifest; the
+existing Sonora fallback ranking selects the next eligible provider/quality when
+the requested option is unavailable.
+
+## Licensing and distribution gate
+
+Mornye is licensed under LGPL-3.0-only. Sonora is GPL-3.0-or-later. Before shipping
+a build containing this dependency, the release must satisfy the LGPLv3 combined
+work requirements, including prominent notices, copies of the GPLv3 and LGPLv3
+licenses, and a user-usable way to relink/recombine the application with a
+modified version of the library. The current dependency is pinned to upstream
+commit a0de3896a30b6d31729a07b7ba999464bedd0ea9.
+
+This branch is an integration prototype, not a release approval. The APK packaging
+and relinking approach must be reviewed before publishing a distributable build.
+
+## Android application integration boundary
+
+The branch contains a dedicated UniFFI boundary in
+`crates/mornye-android-bridge`, Kotlin binding configuration, an NDK build
+script, Gradle wiring for generated Kotlin bindings/native libraries, and a
+Kotlin `MornyeRuntimeOwner` lifecycle wrapper. The bridge exposes install,
+enable, provider discovery, direct invocation, ranked download execution,
+cancellation and shutdown.
+
+`AndroidKeystoreMornyeMasterKeyProvider` generates a random 256-bit Mornye
+master key and stores only its AES-GCM-encrypted form under
+`noBackupFilesDir/mornye`. The wrapping key is non-exportable and held by
+Android Keystore. `MornyeRuntimeOwner.create()` uses this provider by default;
+tests/alternate hosts can still inject the `MornyeMasterKeyProvider` interface.
+
+The bridge's `execute_download_json` runs Sonora's ranked provider/quality
+fallback pipeline, tracks active requests, and forwards cancellation to the
+runtime. It accepts a JSON selection preference using `providerId` and
+`qualityId`, and returns the selected source, advertised quality label/type,
+fallback reason, staged-file path and attempt count. The Android caller must
+still validate/probe/finalize the staged file before publishing it.
+
+The Kotlin wrapper exposes this as `MornyeRuntimeOwner.executeDownloadJson()`.
+A caller should pass a host-created staging root and a unique item ID, retain
+the item ID for `cancelDownload()`, and only publish the returned file after
+the host's finalizer and audio probe succeed. For example, the preference JSON
+is `{"providerId":"source.id","qualityId":"flac"}`; the quality ID must be
+one advertised by an installed extension.
+
+This wiring is not validated until Android CI builds both ABIs, generates the
+Kotlin bindings, and compiles the app against those bindings. The Android
+application download service, package picker/import flow, progress event
+forwarding and end-to-end fixture tests remain outstanding.
+
+The host must keep credentials and permission decisions in Android and must not
+pass unrestricted filesystem paths or arbitrary network permissions to
+extensions. Add instrumentation/fixture tests that exercise the actual
+APK-to-Rust boundary before exposing extension execution or downloads in UI.
+
+
+## Validation still required
+
+- Commit the generated workspace Cargo.lock for the pinned git dependency; the current Gradle build script regenerates it before locked native builds.
+- Run Rust host checks and an Android-target compile with the Android NDK and
+  libclang available for rquickjs bindings.
+- Add a fixture .mornye-ext package and test install, enabled-provider discovery,
+  advertised quality parsing, callback invocation, cancellation and staging
+  rejection on Android.
+- Wire the adapter into the Android download service and lifecycle owner.
+- Verify the LGPLv3 packaging/relink mechanism before release.
+
+## Native download progress bridge
+
+Mornye's mobile runtime exposes the same progress registry used by its extension download callbacks. Sonora now exposes that registry across the UniFFI boundary:
+
+- `download_progress_json()` returns the current `items` snapshot.
+- `wait_download_progress_delta(since, timeout_ms)` blocks until a newer sequence or timeout and returns the delta (`seq`, optional `reset`, changed `items`, and `removed` IDs).
+- Kotlin's `MornyeRuntimeOwner` calls both methods on `Dispatchers.IO`; the delta wait is blocking native work and must never run on the main thread.
+- `MornyeProgressJson` parses snapshots and deltas into typed values, clamps untrusted progress to 0..1, and rejects invalid delta sequence values.
+
+The Android download service still needs to own the polling/subscription loop, map request IDs to queue entries, throttle notification updates, persist queue state, and surface cancellation. No progress UI should be enabled until that service integration exists.
+

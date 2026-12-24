@@ -32,3 +32,8 @@ widevine.workspace = true
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Use Mornye's maintained native QuickJS/extension manager instead of embedding a second runtime.
+# Keep the upstream revision pinned; the LGPL-3.0-only relinking/notice requirements are tracked in docs.
+mornye-mobile = { git = "https://github.com/mornyeapp/Mornye", rev = "a0de3896a30b6d31729a07b7ba999464bedd0ea9", package = "mornye-mobile", default-features = false }

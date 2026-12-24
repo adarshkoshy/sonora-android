@@ -87,7 +87,8 @@ impl DownloadProviderManifest {
 }
 
 /// One enabled Mornye download provider and its manifest-advertised options.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DownloadProviderCandidate {
     pub provider_id: String,
     pub provider_name: String,
@@ -97,7 +98,8 @@ pub struct DownloadProviderCandidate {
 }
 
 /// User's preferred source and advertised quality option.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DownloadSelectionPreference {
     pub provider_id: Option<String>,
     pub quality_id: String,
@@ -888,6 +890,14 @@ mod tests {
             description: String::new(),
             settings: vec![],
         }
+    }
+
+    #[test]
+    fn download_selection_preference_uses_android_camel_case_fields() {
+        let preference: DownloadSelectionPreference =
+            serde_json::from_str(r#"{"providerId":"provider-a","qualityId":"flac"}"#).unwrap();
+        assert_eq!(preference.provider_id.as_deref(), Some("provider-a"));
+        assert_eq!(preference.quality_id, "flac");
     }
 
     #[test]

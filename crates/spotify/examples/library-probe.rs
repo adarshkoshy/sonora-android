@@ -4,6 +4,7 @@ use music::features::Pins as _;
 use spotify::{AuthConfig, SpotifyClient, auth};
 
 #[tokio::main]
+#[allow(deprecated)]
 async fn main() -> Result<()> {
     rustls::crypto::ring::default_provider()
         .install_default()

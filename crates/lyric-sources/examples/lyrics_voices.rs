@@ -5,6 +5,7 @@ use lyric_sources::lrcred;
 use music::{Lyrics, LyricsProvider, LyricsQuery, Voice};
 
 #[tokio::main(flavor = "multi_thread")]
+#[allow(deprecated)]
 async fn main() {
     rustls::crypto::ring::default_provider()
         .install_default()

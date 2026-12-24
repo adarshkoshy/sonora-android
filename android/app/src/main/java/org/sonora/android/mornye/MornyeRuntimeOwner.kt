@@ -1,0 +1,93 @@
+package org.sonora.android.mornye
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.Closeable
+import java.io.File
+
+/**
+ * Android lifecycle owner for the generated UniFFI Mornye bridge.
+ *
+ * The host supplies the extension-storage master key through a Keystore-backed
+ * provider. This class deliberately does not persist, log, or derive that key.
+ */
+fun interface MornyeMasterKeyProvider {
+    suspend fun getOrCreateMasterKey(): String
+}
+
+class MornyeRuntimeOwner private constructor(
+    private val bridge: MornyeRuntimeBridge,
+) : Closeable {
+
+    suspend fun installPackage(packagePath: String): String =
+        withContext(Dispatchers.IO) { bridge.installPackage(packagePath) }
+
+    suspend fun setEnabled(extensionId: String, enabled: Boolean) =
+        withContext(Dispatchers.IO) { bridge.setEnabled(extensionId, enabled) }
+
+    suspend fun downloadProvidersJson(priorityOrder: List<String>): String =
+        withContext(Dispatchers.IO) { bridge.downloadProvidersJson(priorityOrder) }
+
+    suspend fun invokeDownloadJson(requestJson: String): String =
+        bridge.invokeDownloadJson(requestJson)
+
+    suspend fun executeDownloadJson(
+        priorityOrder: List<String>,
+        preferenceJson: String,
+        trackId: String,
+        itemId: String,
+        stagingRoot: String,
+    ): String = bridge.executeDownloadJson(
+        priorityOrder,
+        preferenceJson,
+        trackId,
+        itemId,
+        stagingRoot,
+    )
+
+    suspend fun downloadProgressJson(): String =
+        withContext(Dispatchers.IO) { bridge.downloadProgressJson() }
+
+    suspend fun waitDownloadProgressDelta(since: Long, timeoutMs: Long): String =
+        withContext(Dispatchers.IO) {
+            bridge.waitDownloadProgressDelta(since, timeoutMs)
+        }
+
+    suspend fun cancelDownload(itemId: String) {
+        bridge.cancelDownload(itemId)
+    }
+
+    override fun close() {
+        bridge.shutdown()
+    }
+
+    companion object {
+        suspend fun create(
+            context: Context,
+            appVersion: String,
+            masterKeyProvider: MornyeMasterKeyProvider = AndroidKeystoreMornyeMasterKeyProvider(context),
+            resolutionTimeoutMs: ULong = 30_000u,
+        ): MornyeRuntimeOwner {
+            val appContext = context.applicationContext
+            val masterKey = masterKeyProvider.getOrCreateMasterKey()
+            require(masterKey.isNotBlank()) { "Mornye master key must not be blank" }
+
+            return withContext(Dispatchers.IO) {
+                val sourceDirectory = File(appContext.filesDir, "mornye/extensions")
+                    .apply { mkdirs() }
+                val dataDirectory = File(appContext.noBackupFilesDir, "mornye")
+                    .apply { mkdirs() }
+                MornyeRuntimeOwner(
+                    MornyeRuntimeBridge(
+                        sourceDirectory.absolutePath,
+                        dataDirectory.absolutePath,
+                        masterKey,
+                        appVersion,
+                        resolutionTimeoutMs,
+                    ),
+                )
+            }
+        }
+    }
+}
