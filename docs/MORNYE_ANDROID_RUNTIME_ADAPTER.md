@@ -44,13 +44,15 @@ and relinking approach must be reviewed before publishing a distributable build.
 
 The branch now contains a dedicated UniFFI boundary in
 `crates/mornye-android-bridge`, a Kotlin binding configuration, an NDK build
-script, and Gradle wiring that stages the generated Kotlin bindings and native
-libraries for arm64-v8a and armeabi-v7a. The bridge exposes install, enable,
-provider discovery, download invocation, cancellation and shutdown operations.
+script, Gradle wiring for generated Kotlin bindings/native libraries, and a
+Kotlin `MornyeRuntimeOwner` lifecycle wrapper. The bridge exposes install,
+enable, provider discovery, download invocation, cancellation and shutdown
+operations. A `MornyeMasterKeyProvider` interface leaves secure key provisioning
+to the Android host rather than persisting a key in this adapter.
 
-This wiring is not yet considered validated until the Android CI job builds both
-ABIs, generates the Kotlin bindings, and the Gradle app build compiles against
-those generated bindings. The Kotlin application service that owns the bridge,
+This wiring is not yet considered validated until the active Android CI run
+builds both ABIs, generates the Kotlin bindings, and the Gradle app build compiles
+against those generated bindings. The Kotlin application service that owns the bridge,
 Android Keystore-backed master-key provision, package picker/import flow and
 download-service integration are still outstanding.
 
