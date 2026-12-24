@@ -135,7 +135,7 @@ class MornyeDownloadService : Service() {
             val result = JSONObject(resultJson)
             val stagedPath = result.optString("stagedFile").takeIf(String::isNotBlank)
                 ?: throw IOException("Provider returned no staged file")
-            val stagedFile = validateStagedFile(staging, stagedPath)
+            val stagedFile = MornyeStagedFileValidator.validate(staging, stagedPath)
             updateNotification("Saving ${request.title}")
             publishToMediaStore(stagedFile, request)
             stagedFile.delete()
@@ -152,18 +152,6 @@ class MornyeDownloadService : Service() {
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
             activeItemId = null
         }
-    }
-
-    private fun validateStagedFile(root: File, path: String): File {
-        val canonicalRoot = root.canonicalFile
-        val candidate = File(path).canonicalFile
-        require(candidate.toPath().startsWith(canonicalRoot.toPath())) {
-            "Download output escaped app staging"
-        }
-        require(candidate.isFile && candidate.length() > 0L) {
-            "Download output is missing or empty"
-        }
-        return candidate
     }
 
     private suspend fun publishToMediaStore(file: File, request: DownloadRequest) =
