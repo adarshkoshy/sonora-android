@@ -134,6 +134,9 @@ pub(crate) struct Channel {
 impl Channel {
     /// Opens the channel and connects to the device's receiver.
     pub async fn open(address: SocketAddr) -> Result<Self> {
+        // Keep Ring as the explicit Cast TLS provider; this deprecated constructor's warning
+        // only notes that Ring does not implement post-quantum algorithms.
+        #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let config = rustls::ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()
