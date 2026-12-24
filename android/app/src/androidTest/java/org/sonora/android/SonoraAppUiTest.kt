@@ -35,6 +35,18 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun homeShortcutsOpenTheirMatchingLibrarySections() {
+        compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
+
+        compose.onNodeWithText("Favourites").performClick()
+        compose.onNodeWithText("0 liked songs").assertIsDisplayed()
+
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Playlists").performClick()
+        compose.onNodeWithText("No playlists yet").assertIsDisplayed()
+    }
+
+    @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Grant audio access to scan this device").assertIsDisplayed()
