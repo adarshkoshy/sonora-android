@@ -69,12 +69,12 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 @Composable
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
+    var destination by remember { mutableStateOf(SonoraDestination.Home) }
     BackHandler(enabled = destination == SonoraDestination.Downloads) {
         destination = SonoraDestination.Settings
     }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
-    var destination by remember { mutableStateOf(SonoraDestination.Home) }
     var section by remember { mutableStateOf(SonoraLibrarySection.Songs) }
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<AudioTrack?>(null) }
