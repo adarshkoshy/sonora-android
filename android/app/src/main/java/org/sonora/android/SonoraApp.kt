@@ -183,7 +183,11 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             selected = selected,
                             favorites = favoriteIds,
                             onPlay = { start(it) },
-                            onOpenLibrary = { destination = SonoraDestination.Library },
+                            onOpenLibrary = { targetSection ->
+                                section = targetSection
+                                activePlaylist = null
+                                destination = SonoraDestination.Library
+                            },
                             onToggleFavorite = ::toggleFavorite,
                             onAddToPlaylist = { playlistForTrack = it }
                         )
@@ -333,7 +337,7 @@ private fun SonoraHome(
     selected: AudioTrack?,
     favorites: Set<String>,
     onPlay: (AudioTrack) -> Unit,
-    onOpenLibrary: () -> Unit,
+    onOpenLibrary: (SonoraLibrarySection) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
@@ -347,15 +351,15 @@ private fun SonoraHome(
                 eyebrow = "Your collection",
                 title = "Listen now",
                 trailing = {
-                    IconButton(onClick = onOpenLibrary) {
+                    IconButton(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }) {
                         Icon(Icons.Rounded.Tune, "Open library", tint = SonoraMuted)
                     }
                 }
             )
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = onOpenLibrary, label = { Text("Local files") }, leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp)) })
-                AssistChip(onClick = onOpenLibrary, label = { Text("Favourites") }, leadingIcon = { Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp)) })
-                AssistChip(onClick = onOpenLibrary, label = { Text("Playlists") }, leadingIcon = { Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }, label = { Text("Local files") }, leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Favorites) }, label = { Text("Favourites") }, leadingIcon = { Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp)) })
+                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Playlists) }, label = { Text("Playlists") }, leadingIcon = { Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp)) })
             }
         }
         item {
@@ -379,7 +383,7 @@ private fun SonoraHome(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Quick picks", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onOpenLibrary) { Text("See all", color = SonoraMuted) }
+                    TextButton(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }) { Text("See all", color = SonoraMuted) }
                 }
                 Spacer(Modifier.height(10.dp))
                 val picks = tracks.take(6)
