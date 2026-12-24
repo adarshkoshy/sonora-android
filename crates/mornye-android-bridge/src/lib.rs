@@ -1,15 +1,29 @@
 //! UniFFI boundary for the Android Mornye runtime.
 //!
-//! The bridge deliberately exposes JSON at the foreign-language boundary so the
-//! Kotlin API does not duplicate Rust provider/download model definitions.
+//! JSON keeps provider/download contracts stable across Kotlin and Rust while
+//! Mornye remains the owner of extension execution and isolation.
 
 #[cfg(target_os = "android")]
 mod android {
     use std::sync::Arc;
 
     use music::mornye_download::ProviderDownloadRequest;
-    use music::mornye_runtime::MornyeExtensionRuntime;
     use music::mornye_download::MornyeDownloadRuntime;
+    use music::mornye_runtime::MornyeExtensionRuntime;
+
+    #[derive(Debug, thiserror::Error, uniffi::Error)]
+    pub enum MornyeBridgeError {
+        #[error("{message}")]
+        Runtime { message: String },
+        #[error("{message}")]
+        Serialization { message: String },
+    }
+
+    impl From<String> for MornyeBridgeError {
+        fn from(message: String) -> Self {
+            Self::Runtime { message }
+        }
+    }
 
     uniffi::setup_scaffolding!();
 
@@ -27,7 +41,7 @@ mod android {
             master_key: String,
             app_version: String,
             resolution_timeout_ms: u64,
-        ) -> Result<Arc<Self>, String> {
+        ) -> Result<Arc<Self>, MornyeBridgeError> {
             let runtime = MornyeExtensionRuntime::new(
                 source_directory,
                 data_directory,
@@ -38,29 +52,40 @@ mod android {
             Ok(Arc::new(Self { runtime }))
         }
 
-        pub fn install_package(&self, package_path: String) -> Result<String, String> {
-            self.runtime.install_package(package_path)
+        pub fn install_package(&self, package_path: String) -> Result<String, MornyeBridgeError> {
+            self.runtime.install_package(package_path).map_err(Into::into)
         }
 
-        pub fn set_enabled(&self, extension_id: String, enabled: bool) -> Result<(), String> {
-            self.runtime.set_enabled(extension_id, enabled)
+        pub fn set_enabled(
+            &self,
+            extension_id: String,
+            enabled: bool,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime.set_enabled(extension_id, enabled).map_err(Into::into)
         }
 
         pub fn download_providers_json(
             &self,
             priority_order: Vec<String>,
-        ) -> Result<String, String> {
+        ) -> Result<String, MornyeBridgeError> {
             let providers = self.runtime.download_providers(&priority_order)?;
-            serde_json::to_string(&providers)
-                .map_err(|error| format!("cannot encode Mornye providers: {error}"))
+            serde_json::to_string(&providers).map_err(|error| {
+                MornyeBridgeError::Serialization { message: error.to_string() }
+            })
         }
 
-        pub async fn invoke_download_json(&self, request_json: String) -> Result<String, String> {
+        pub async fn invoke_download_json(
+            &self,
+            request_json: String,
+        ) -> Result<String, MornyeBridgeError> {
             let request: ProviderDownloadRequest = serde_json::from_str(&request_json)
-                .map_err(|error| format!("invalid provider download request: {error}"))?;
-            let result = self.runtime.invoke(request).await?;
-            serde_json::to_string(&result)
-                .map_err(|error| format!("cannot encode Mornye download result: {error}"))
+                .map_err(|error| MornyeBridgeError::Serialization {
+                    message: format!("invalid provider download request: {error}"),
+                })?;
+            let result = self.runtime.invoke(request).await.map_err(MornyeBridgeError::from)?;
+            serde_json::to_string(&result).map_err(|error| {
+                MornyeBridgeError::Serialization { message: error.to_string() }
+            })
         }
 
         pub async fn cancel_download(&self, item_id: String) {
@@ -74,4 +99,4 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::MornyeRuntimeBridge;
+pub use android::{MornyeBridgeError, MornyeRuntimeBridge};
