@@ -11,13 +11,13 @@
 - **Not started** — no implementation evidence found in the reviewed Android source.
 - **Needs investigation** — desktop capability exists, but Android feasibility, supported APIs, licensing/terms, or desired behavior must be established before commitment.
 
-This is a source review, not device QA. “Implemented” does not imply physical-device validation or production readiness.
+This is a source review, not device QA. “Implemented” does not imply physical-device validation or production readiness. The Mornye integration branch is not a release claim until its dependency PRs and emulator/device checks pass.
 
 ## Executive summary
 
 Android currently implements a native local-library playback foundation: MediaStore discovery and refresh, Media3 background playback, Home/Search/Library, favourites, playlists, mini-player, Now Playing, queue management, shuffle/repeat, and playback-state restoration.
 
-It does **not** currently demonstrate desktop-level multi-provider streaming, downloads/offline provider support, synchronized lyrics, advanced audio output/equalizer, casting and collaborative listening, scrobbling, or desktop customization/integration breadth.
+It does **not** currently demonstrate desktop-level multi-provider streaming, cross-provider search, synchronized lyrics, advanced audio output/equalizer, casting and collaborative listening, scrobbling, or desktop customization/integration breadth. Mornye extension import, advertised download-provider discovery, a source-ID download form, foreground queue execution and queue status UI are now present on the integration branch; online search-to-download handoff and real-extension/device validation remain outstanding.
 
 The target is feature parity where supported, with Android-native interaction patterns and explicit platform constraints. Do not claim parity merely because a screen or control is present.
 
@@ -37,7 +37,7 @@ The target is feature parity where supported, with Android-native interaction pa
 | Streaming providers | Spotify, Apple Music, YouTube Music, Deezer, Tidal, Jellyfin, Plex, Subsonic/Navidrome and others | **Not started** | No Android provider/account implementation found in reviewed source. Design a provider abstraction and validate each provider's official API, authentication and playback terms before implementation. |
 | Provider account management | Sign-in, account switching, provider settings and offline mode | **Not started** | No provider account flow found. |
 | Cross-provider search | Search services and local music together | **Not started** | Current Android search is local-track based. Requires provider integration and normalized result model. |
-| Downloads | Save supported provider content for offline playback | **Not started** | No download manager or provider download flow found. Implement only through supported provider APIs and subscription rules; never bypass DRM or export protected streams. |
+| Mornye downloads | Import supported Mornye packages, inspect advertised provider qualities, queue downloads and save output | **Partial** | Integration branch adds package import, enabled-provider/quality discovery, source-ID download form, dedicated dataSync foreground service, cancellation/progress/queue UI and MediaStore publication. Remote search handoff, real extension fixture execution, process-death queue persistence and physical-device QA remain outstanding. Never bypass DRM or export protected streams. |
 | Offline mode / cache | Offline library and played-track cache | **Partial** | Device-local files are playable without a streaming account. Provider downloads, cache policy and desktop-style offline mode are absent. |
 | Lyrics | Plain, line-synced and word-synced karaoke lyrics; background vocals and romanization | **Not started** | No Android lyrics data/source/UI implementation found. Requires source/provider strategy, timing model, caching and accessible lyric rendering. |
 | Lyrics sources and preferences | Multiple lyric sources, priority, local LRC/TTML | **Not started** | No source selection or preference UI found. |
