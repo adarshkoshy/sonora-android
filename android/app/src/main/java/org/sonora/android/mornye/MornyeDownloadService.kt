@@ -117,12 +117,18 @@ class MornyeDownloadService : Service() {
             while (!download.isCompleted) {
                 delay(PROGRESS_INTERVAL_MS)
                 val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
-                val items = snapshot?.let { runCatching { JSONObject(it).optJSONObject("items") }.getOrNull() }
-                val progress = items?.optJSONObject(request.itemId)
-                if (progress != null) {
-                    val fraction = progress.optDouble("progress", 0.0).takeIf { it.isFinite() }
-                        ?.coerceIn(0.0, 1.0) ?: 0.0
-                    updateNotification("Downloading · ${(fraction * 100).toInt()}%")
+                val progress = snapshot?.let {
+                    runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
+                }
+                if (progress != null && progress.isDownloading) {
+                    val percent = (progress.progress * 100).toInt()
+                    val speed = if (progress.speedMbps > 0.0) {
+                        " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
+                    } else {
+                        ""
+                    }
+                    val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+                    updateNotification("Downloading · $percent%$speed$stage")
                 }
             }
             val resultJson = download.await()
