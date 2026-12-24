@@ -86,6 +86,25 @@ mod android {
             })
         }
 
+        /// Returns a full snapshot of Mornye's native download progress registry.
+        pub fn download_progress_json(&self) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .download_progress_json()
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Waits for progress changes after a sequence cursor. This call blocks for up
+        /// to timeout_ms and must be invoked from a background thread on the Kotlin side.
+        pub fn wait_download_progress_delta(
+            &self,
+            since: i64,
+            timeout_ms: i64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .wait_download_progress_delta(since, timeout_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Runs Sonora's ranked source/quality fallback pipeline through Mornye.
         ///
         /// The returned path remains inside the host staging root. The caller must run
