@@ -62,7 +62,7 @@ private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 
-private enum class SonoraDestination { Home, Search, Library, Sessions, Settings }
+private enum class SonoraDestination { Home, Search, Library, Sessions, Settings, Downloads }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -225,7 +225,14 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             preferences = preferences
                         )
                         SonoraDestination.Sessions -> SonoraSessions()
-                        SonoraDestination.Settings -> SonoraSettings(hasPermission = hasPermission, trackCount = tracks.size)
+                        SonoraDestination.Settings -> SonoraSettings(
+                            hasPermission = hasPermission,
+                            trackCount = tracks.size,
+                            onOpenMornyeDownloads = { destination = SonoraDestination.Downloads },
+                        )
+                        SonoraDestination.Downloads -> SonoraMornyeDownloadsScreen(
+                            onBack = { destination = SonoraDestination.Settings },
+                        )
                     }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -257,7 +264,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             Triple(SonoraDestination.Settings, "Settings", Icons.Rounded.Settings)
                         ).forEach { (target, label, icon) ->
                             NavigationBarItem(
-                                selected = destination == target,
+                                selected = destination == target || (target == SonoraDestination.Settings && destination == SonoraDestination.Downloads),
                                 onClick = { destination = target; activePlaylist = null },
                                 icon = { Icon(icon, contentDescription = label) },
                                 label = { Text(label, fontSize = 11.sp) },
