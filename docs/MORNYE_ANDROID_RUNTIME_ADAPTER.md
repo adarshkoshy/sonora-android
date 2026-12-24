@@ -90,3 +90,15 @@ APK-to-Rust boundary before exposing extension execution or downloads in UI.
   rejection on Android.
 - Wire the adapter into the Android download service and lifecycle owner.
 - Verify the LGPLv3 packaging/relink mechanism before release.
+
+## Native download progress bridge
+
+Mornye's mobile runtime exposes the same progress registry used by its extension download callbacks. Sonora now exposes that registry across the UniFFI boundary:
+
+- `download_progress_json()` returns the current `items` snapshot.
+- `wait_download_progress_delta(since, timeout_ms)` blocks until a newer sequence or timeout and returns the delta (`seq`, optional `reset`, changed `items`, and `removed` IDs).
+- Kotlin's `MornyeRuntimeOwner` calls both methods on `Dispatchers.IO`; the delta wait is blocking native work and must never run on the main thread.
+- `MornyeProgressJson` parses snapshots and deltas into typed values, clamps untrusted progress to 0..1, and rejects invalid delta sequence values.
+
+The Android download service still needs to own the polling/subscription loop, map request IDs to queue entries, throttle notification updates, persist queue state, and surface cancellation. No progress UI should be enabled until that service integration exists.
+
