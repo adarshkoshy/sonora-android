@@ -1,0 +1,353 @@
+package org.sonora.android
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.sonora.android.mornye.MornyeDownloadCommands
+import org.sonora.android.mornye.MornyeDownloadStateRepository
+import org.sonora.android.mornye.MornyeDownloadStatus
+import org.sonora.android.mornye.MornyeProviderCatalogViewModel
+
+@Composable
+internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val catalogViewModel: MornyeProviderCatalogViewModel = viewModel()
+    val catalog by catalogViewModel.state.collectAsState()
+    val downloads by MornyeDownloadStateRepository.downloads.collectAsState()
+    var selectedProviderId by remember { mutableStateOf("") }
+    var selectedQualityId by remember { mutableStateOf("") }
+    var trackId by remember { mutableStateOf("") }
+    var trackTitle by remember { mutableStateOf("") }
+    var providerMenuExpanded by remember { mutableStateOf(false) }
+    var qualityMenuExpanded by remember { mutableStateOf(false) }
+
+    val packagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = { uri -> if (uri != null) catalogViewModel.installPackage(context, uri) },
+    )
+
+    LaunchedEffect(Unit) {
+        catalogViewModel.refresh(context)
+    }
+
+    val selectedProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
+    val selectedQuality = selectedProvider?.qualityOptions?.firstOrNull { it.id == selectedQualityId }
+
+    LaunchedEffect(catalog.providers) {
+        if (catalog.providers.none { it.id == selectedProviderId }) {
+            selectedProviderId = catalog.providers.firstOrNull()?.id.orEmpty()
+        }
+        val currentProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
+        if (currentProvider?.qualityOptions?.none { it.id == selectedQualityId } != false) {
+            selectedQualityId = currentProvider?.qualityOptions?.firstOrNull()?.id.orEmpty()
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "Back to settings")
+            }
+            Column(Modifier.weight(1f)) {
+                Text("EXTENSIONS & SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                Text("Mornye downloads", color = SonoraColors.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            }
+            IconButton(onClick = { catalogViewModel.refresh(context) }, enabled = !catalog.loading) {
+                if (catalog.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, contentDescription = "Refresh providers")
+            }
+        }
+
+        Surface(
+            color = SonoraColors.Panel,
+            shape = RoundedCornerShape(SonoraCorners.Standard),
+            border = BorderStroke(1.dp, SonoraColors.Line),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.FolderOpen, null, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                        Text("Extension packages", color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold)
+                        Text("Import a Mornye extension package (.mext)", color = SonoraColors.Muted, fontSize = 11.sp)
+                    }
+                }
+                OutlinedButton(
+                    onClick = { packagePicker.launch(arrayOf("*/*")) },
+                    enabled = !catalog.installing,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (catalog.installing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(17.dp))
+                    Text(if (catalog.installing) "Installing extension…" else "Import extension package", modifier = Modifier.padding(start = 8.dp))
+                }
+                catalog.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
+                catalog.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("AVAILABLE DOWNLOAD PROVIDERS", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+            when {
+                catalog.loading && catalog.providers.isEmpty() -> CircularProgressIndicator()
+                catalog.providers.isEmpty() -> MornyeEmptyCard(
+                    "No active download providers",
+                    "Import a Mornye package that advertises the download_provider capability. Only enabled providers with advertised quality options appear here.",
+                )
+                else -> catalog.providers.forEach { provider ->
+                    Surface(
+                        color = SonoraColors.Panel,
+                        shape = RoundedCornerShape(SonoraCorners.Standard),
+                        border = BorderStroke(1.dp, SonoraColors.Line),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(provider.name, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold)
+                            Text(provider.id, color = SonoraColors.Muted, fontSize = 10.sp)
+                            if (provider.qualityOptions.isEmpty()) {
+                                Text("No quality options advertised", color = SonoraColors.Muted, fontSize = 11.sp)
+                            } else {
+                                provider.qualityOptions.forEach { quality ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(quality.label, color = SonoraColors.Ink, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(
+                                            quality.kind.ifBlank { "source-defined" }.uppercase(),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    if (quality.description.isNotBlank()) {
+                                        Text(quality.description, color = SonoraColors.Muted, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("QUEUE A DOWNLOAD", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+            Surface(
+                color = SonoraColors.Panel,
+                shape = RoundedCornerShape(SonoraCorners.Standard),
+                border = BorderStroke(1.dp, SonoraColors.Line),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Source track ID", color = SonoraColors.Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = trackId,
+                        onValueChange = { trackId = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Paste the track ID from the source extension") },
+                    )
+                    OutlinedTextField(
+                        value = trackTitle,
+                        onValueChange = { trackTitle = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Track title (optional)") },
+                        label = { Text("Display title") },
+                    )
+                    Box {
+                        OutlinedButton(onClick = { providerMenuExpanded = true }, enabled = catalog.providers.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                            Text(selectedProvider?.name ?: "Select provider", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        DropdownMenu(expanded = providerMenuExpanded, onDismissRequest = { providerMenuExpanded = false }) {
+                            catalog.providers.forEach { provider ->
+                                DropdownMenuItem(
+                                    text = { Text(provider.name) },
+                                    onClick = {
+                                        selectedProviderId = provider.id
+                                        selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
+                                        providerMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        OutlinedButton(onClick = { qualityMenuExpanded = true }, enabled = selectedProvider?.qualityOptions?.isNotEmpty() == true, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                selectedQuality?.let { "${it.label} · ${it.kind.ifBlank { "source-defined" }}" } ?: "Select advertised quality",
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
+                            selectedProvider?.qualityOptions?.forEach { quality ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(quality.label)
+                                            Text(quality.kind.ifBlank { "Source-defined type" }, color = SonoraColors.Muted, fontSize = 10.sp)
+                                        }
+                                    },
+                                    onClick = { selectedQualityId = quality.id; qualityMenuExpanded = false },
+                                )
+                            }
+                        }
+                    }
+                    Button(
+                        onClick = {
+                            val provider = selectedProvider ?: return@Button
+                            val quality = selectedQuality ?: return@Button
+                            MornyeDownloadCommands.enqueue(
+                                context,
+                                MornyeDownloadCommands.Request(
+                                    trackId = trackId.trim(),
+                                    qualityId = quality.id,
+                                    priorityOrder = catalog.providers.map { it.id },
+                                    providerId = provider.id,
+                                    title = trackTitle.trim(),
+                                ),
+                            )
+                            trackId = ""
+                            trackTitle = ""
+                        },
+                        enabled = trackId.isNotBlank() && selectedProvider != null && selectedQuality != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Rounded.CloudDownload, null, modifier = Modifier.size(18.dp))
+                        Text("Start download", modifier = Modifier.padding(start = 8.dp))
+                    }
+                    Text(
+                        "The selected source and its advertised quality are preferred. If unavailable, Sonora tries the next eligible provider/quality. Remote search is not connected to this form yet, so enter the source extension's track ID.",
+                        color = SonoraColors.Muted,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("DOWNLOAD QUEUE", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
+                if (downloads.isNotEmpty()) {
+                    TextButton(onClick = { MornyeDownloadStateRepository.removeTerminal(0) }) { Text("Clear finished") }
+                }
+            }
+            if (downloads.isEmpty()) {
+                MornyeEmptyCard("Nothing downloading", "Queued tracks and their progress will appear here.")
+            } else {
+                downloads.forEach { item ->
+                    Surface(
+                        color = SonoraColors.Panel,
+                        shape = RoundedCornerShape(SonoraCorners.Standard),
+                        border = BorderStroke(1.dp, SonoraColors.Line),
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.title.ifBlank { item.trackId }, color = SonoraColors.Ink, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.message, color = SonoraColors.Muted, fontSize = 10.sp)
+                                }
+                                if (item.status in ACTIVE_DOWNLOAD_STATES) {
+                                    IconButton(onClick = { MornyeDownloadCommands.cancel(context, item.id) }) {
+                                        Icon(Icons.Rounded.Cancel, contentDescription = "Cancel ${item.title}")
+                                    }
+                                } else if (item.status == MornyeDownloadStatus.COMPLETED) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Completed", tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            if (item.status in ACTIVE_DOWNLOAD_STATES) {
+                                LinearProgressIndicator(
+                                    progress = { item.progress.coerceIn(0, 100) / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            val sourceSummary = listOfNotNull(item.providerName, item.qualityLabel).joinToString(" · ")
+                            if (sourceSummary.isNotBlank()) {
+                                Text(
+                                    sourceSummary + if (item.usedFallback) " · fallback source used" else "",
+                                    color = SonoraColors.Muted,
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Text(item.status.name.replace('_', ' '), color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(SonoraSpacing.GlassChromeClearance))
+    }
+}
+
+private val ACTIVE_DOWNLOAD_STATES = setOf(
+    MornyeDownloadStatus.QUEUED,
+    MornyeDownloadStatus.PREPARING,
+    MornyeDownloadStatus.DOWNLOADING,
+    MornyeDownloadStatus.SAVING,
+    MornyeDownloadStatus.CANCEL_REQUESTED,
+)
+
+@Composable
+private fun MornyeEmptyCard(title: String, message: String) {
+    Surface(
+        color = SonoraColors.Panel,
+        shape = RoundedCornerShape(SonoraCorners.Standard),
+        border = BorderStroke(1.dp, SonoraColors.Line),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold)
+            Text(message, color = SonoraColors.Muted, fontSize = 11.sp)
+        }
+    }
+}
