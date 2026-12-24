@@ -90,6 +90,8 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
                 owner = MornyeRuntimeOwner.create(appContext, version)
                 val installedId = owner.installPackage(stagedPackage.absolutePath)
+                withContext(Dispatchers.IO) { owner.close() }
+                owner = null
                 mutableState.value = mutableState.value.copy(
                     installing = false,
                     message = "Installed extension: ${installedId.ifBlank { "package accepted" }}",
