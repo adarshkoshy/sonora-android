@@ -70,14 +70,26 @@ class SonoraAppUiTest {
     }
 
     @Test
-    fun createPlaylistDialogCanBeOpenedAndDismissed() {
-        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+    fun createPlaylistDialogCreatesPlaylist() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE)
+        val playlistName = "Instrumentation UI Test"
+        val existingNames = preferences.getStringSet("playlist_names", emptySet()).orEmpty()
+        preferences.edit()
+            .putStringSet("playlist_names", existingNames - playlistName)
+            .remove("playlist_$playlistName")
+            .apply()
+
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList())
+        }
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithContentDescription("Create playlist").performClick()
         compose.onNodeWithText("New playlist").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("New playlist").assertDoesNotExist()
+        compose.onNodeWithText("Playlist name").performTextInput(playlistName)
+        compose.onNodeWithText("Create").performClick()
+        compose.onNodeWithText(playlistName).assertIsDisplayed()
     }
 
     private fun demoTrack(context: Context) = AudioTrack(
