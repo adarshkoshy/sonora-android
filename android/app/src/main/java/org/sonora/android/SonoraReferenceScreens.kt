@@ -2,6 +2,7 @@ package org.sonora.android
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
@@ -94,7 +96,11 @@ private fun SessionStatusRow(title: String, status: String) {
 }
 
 @Composable
-internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
+internal fun SonoraSettings(
+    hasPermission: Boolean,
+    trackCount: Int,
+    onOpenMornyeDownloads: () -> Unit = {},
+) {
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -116,6 +122,14 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
                 "Streaming providers",
                 "Navidrome and other accounts are not connected in this build",
                 "NOT CONNECTED"
+            )
+            SettingsDivider()
+            SettingsInfoRow(
+                Icons.Rounded.CloudDownload,
+                "Mornye downloads",
+                "Install download extensions, choose advertised formats and manage downloads",
+                "OPEN",
+                onClick = onOpenMornyeDownloads,
             )
         }
 
@@ -213,10 +227,11 @@ private fun SettingsInfoRow(
     icon: ImageVector,
     title: String,
     detail: String,
-    status: String
+    status: String,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
