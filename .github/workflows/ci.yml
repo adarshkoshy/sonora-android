@@ -204,8 +204,10 @@ jobs:
       - name: bootstrap Mornye Cargo.lock
         run: cargo generate-lockfile
 
-      - name: compile Android Mornye adapter
-        run: cargo check --locked --package music --target aarch64-linux-android
+      - name: compile Android Mornye adapter and UniFFI bridge
+        run: |
+          cargo check --locked --package music --target aarch64-linux-android
+          cargo check --locked --package mornye-android-bridge --target aarch64-linux-android
 
   # GitHub's macOS arm64 runners are often short of machines: a job waits five or ten minutes for
   # one, or is cancelled after fifteen without running a step. Only the code that compiles for
