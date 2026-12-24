@@ -12,32 +12,46 @@
 - Android README lists local audio discovery, MediaStore refresh, background playback, queue operations and local playlist/favourite persistence.
 - Root `AGENTS.md` describes desktop Rust/GPUI architecture. Its product rules are useful, but do not port GPUI widgets or desktop crate architecture into Android. Keep Android UI native to Compose.
 
-## Visual direction: Sonora — Quiet Signal
+## Visual direction: Sonora — Liquid Glass
 
-Keep the restrained near-black Sonora canvas and warm neutral typography. Album artwork is the expressive surface; chrome stays quiet, readable and consistent.
+The information architecture, navigation, screens and behaviors described later in this file are unchanged; what changes is the surface treatment of app chrome. Sonora retains its near-black foundation, warm readable typography and artwork-led music experience. Android 12+ uses Material You dynamic colour derived from the device wallpaper for the active accent; the neutral Sonora accent remains the fallback and text/interaction reference.
 
-### Existing palette from `SonoraApp.kt`
+This direction replaces the earlier 'Quiet Signal' flat-panel direction. Blur and translucency are now intentional chrome materials, used with the contrast minimums below.
+
+### Design tokens
 
 | Token | Value | Usage |
 |---|---|---|
-| `sonoraCanvas` | `#101113` | App background, navigation base |
-| `sonoraPanel` | `#191A1D` | Cards, sheets, player panels |
-| `sonoraRaised` | `#222428` | Selected states, elevated surfaces |
-| `sonoraLine` | `#303237` | Dividers, outlines |
 | `sonoraInk` | `#F2F1EF` | Primary text and icons |
-| `sonoraMuted` | `#9A9BA1` | Secondary text, inactive controls |
-| `sonoraAccent` | `#E5E0D7` | Primary actions, progress, selected emphasis |
+| `sonoraMuted` | `#9A9BA1` | Secondary text and inactive controls |
+| `sonoraAccent` | `#E5E0D7` | Neutral fallback accent; dynamic wallpaper accent takes precedence on Android 12+ |
+| `sonoraLine` | `#303237` | Dividers on opaque content surfaces only |
+| `sonoraGlassCanvas` | `#D9101113` (~85% alpha) | Near-black base scrim when blur is unavailable |
+| `sonoraGlassFill` | `#B3191A1D` (70% alpha) | Default frosted chrome fill; tune within 55–70% for contrast |
+| `sonoraGlassFillStrong` | `#BF191A1D` (~75% alpha) | Mini-player and dialogs requiring stronger legibility |
+| `sonoraGlassHighlight` | `#1AFFFFFF` (10% alpha) | Top-edge specular highlight |
+| `sonoraGlassStroke` | `#0FFFFFFF` (~6% alpha) | Faint perimeter stroke; opaque-content fallback may use `sonoraLine` at ~40% |
+| `glassBlurChrome` | `24.dp` | Navigation and scrolled top chrome |
+| `glassBlurPanel` | `40.dp` | Mini-player and full-player control panels |
+| `glassBlurDialog` | `48.dp` | Sheets and dialogs |
 
-Do not introduce a competing saturated brand color. Artwork-derived color may be used as a low-opacity ambient tint behind the full-screen player only; it must not reduce contrast or alter stable app chrome.
+### Surface rules
+
+- Translucent frosted surfaces are the DEFAULT for app chrome: bottom navigation bar, mini-player, full-player control panels, sheets/dialogs, and the top app bar when content scrolls behind it.
+- Content surfaces (library lists, album grids and song rows) stay opaque near-black to preserve readability and scroll performance. Artwork remains the expressive surface.
+- Glass is layered over a dark scrim; tune fill alpha per surface so foreground text meets the contrast floor.
+- Use a 1 dp top-edge highlight and a faint stroke on the other three edges through the shared `glassBorder()` helper.
+- Keep the existing 8 / 12 / 18 dp corner-radius ladder. Sheets and the full-player control panel use 18 dp.
+- Android 12+ wallpaper-derived Material You accent colours may tint selected controls and subtle glass highlights. Do not hardcode a competing saturated brand accent.
 
 ### Type and geometry
 
 - Retain the existing Inter-like editorial typography and lowercase `sonora` wordmark.
 - Display headings: semibold, tight tracking, compact hierarchy. Body: regular, readable. Metadata: muted, never below accessible legibility.
 - Spacing: 4 / 8 / 12 / 16 / 24 / 32 dp.
-- Shapes: 8 dp small controls, 12 dp standard surfaces, 18 dp large sheets/cards; pill only for compact badges/chips.
 - Use Material 3 components as behavior baseline, styled with Sonora tokens. Avoid default bright Material tonal surfaces.
 - Minimum touch target 48 dp. Respect status/navigation bars, display cutouts, gesture insets and font scaling.
+- Text over any glass surface must maintain at least 4.5:1 contrast; if a glass fill drops contrast below that, raise the fill alpha or add a scrim until it passes.
 
 ## Screen requirements
 
@@ -92,7 +106,7 @@ Do not introduce a competing saturated brand color. Artwork-derived color may be
 ## Interaction and motion
 
 - Short, restrained transitions (approximately 150–220 ms) for screen/sheet changes; no decorative constant motion.
-- Artwork may crossfade on track changes. Avoid parallax or blur competing with content.
+- Artwork may crossfade on track changes. Blur is a chrome material, not a content effect: frosted layers blur what scrolls behind them; content itself is never blurred. Transitions remain 150–220 ms.
 - Press, selected, disabled, loading and error states must be distinguishable.
 - Haptics only for meaningful actions (e.g. completed reorder), respecting system settings.
 - Back navigation: close modal/sheet first, then Now Playing, then return through existing destination hierarchy. Never lose current queue or playback state.
@@ -136,3 +150,33 @@ Please respond on the pull request with:
 4. Proposed sequence: theme tokens → shared components → Home/Library/Search → mini-player/Now Playing/Queue → accessibility and device QA.
 
 Do not begin a broad rewrite before confirming files and boundaries.
+
+
+## Approved visual-reference addendum (2026-12-22)
+
+The product owner has approved the supplied six-screen reference as the Android visual target: Home, Now Playing, Search, Library, Settings and Queue, with five primary destinations (Home, Search, Library, Sessions and Settings).
+
+### Updated visual treatment
+- Preserve Sonora's near-black canvas and layered dark panels.
+- Use the Android 12+ Material You wallpaper-derived accent as the single active interactive accent; use Sonora's neutral `#E5E0D7` fallback before Android 12. The violet/teal hues visible in the supplied reference are not fixed brand colors and must not override the system wallpaper accent. Positive/available states may use semantic styling only when it remains derived from the active system palette and passes contrast checks; artwork remains the dominant expressive color.
+- Keep typography, dividers, card radii and touch targets consistent with the tokens in `SonoraTheme.kt`.
+- The reference is an information-architecture and visual target, not evidence that every depicted provider or advanced feature is already available.
+
+### Capability truthfulness
+- Local files are the currently available Android source.
+- Provider rows/cards must report actual connection state from the provider layer; until it exists, show “Not connected” / “Unavailable” rather than a connected badge.
+- Sessions, synchronized lyrics, EQ, advanced audio quality, normalization, sleep timer, downloads and casting must be disabled or clearly identified as unavailable until a real implementation is integrated.
+- Search must label its current scope as on-device/local until provider search exists.
+- Settings must report actual Android capability state and must not expose inert switches.
+- Queue and Now Playing continue to operate through Media3; do not add a second playback state store.
+
+### Screen map
+- **Home:** Sonora header, source/filter chips, Sessions availability card, quick picks, recent tracks, albums and connected-source status.
+- **Now Playing:** artwork-led player, title/artist, seek/progress, transport, shuffle/repeat, favourite, queue and explicit lyrics/audio capability state.
+- **Search:** local search with clear source attribution and no fabricated cross-provider results.
+- **Library:** songs, albums, artists, favourites and playlists.
+- **Sessions:** honest unavailable/empty state until the session service and invite protocol are implemented.
+- **Settings:** provider/account status, library permission/storage status, playback/audio capabilities and About information.
+- **Queue:** current item, reorder/remove/clear behavior connected to Media3.
+
+The implementation is staged. A visible section is not considered functional parity until its data source, operations, persistence, tests and device QA are complete.
