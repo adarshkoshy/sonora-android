@@ -1,0 +1,332 @@
+package org.sonora.android.mornye
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import android.provider.MediaStore
+import android.webkit.MimeTypeMap
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.util.UUID
+
+/** Dedicated download owner; intentionally separate from Media3 PlaybackService. */
+class MornyeDownloadService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var runtime: MornyeRuntimeOwner? = null
+    private var activeItemId: String? = null
+    private var latestStartId: Int = 0
+    private var downloadJob: Job? = null
+    private val pendingRequests = ArrayDeque<DownloadRequest>()
+    private val cancelRequestedItems = mutableSetOf<String>()
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
+        when (intent?.action) {
+            ACTION_CANCEL -> {
+                val requestedId = intent.getStringExtra(EXTRA_ITEM_ID)
+                val activeId = activeItemId
+                if (requestedId != null && requestedId != activeId) {
+                    val removed = pendingRequests.removeAll { it.itemId == requestedId }
+                    if (removed) {
+                        MornyeDownloadStateRepository.update(requestedId) {
+                            it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Removed from queue")
+                        }
+                    }
+                } else if (activeId != null) {
+                    cancelRequestedItems.add(activeId)
+                    MornyeDownloadStateRepository.update(activeId) {
+                        it.copy(status = MornyeDownloadStatus.CANCEL_REQUESTED, message = "Cancelling download")
+                    }
+                    scope.launch { runCatching { runtime?.cancelDownload(activeId) } }
+                } else if (downloadJob?.isActive != true) {
+                    stopSelfResult(startId)
+                }
+            }
+            ACTION_DOWNLOAD -> {
+                val request = DownloadRequest.from(intent)
+                if (request == null) {
+                    if (downloadJob?.isActive == true) updateNotification("Invalid download request")
+                    else finish("Invalid download request", startId)
+                    return START_NOT_STICKY
+                }
+                pendingRequests.addLast(request)
+                if (downloadJob?.isActive == true) {
+                    updateNotification("Queued · " + pendingRequests.size + " waiting")
+                } else {
+                    startForegroundCompat("Preparing download")
+                    downloadJob = scope.launch { processQueue(startId) }
+                }
+            }
+            else -> stopSelfResult(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    private suspend fun processQueue(startId: Int) {
+        try {
+            while (pendingRequests.isNotEmpty()) {
+                val request = pendingRequests.removeFirst()
+                MornyeDownloadStateRepository.update(request.itemId) {
+                    it.copy(status = MornyeDownloadStatus.PREPARING, message = "Preparing provider")
+                }
+                updateNotification("Preparing " + request.title.ifBlank { "download" })
+                runDownload(request)
+            }
+            updateNotification("Download queue complete", ongoing = false)
+            MornyeDownloadStateRepository.removeTerminal()
+        } finally {
+            stopForeground(STOP_FOREGROUND_DETACH)
+            stopSelfResult(latestStartId)
+            downloadJob = null
+        }
+    }
+
+    private suspend fun runDownload(request: DownloadRequest) {
+        activeItemId = request.itemId
+        var owner: MornyeRuntimeOwner? = null
+        try {
+            val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+            val activeOwner = MornyeRuntimeOwner.create(this, version)
+            owner = activeOwner
+            runtime = activeOwner
+            if (cancelRequestedItems.remove(request.itemId)) {
+                throw CancellationException("Download cancelled before provider start")
+            }
+            val staging = File(cacheDir, "mornye/staging").apply {
+                if (!exists() && !mkdirs()) throw IOException("Cannot create staging directory")
+            }
+            val preference = JSONObject()
+                .put("providerId", request.providerId)
+                .put("qualityId", request.qualityId)
+                .toString()
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.DOWNLOADING, message = "Starting provider download")
+            }
+            val download = scope.async(Dispatchers.IO) {
+                activeOwner.executeDownloadJson(
+                    request.priorityOrder, preference, request.trackId,
+                    request.itemId, staging.canonicalPath
+                )
+            }
+            while (!download.isCompleted) {
+                delay(PROGRESS_INTERVAL_MS)
+                if (cancelRequestedItems.remove(request.itemId)) {
+                    runCatching { activeOwner.cancelDownload(request.itemId) }
+                }
+                val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
+                val progress = snapshot?.let {
+                    runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
+                }
+                if (progress != null && progress.isDownloading) {
+                    val percent = (progress.progress * 100).toInt()
+                    MornyeDownloadStateRepository.update(request.itemId) {
+                        it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                    }
+                    val speed = if (progress.speedMbps > 0.0) {
+                        " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
+                    } else {
+                        ""
+                    }
+                    val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+                    updateNotification("Downloading · $percent%$speed$stage")
+                }
+            }
+            val resultJson = download.await()
+            if (cancelRequestedItems.remove(request.itemId)) {
+                throw CancellationException("Download cancelled before finalization")
+            }
+            val result = JSONObject(resultJson)
+            val stagedPath = result.optString("stagedFile").takeIf(String::isNotBlank)
+                ?: throw IOException("Provider returned no staged file")
+            val stagedFile = MornyeStagedFileValidator.validate(staging, stagedPath)
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.SAVING, progress = 100, message = "Saving to Music/Sonora")
+            }
+            updateNotification("Saving ${request.title}")
+            publishToMediaStore(stagedFile, request)
+            stagedFile.delete()
+            val source = result.optString("providerName", "download provider")
+            val quality = result.optString("qualityLabel", request.qualityId)
+            val usedFallback = result.optBoolean("usedFallback")
+            val fallback = if (usedFallback) " (fallback source)" else ""
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(
+                    status = MornyeDownloadStatus.COMPLETED,
+                    progress = 100,
+                    message = "Saved to Music/Sonora",
+                    providerName = source,
+                    qualityLabel = quality,
+                    usedFallback = usedFallback,
+                )
+            }
+            updateNotification("Saved via $source · $quality$fallback")
+        } catch (cancelled: CancellationException) {
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+            }
+            throw cancelled
+        } catch (error: Exception) {
+            val wasCancelling = MornyeDownloadStateRepository.downloads.value
+                .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(
+                    status = if (wasCancelling) MornyeDownloadStatus.CANCELLED else MornyeDownloadStatus.FAILED,
+                    message = if (wasCancelling) "Download cancelled" else (error.message?.take(120) ?: "Download failed"),
+                )
+            }
+            updateNotification(error.message?.take(120) ?: "Download failed")
+        } finally {
+            if (runtime === owner) runtime = null
+            withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            cancelRequestedItems.remove(request.itemId)
+            activeItemId = null
+        }
+    }
+
+    private suspend fun publishToMediaStore(file: File, request: DownloadRequest) =
+        withContext(Dispatchers.IO) {
+            val ext = file.extension.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+            val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+            val name = request.fileName?.takeIf(String::isNotBlank)
+                ?: "${request.title.ifBlank { "Sonora download" }}.$ext"
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, name)
+                put(MediaStore.Audio.Media.MIME_TYPE, mime)
+                put(MediaStore.Audio.Media.TITLE, request.title)
+                put(MediaStore.Audio.Media.ARTIST, request.artist)
+                put(MediaStore.Audio.Media.ALBUM, request.album)
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Sonora")
+                put(MediaStore.Audio.Media.IS_MUSIC, 1)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val uri: Uri = contentResolver.insert(collection, values)
+                ?: throw IOException("MediaStore could not create track")
+            try {
+                contentResolver.openOutputStream(uri, "w")?.use { output ->
+                    FileInputStream(file).use { input -> input.copyTo(output) }
+                } ?: throw IOException("Could not open MediaStore output")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val ready = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
+                    check(contentResolver.update(uri, ready, null, null) == 1) {
+                        "Could not finalize downloaded track"
+                    }
+                }
+            } catch (error: Exception) {
+                contentResolver.delete(uri, null, null)
+                throw error
+            }
+        }
+
+    private fun startForegroundCompat(message: String) {
+        val notification = buildNotification(message, true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun updateNotification(message: String, ongoing: Boolean = true) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message, ongoing))
+    }
+
+    private fun buildNotification(message: String, ongoing: Boolean): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Sonora downloads")
+            .setContentText(message)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setOnlyAlertOnce(true)
+            .setOngoing(ongoing)
+            .build()
+
+    private fun finish(message: String, startId: Int) {
+        updateNotification(message, false)
+        stopForeground(STOP_FOREGROUND_DETACH)
+        stopSelfResult(startId)
+    }
+
+    override fun onDestroy() {
+        downloadJob?.cancel()
+        pendingRequests.clear()
+        scope.cancel()
+        runtime?.close()
+        runtime = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private data class DownloadRequest(
+        val itemId: String, val trackId: String, val qualityId: String,
+        val providerId: String?, val priorityOrder: List<String>,
+        val title: String, val artist: String, val album: String, val fileName: String?
+    ) {
+        companion object {
+            fun from(intent: Intent): DownloadRequest? {
+                val track = intent.getStringExtra(EXTRA_TRACK_ID)?.takeIf(String::isNotBlank) ?: return null
+                val quality = intent.getStringExtra(EXTRA_QUALITY_ID)?.takeIf(String::isNotBlank) ?: return null
+                val itemId = intent.getStringExtra(EXTRA_ITEM_ID)?.takeIf(String::isNotBlank)
+                    ?: UUID.randomUUID().toString()
+                val priority = intent.getStringArrayListExtra(EXTRA_PRIORITY_ORDER).orEmpty()
+                if (priority.isEmpty()) return null
+                return DownloadRequest(
+                    itemId, track, quality,
+                    intent.getStringExtra(EXTRA_PROVIDER_ID), priority,
+                    intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+                    intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
+                    intent.getStringExtra(EXTRA_ALBUM).orEmpty(),
+                    intent.getStringExtra(EXTRA_FILE_NAME)
+                )
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_DOWNLOAD = "org.sonora.android.mornye.DOWNLOAD"
+        const val ACTION_CANCEL = "org.sonora.android.mornye.CANCEL"
+        const val EXTRA_ITEM_ID = "item_id"
+        const val EXTRA_TRACK_ID = "track_id"
+        const val EXTRA_QUALITY_ID = "quality_id"
+        const val EXTRA_PROVIDER_ID = "provider_id"
+        const val EXTRA_PRIORITY_ORDER = "priority_order"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_ARTIST = "artist"
+        const val EXTRA_ALBUM = "album"
+        const val EXTRA_FILE_NAME = "file_name"
+        private const val CHANNEL_ID = "sonora_downloads"
+        private const val NOTIFICATION_ID = 4207
+        private const val PROGRESS_INTERVAL_MS = 1_000L
+    }
+}

@@ -79,11 +79,11 @@ jobs:
       # Temporary bootstrap for the pinned Mornye git dependency. The generated
       # lockfile is uploaded, then committed and this branch-only step is removed.
       - name: bootstrap Mornye Cargo.lock
-        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         run: cargo generate-lockfile
 
       - name: upload bootstrapped Cargo.lock
-        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        if: startsWith(github.head_ref, 'feat/mornye-')
         uses: actions/upload-artifact@v4
         with:
           name: mornye-cargo-lock
@@ -151,7 +151,7 @@ jobs:
 
       # Resolve the pinned Mornye dependency before the locked Windows lint as well.
       - name: bootstrap Mornye Cargo.lock
-        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
         run: cargo generate-lockfile
 
@@ -170,7 +170,7 @@ jobs:
   # Compile the music crate for Android explicitly, with the NDK and libclang used by rquickjs.
   mornye-android:
     name: Mornye Android Rust target
-    if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+    if: startsWith(github.head_ref, 'feat/mornye-')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -191,7 +191,7 @@ jobs:
       - name: Rust toolchain and Android target
         run: |
           rustup toolchain install
-          rustup target add aarch64-linux-android
+          rustup target add aarch64-linux-android x86_64-linux-android
           NDK="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
           SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
@@ -200,6 +200,10 @@ jobs:
           # rquickjs-sys uses bindgen; point libclang at the Android target headers instead
           # of the runner's host libc headers (which are not valid for Android).
           echo "BINDGEN_EXTRA_CLANG_ARGS=--target=aarch64-linux-android26 --sysroot=$SYSROOT -I$SYSROOT/usr/include/aarch64-linux-android" >> "$GITHUB_ENV"
+          echo "CC_x86_64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang" >> "$GITHUB_ENV"
+          echo "AR_x86_64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android26-clang" >> "$GITHUB_ENV"
+          echo "BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android=--target=x86_64-linux-android26 --sysroot=$SYSROOT -I$SYSROOT/usr/include/x86_64-linux-android" >> "$GITHUB_ENV"
 
       - name: bootstrap Mornye Cargo.lock
         run: cargo generate-lockfile
@@ -208,6 +212,8 @@ jobs:
         run: |
           cargo check --locked --package music --target aarch64-linux-android
           cargo check --locked --package mornye-android-bridge --target aarch64-linux-android
+          cargo check --locked --package music --target x86_64-linux-android
+          cargo check --locked --package mornye-android-bridge --target x86_64-linux-android
 
       - name: build Android native libraries and generate Kotlin bindings
         run: bash scripts/build_mornye_android_bridge.sh
@@ -256,7 +262,7 @@ jobs:
 
       # Keep the macOS locked lint on the same Mornye dependency graph.
       - name: bootstrap Mornye Cargo.lock
-        if: github.head_ref == 'feat/mornye-native-runtime-adapter'
+        if: startsWith(github.head_ref, 'feat/mornye-') || github.ref == 'refs/heads/main'
         run: cargo generate-lockfile
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3

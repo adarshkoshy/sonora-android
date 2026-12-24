@@ -55,7 +55,7 @@ class MornyeRuntimeOwner private constructor(
         }
 
     suspend fun cancelDownload(itemId: String) {
-        bridge.cancelDownload(itemId)
+        withContext(Dispatchers.IO) { bridge.cancelDownload(itemId) }
     }
 
     override fun close() {
