@@ -180,3 +180,23 @@ The product owner has approved the supplied six-screen reference as the Android 
 - **Queue:** current item, reorder/remove/clear behavior connected to Media3.
 
 The implementation is staged. A visible section is not considered functional parity until its data source, operations, persistence, tests and device QA are complete.
+
+## Mobile UI quality addendum (2026-12-24)
+
+The external `ceorkm/mobile-app-ui-design` guide is adopted as a quality checklist, not as a replacement design system or implementation dependency. Its React/Tailwind examples are not applicable to this native Compose app.
+
+### Sonora-specific application
+- Preserve the approved Liquid Glass material boundary: blur/translucency belongs to navigation and playback chrome; dense library content remains opaque and readable.
+- Keep the 4/8 dp spacing rhythm. Prefer 8, 12, 16, 24 and 32 dp relationships; use 24 dp page gutters and card padding where the layout supports it.
+- Keep a restrained type scale and use size, weight and opacity for hierarchy rather than adding competing accent colours or decorative gradients.
+- Keep primary playback and navigation actions reachable in the lower thumb zone, with minimum 48 dp interactive targets and independently clickable row actions.
+- Search must never imply remote coverage while it is local-only. Empty and unavailable states should explain the current capability and the next useful action without suggesting a feature is connected.
+- Provide distinct loading, permission-denied, empty, populated and error states; do not fabricate content or status.
+- Reserve expressive motion for meaningful transitions and completed user actions. Avoid constant decorative animation.
+- Treat Now Playing and the transition into playback as the primary emotional moment: artwork, track identity and transport controls should remain the visual focus, while the final state after actions should provide clear feedback.
+
+### Implementation checks
+- Check each destination at compact and large widths, with large font scaling and the keyboard visible.
+- Check 48 dp touch targets, TalkBack labels/order, contrast on glass, truncation/wrapping and bottom-chrome clearance.
+- Keep the same interaction logic and component geometry across Home, Search, Library, Sessions and Settings. Do not introduce per-screen visual languages.
+- The external guide's recommendations are applied only where they do not conflict with Android platform conventions, accessibility, current product capabilities or this approved Sonora specification.
