@@ -35,6 +35,17 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun settingsOpensMornyeProviderAndDownloadControls() {
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Mornye downloads").performClick()
+        compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
+        compose.onNodeWithText("DOWNLOAD QUEUE").assertIsDisplayed()
+        compose.onNodeWithText("Source track ID").assertIsDisplayed()
+        compose.onNodeWithText("Import extension package").assertIsDisplayed()
+    }
+
+    @Test
     fun homeShortcutsOpenTheirMatchingLibrarySections() {
         compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
 
