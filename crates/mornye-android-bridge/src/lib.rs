@@ -3,12 +3,14 @@
 //! JSON keeps provider/download contracts stable across Kotlin and Rust while
 //! Mornye remains the owner of extension execution and isolation.
 
+uniffi::setup_scaffolding!();
+
 #[cfg(target_os = "android")]
 mod android {
     use std::sync::Arc;
 
-    use music::mornye_download::ProviderDownloadRequest;
     use music::mornye_download::MornyeDownloadRuntime;
+    use music::mornye_download::ProviderDownloadRequest;
     use music::mornye_runtime::MornyeExtensionRuntime;
 
     #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -24,8 +26,6 @@ mod android {
             Self::Runtime { message }
         }
     }
-
-    uniffi::setup_scaffolding!();
 
     #[derive(uniffi::Object)]
     pub struct MornyeRuntimeBridge {
@@ -53,7 +53,9 @@ mod android {
         }
 
         pub fn install_package(&self, package_path: String) -> Result<String, MornyeBridgeError> {
-            self.runtime.install_package(package_path).map_err(Into::into)
+            self.runtime
+                .install_package(package_path)
+                .map_err(Into::into)
         }
 
         pub fn set_enabled(
@@ -61,7 +63,9 @@ mod android {
             extension_id: String,
             enabled: bool,
         ) -> Result<(), MornyeBridgeError> {
-            self.runtime.set_enabled(extension_id, enabled).map_err(Into::into)
+            self.runtime
+                .set_enabled(extension_id, enabled)
+                .map_err(Into::into)
         }
 
         pub fn download_providers_json(
@@ -69,8 +73,8 @@ mod android {
             priority_order: Vec<String>,
         ) -> Result<String, MornyeBridgeError> {
             let providers = self.runtime.download_providers(&priority_order)?;
-            serde_json::to_string(&providers).map_err(|error| {
-                MornyeBridgeError::Serialization { message: error.to_string() }
+            serde_json::to_string(&providers).map_err(|error| MornyeBridgeError::Serialization {
+                message: error.to_string(),
             })
         }
 
@@ -78,13 +82,19 @@ mod android {
             &self,
             request_json: String,
         ) -> Result<String, MornyeBridgeError> {
-            let request: ProviderDownloadRequest = serde_json::from_str(&request_json)
-                .map_err(|error| MornyeBridgeError::Serialization {
-                    message: format!("invalid provider download request: {error}"),
+            let request: ProviderDownloadRequest =
+                serde_json::from_str(&request_json).map_err(|error| {
+                    MornyeBridgeError::Serialization {
+                        message: format!("invalid provider download request: {error}"),
+                    }
                 })?;
-            let result = self.runtime.invoke(request).await.map_err(MornyeBridgeError::from)?;
-            serde_json::to_string(&result).map_err(|error| {
-                MornyeBridgeError::Serialization { message: error.to_string() }
+            let result = self
+                .runtime
+                .invoke(request)
+                .await
+                .map_err(MornyeBridgeError::from)?;
+            serde_json::to_string(&result).map_err(|error| MornyeBridgeError::Serialization {
+                message: error.to_string(),
             })
         }
 
