@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.sonora.android.mornye.MornyeDownloadCommands
-import org.sonora.android.mornye.MornyeDownloadStateRepository
+import org.sonora.android.mornye.MornyeDownloadViewModel
 import org.sonora.android.mornye.MornyeDownloadStatus
 import org.sonora.android.mornye.MornyeProviderCatalogViewModel
 
@@ -63,8 +63,9 @@ import org.sonora.android.mornye.MornyeProviderCatalogViewModel
 internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val catalogViewModel: MornyeProviderCatalogViewModel = viewModel()
+    val downloadViewModel: MornyeDownloadViewModel = viewModel()
     val catalog by catalogViewModel.state.collectAsState()
-    val downloads by MornyeDownloadStateRepository.downloads.collectAsState()
+    val downloads by downloadViewModel.downloads.collectAsState()
     var selectedProviderId by remember { mutableStateOf("") }
     var selectedQualityId by remember { mutableStateOf("") }
     var trackId by remember { mutableStateOf("") }
@@ -249,7 +250,7 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
                         onClick = {
                             val provider = selectedProvider ?: return@Button
                             val quality = selectedQuality ?: return@Button
-                            MornyeDownloadCommands.enqueue(
+                            downloadViewModel.enqueue(
                                 context,
                                 MornyeDownloadCommands.Request(
                                     trackId = trackId.trim(),
@@ -281,7 +282,7 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("DOWNLOAD QUEUE", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
                 if (downloads.isNotEmpty()) {
-                    TextButton(onClick = { MornyeDownloadStateRepository.removeTerminal(0) }) { Text("Clear finished") }
+                    TextButton(onClick = { downloadViewModel.clearFinished() }) { Text("Clear finished") }
                 }
             }
             if (downloads.isEmpty()) {
@@ -300,7 +301,7 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
                                     Text(item.message, color = SonoraColors.Muted, fontSize = 10.sp)
                                 }
                                 if (item.status in ACTIVE_DOWNLOAD_STATES) {
-                                    IconButton(onClick = { MornyeDownloadCommands.cancel(context, item.id) }) {
+                                    IconButton(onClick = { downloadViewModel.cancel(context, item.id) }) {
                                         Icon(Icons.Rounded.Cancel, contentDescription = "Cancel ${item.title}")
                                     }
                                 } else if (item.status == MornyeDownloadStatus.COMPLETED) {
