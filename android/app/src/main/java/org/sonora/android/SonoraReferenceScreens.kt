@@ -45,7 +45,7 @@ internal fun SonoraSessions() {
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 8.dp),
+            .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         SonoraPageHeader("Listen together", "Sessions")
@@ -55,7 +55,7 @@ internal fun SonoraSessions() {
             border = BorderStroke(1.dp, SonoraColors.Line)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(20.dp),
+                Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -137,7 +137,7 @@ internal fun SonoraSettings(hasPermission: Boolean, trackCount: Int) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(38.dp).background(SonoraColors.Raised, RoundedCornerShape(11.dp)),
+                    Modifier.size(40.dp).background(SonoraColors.Raised, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.primary)
@@ -195,7 +195,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
         border = BorderStroke(1.dp, SonoraColors.Line)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             content()
@@ -266,7 +266,7 @@ private fun ProviderQuickCard(title: String, detail: String, available: Boolean,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, SonoraColors.Line)
     ) {
-        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (available) Icons.Rounded.FolderOpen else Icons.Rounded.CloudOff,
