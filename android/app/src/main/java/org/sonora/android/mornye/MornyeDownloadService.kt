@@ -51,9 +51,20 @@ class MornyeDownloadService : Service() {
         latestStartId = startId
         when (intent?.action) {
             ACTION_CANCEL -> {
-                val id = activeItemId
-                if (id != null) {
-                    scope.launch { runCatching { runtime?.cancelDownload(id) } }
+                val requestedId = intent.getStringExtra(EXTRA_ITEM_ID)
+                val activeId = activeItemId
+                if (requestedId != null && requestedId != activeId) {
+                    val removed = pendingRequests.removeAll { it.itemId == requestedId }
+                    if (removed) {
+                        MornyeDownloadStateRepository.update(requestedId) {
+                            it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Removed from queue")
+                        }
+                    }
+                } else if (activeId != null) {
+                    MornyeDownloadStateRepository.update(activeId) {
+                        it.copy(status = MornyeDownloadStatus.CANCEL_REQUESTED, message = "Cancelling download")
+                    }
+                    scope.launch { runCatching { runtime?.cancelDownload(activeId) } }
                 } else if (downloadJob?.isActive != true) {
                     stopSelfResult(startId)
                 }
@@ -82,10 +93,14 @@ class MornyeDownloadService : Service() {
         try {
             while (pendingRequests.isNotEmpty()) {
                 val request = pendingRequests.removeFirst()
+                MornyeDownloadStateRepository.update(request.itemId) {
+                    it.copy(status = MornyeDownloadStatus.PREPARING, message = "Preparing provider")
+                }
                 updateNotification("Preparing " + request.title.ifBlank { "download" })
                 runDownload(request)
             }
             updateNotification("Download queue complete", ongoing = false)
+            MornyeDownloadStateRepository.removeTerminal()
         } finally {
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelfResult(latestStartId)
@@ -122,6 +137,9 @@ class MornyeDownloadService : Service() {
                 }
                 if (progress != null && progress.isDownloading) {
                     val percent = (progress.progress * 100).toInt()
+                    MornyeDownloadStateRepository.update(request.itemId) {
+                        it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                    }
                     val speed = if (progress.speedMbps > 0.0) {
                         " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
                     } else {
@@ -136,16 +154,41 @@ class MornyeDownloadService : Service() {
             val stagedPath = result.optString("stagedFile").takeIf(String::isNotBlank)
                 ?: throw IOException("Provider returned no staged file")
             val stagedFile = MornyeStagedFileValidator.validate(staging, stagedPath)
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.SAVING, progress = 100, message = "Saving to Music/Sonora")
+            }
             updateNotification("Saving ${request.title}")
             publishToMediaStore(stagedFile, request)
             stagedFile.delete()
             val source = result.optString("providerName", "download provider")
             val quality = result.optString("qualityLabel", request.qualityId)
-            val fallback = if (result.optBoolean("usedFallback")) " (fallback source)" else ""
+            val usedFallback = result.optBoolean("usedFallback")
+            val fallback = if (usedFallback) " (fallback source)" else ""
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(
+                    status = MornyeDownloadStatus.COMPLETED,
+                    progress = 100,
+                    message = "Saved to Music/Sonora",
+                    providerName = source,
+                    qualityLabel = quality,
+                    usedFallback = usedFallback,
+                )
+            }
             updateNotification("Saved via $source · $quality$fallback")
         } catch (cancelled: CancellationException) {
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+            }
             throw cancelled
         } catch (error: Exception) {
+            val wasCancelling = MornyeDownloadStateRepository.downloads.value
+                .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
+            MornyeDownloadStateRepository.update(request.itemId) {
+                it.copy(
+                    status = if (wasCancelling) MornyeDownloadStatus.CANCELLED else MornyeDownloadStatus.FAILED,
+                    message = if (wasCancelling) "Download cancelled" else (error.message?.take(120) ?: "Download failed"),
+                )
+            }
             updateNotification(error.message?.take(120) ?: "Download failed")
         } finally {
             if (runtime === owner) runtime = null
@@ -239,10 +282,12 @@ class MornyeDownloadService : Service() {
             fun from(intent: Intent): DownloadRequest? {
                 val track = intent.getStringExtra(EXTRA_TRACK_ID)?.takeIf(String::isNotBlank) ?: return null
                 val quality = intent.getStringExtra(EXTRA_QUALITY_ID)?.takeIf(String::isNotBlank) ?: return null
+                val itemId = intent.getStringExtra(EXTRA_ITEM_ID)?.takeIf(String::isNotBlank)
+                    ?: UUID.randomUUID().toString()
                 val priority = intent.getStringArrayListExtra(EXTRA_PRIORITY_ORDER).orEmpty()
                 if (priority.isEmpty()) return null
                 return DownloadRequest(
-                    UUID.randomUUID().toString(), track, quality,
+                    itemId, track, quality,
                     intent.getStringExtra(EXTRA_PROVIDER_ID), priority,
                     intent.getStringExtra(EXTRA_TITLE).orEmpty(),
                     intent.getStringExtra(EXTRA_ARTIST).orEmpty(),
@@ -256,6 +301,7 @@ class MornyeDownloadService : Service() {
     companion object {
         const val ACTION_DOWNLOAD = "org.sonora.android.mornye.DOWNLOAD"
         const val ACTION_CANCEL = "org.sonora.android.mornye.CANCEL"
+        const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_TRACK_ID = "track_id"
         const val EXTRA_QUALITY_ID = "quality_id"
         const val EXTRA_PROVIDER_ID = "provider_id"
