@@ -4,8 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import java.io.File
 import java.io.FileOutputStream
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.filter
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,13 +28,13 @@ class SonoraAppUiTest {
     fun bottomNavigationOpensSettingsAndSessions() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("PLAYBACK & AUDIO").assertExists()
-        compose.onNodeWithText("Sleep timer").assertExists()
-        compose.onNodeWithText("UNAVAILABLE").assertExists()
+        compose.onNodeWithText("PLAYBACK & AUDIO").fetchSemanticsNode()
+        compose.onNodeWithText("Sleep timer").fetchSemanticsNode()
+        compose.onNodeWithText("UNAVAILABLE").fetchSemanticsNode()
         compose.onNodeWithText("Sessions").performClick()
-        compose.onNodeWithText("Listen in sync").assertExists()
-        compose.onNodeWithText("Session hosting").assertExists()
-        compose.onNodeWithText("Requires a session service").assertExists()
+        compose.onNodeWithText("Listen in sync").fetchSemanticsNode()
+        compose.onNodeWithText("Session hosting").fetchSemanticsNode()
+        compose.onNodeWithText("Requires a session service").fetchSemanticsNode()
     }
 
     @Test
@@ -41,11 +42,11 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
 
         compose.onNodeWithText("Favourites").performClick()
-        compose.onNodeWithText("0 liked songs").assertExists()
+        compose.onNodeWithText("0 liked songs").fetchSemanticsNode()
 
         compose.onNodeWithText("Home").performClick()
         compose.onNodeWithText("Playlists").performClick()
-        compose.onNodeWithText("No playlists yet").assertExists()
+        compose.onNodeWithText("No playlists yet").fetchSemanticsNode()
     }
 
     @Test
@@ -56,36 +57,36 @@ class SonoraAppUiTest {
         }
 
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("1 songs").assertExists()
+        compose.onNodeWithText("1 songs").fetchSemanticsNode()
 
         compose.onNodeWithText("Albums").performClick()
-        compose.onNodeWithText("Instrumentation").assertExists()
+        compose.onNodeWithText("Instrumentation").fetchSemanticsNode()
 
         compose.onNodeWithText("Artists").performClick()
-        compose.onNodeWithText("Fixture Artist").assertExists()
+        compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
 
         compose.onNodeWithText("Songs").performClick()
-        compose.onNodeWithText("Sonora UI Fixture").assertExists()
+        compose.onNodeWithText("Sonora UI Fixture").fetchSemanticsNode()
     }
 
     @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Grant audio access to scan this device").assertExists()
-        compose.onNodeWithText("Permission needed").assertExists()
+        compose.onNodeWithText("Grant audio access to scan this device").fetchSemanticsNode()
+        compose.onNodeWithText("Permission needed").fetchSemanticsNode()
     }
 
     @Test
     fun searchAndLibraryShowTheirEmptyStates() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Search").performClick()
-        compose.onNodeWithText("Find something").assertExists()
-        compose.onNodeWithText("Search your library").assertExists()
+        compose.onNodeWithText("Find something").fetchSemanticsNode()
+        compose.onNodeWithText("Search your library").fetchSemanticsNode()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
-        compose.onNodeWithText("No matches").assertExists()
+        compose.onNodeWithText("No matches").fetchSemanticsNode()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").assertExists()
-        compose.onNodeWithText("Music access needed").assertExists()
+        compose.onNodeWithText("Your collection").fetchSemanticsNode()
+        compose.onNodeWithText("Music access needed").fetchSemanticsNode()
     }
 
     @Test
@@ -96,13 +97,13 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).filterToOne(hasClickAction()).performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).filter(hasClickAction()).onFirst().performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
-        compose.onNodeWithText("NOW PLAYING").assertExists()
-        compose.onNodeWithText("Fixture Artist").assertExists()
+        compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
+        compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
         compose.onNodeWithContentDescription("Open queue").performClick()
-        compose.onNodeWithText("Up next").assertExists()
-        compose.onNodeWithText("Nothing queued.").assertExists()
+        compose.onNodeWithText("Up next").fetchSemanticsNode()
+        compose.onNodeWithText("Nothing queued.").fetchSemanticsNode()
     }
 
     @Test
@@ -122,10 +123,10 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithContentDescription("Create playlist").performClick()
-        compose.onNodeWithText("New playlist").assertExists()
+        compose.onNodeWithText("New playlist").fetchSemanticsNode()
         compose.onNodeWithText("Playlist name").performTextInput(playlistName)
         compose.onNodeWithText("Create").performClick()
-        compose.onNodeWithText(playlistName).assertExists()
+        compose.onNodeWithText(playlistName).fetchSemanticsNode()
     }
 
     @Test
@@ -140,18 +141,18 @@ class SonoraAppUiTest {
         }
         captureScreenshot("home", screenshotDirectory)
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").assertExists()
+        compose.onNodeWithText("Your collection").fetchSemanticsNode()
         captureScreenshot("library", screenshotDirectory)
 
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onNodeWithText("Sonora UI Fixture").performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
-        compose.onNodeWithText("NOW PLAYING").assertExists()
+        compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         captureScreenshot("now-playing", screenshotDirectory)
 
         compose.onNodeWithContentDescription("Open queue").performClick()
-        compose.onNodeWithText("Up next").assertExists()
+        compose.onNodeWithText("Up next").fetchSemanticsNode()
         captureScreenshot("queue", screenshotDirectory)
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithContentDescription("Close now playing").performClick()
@@ -159,7 +160,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithContentDescription("Create playlist").performClick()
-        compose.onNodeWithText("New playlist").assertExists()
+        compose.onNodeWithText("New playlist").fetchSemanticsNode()
         captureScreenshot("playlist-dialog", screenshotDirectory)
 
         check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 5) {
