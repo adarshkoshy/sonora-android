@@ -28,6 +28,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
         compose.onNodeWithText("Sleep timer").assertIsDisplayed()
         compose.onNodeWithText("UNAVAILABLE").assertIsDisplayed()
+        compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").assertIsDisplayed()
         compose.onNodeWithText("Sessions").performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
         compose.onNodeWithText("Session hosting").assertIsDisplayed()
