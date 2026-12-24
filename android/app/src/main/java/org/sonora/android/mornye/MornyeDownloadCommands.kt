@@ -3,6 +3,7 @@ package org.sonora.android.mornye
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import java.util.UUID
 
 /**
  * Stable Android entry point for a ViewModel or future download UI.
@@ -14,6 +15,7 @@ object MornyeDownloadCommands {
     data class Request(
         val trackId: String,
         val qualityId: String,
+        val requestId: String = UUID.randomUUID().toString(),
         val priorityOrder: List<String>,
         val title: String = "",
         val artist: String = "",
@@ -33,6 +35,7 @@ object MornyeDownloadCommands {
     fun enqueue(context: Context, request: Request) {
         val intent = Intent(context, MornyeDownloadService::class.java).apply {
             action = MornyeDownloadService.ACTION_DOWNLOAD
+            putExtra(MornyeDownloadService.EXTRA_ITEM_ID, request.requestId)
             putExtra(MornyeDownloadService.EXTRA_TRACK_ID, request.trackId)
             putExtra(MornyeDownloadService.EXTRA_QUALITY_ID, request.qualityId)
             putExtra(MornyeDownloadService.EXTRA_PROVIDER_ID, request.providerId)
@@ -45,12 +48,22 @@ object MornyeDownloadCommands {
             putExtra(MornyeDownloadService.EXTRA_ALBUM, request.album)
             putExtra(MornyeDownloadService.EXTRA_FILE_NAME, request.fileName)
         }
+        MornyeDownloadStateRepository.enqueue(
+            MornyeDownloadState(
+                id = request.requestId,
+                trackId = request.trackId,
+                title = request.title,
+                status = MornyeDownloadStatus.QUEUED,
+                message = "Waiting in download queue",
+            )
+        )
         ContextCompat.startForegroundService(context, intent)
     }
 
-    fun cancel(context: Context) {
+    fun cancel(context: Context, requestId: String? = null) {
         val intent = Intent(context, MornyeDownloadService::class.java).apply {
             action = MornyeDownloadService.ACTION_CANCEL
+            putExtra(MornyeDownloadService.EXTRA_ITEM_ID, requestId)
         }
         context.startService(intent)
     }
