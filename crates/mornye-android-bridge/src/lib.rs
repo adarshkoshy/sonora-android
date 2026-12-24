@@ -7,10 +7,14 @@ uniffi::setup_scaffolding!();
 
 #[cfg(target_os = "android")]
 mod android {
-    use std::sync::Arc;
+    use std::collections::HashMap;
+    use std::path::Path;
+    use std::sync::{Arc, Mutex};
 
-    use music::mornye_download::MornyeDownloadRuntime;
-    use music::mornye_download::ProviderDownloadRequest;
+    use music::mornye_download::{
+        DownloadSelectionPreference, MornyeDownloadRuntime, ProviderDownloadRequest,
+        execute_download_attempts_cancellable,
+    };
     use music::mornye_runtime::MornyeExtensionRuntime;
 
     #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -30,6 +34,7 @@ mod android {
     #[derive(uniffi::Object)]
     pub struct MornyeRuntimeBridge {
         runtime: MornyeExtensionRuntime,
+        active_downloads: Mutex<HashMap<String, tokio::sync::watch::Sender<bool>>>,
     }
 
     #[uniffi::export(async_runtime = "tokio")]
@@ -49,7 +54,10 @@ mod android {
                 app_version,
                 resolution_timeout_ms,
             )?;
-            Ok(Arc::new(Self { runtime }))
+            Ok(Arc::new(Self {
+                runtime,
+                active_downloads: Mutex::new(HashMap::new()),
+            }))
         }
 
         pub fn install_package(&self, package_path: String) -> Result<String, MornyeBridgeError> {
@@ -78,6 +86,79 @@ mod android {
             })
         }
 
+        /// Runs Sonora's ranked source/quality fallback pipeline through Mornye.
+        ///
+        /// The returned path remains inside the host staging root. The caller must run
+        /// Sonora's final file validation/probing before publishing it to the library.
+        pub async fn execute_download_json(
+            &self,
+            priority_order: Vec<String>,
+            preference_json: String,
+            track_id: String,
+            item_id: String,
+            staging_root: String,
+        ) -> Result<String, MornyeBridgeError> {
+            let preference: DownloadSelectionPreference =
+                serde_json::from_str(&preference_json).map_err(|error| {
+                    MornyeBridgeError::Serialization {
+                        message: format!("invalid download selection preference: {error}"),
+                    }
+                })?;
+            let providers = self
+                .runtime
+                .download_providers(&priority_order)
+                .map_err(MornyeBridgeError::from)?;
+
+            let (cancel_sender, cancel_receiver) = tokio::sync::watch::channel(false);
+            {
+                let mut active = self.active_downloads.lock().map_err(|_| {
+                    MornyeBridgeError::Runtime {
+                        message: "download registry is unavailable".into(),
+                    }
+                })?;
+                if active.contains_key(&item_id) {
+                    return Err(MornyeBridgeError::Runtime {
+                        message: "a download with this item ID is already active".into(),
+                    });
+                }
+                active.insert(item_id.clone(), cancel_sender);
+            }
+
+            let result = execute_download_attempts_cancellable(
+                &self.runtime,
+                &providers,
+                &preference,
+                &track_id,
+                &item_id,
+                Path::new(&staging_root),
+                Some(cancel_receiver),
+            )
+            .await;
+
+            if let Ok(mut active) = self.active_downloads.lock() {
+                active.remove(&item_id);
+            }
+
+            let attempt = result.map_err(|error| MornyeBridgeError::Runtime {
+                message: format!("download execution failed: {error:?}"),
+            })?;
+            let selection = attempt.selection;
+            serde_json::to_string(&serde_json::json!({
+                "providerId": selection.provider_id,
+                "providerName": selection.provider_name,
+                "qualityId": selection.quality_id,
+                "qualityLabel": selection.quality_label,
+                "qualityKind": selection.quality_kind,
+                "usedFallback": selection.used_fallback,
+                "fallbackReason": selection.fallback_reason,
+                "stagedFile": attempt.staged_file,
+                "attemptsMade": attempt.attempts_made,
+            }))
+            .map_err(|error| MornyeBridgeError::Serialization {
+                message: error.to_string(),
+            })
+        }
+
         pub async fn invoke_download_json(
             &self,
             request_json: String,
@@ -99,6 +180,14 @@ mod android {
         }
 
         pub async fn cancel_download(&self, item_id: String) {
+            let sender = self
+                .active_downloads
+                .lock()
+                .ok()
+                .and_then(|active| active.get(&item_id).cloned());
+            if let Some(sender) = sender {
+                let _ = sender.send(true);
+            }
             self.runtime.cancel(&item_id).await;
         }
 
