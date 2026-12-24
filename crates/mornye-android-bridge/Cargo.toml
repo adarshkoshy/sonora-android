@@ -1,0 +1,16 @@
+[package]
+name = "mornye-android-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+music.workspace = true
+serde_json.workspace = true
+uniffi = { version = "=0.33.0", default-features = false, features = ["tokio"] }
+
+[lints]
+workspace = true
