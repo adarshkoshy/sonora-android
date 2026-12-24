@@ -66,7 +66,7 @@ private enum class SonoraDestination { Home, Search, Library, Sessions, Settings
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
-fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
+fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
@@ -84,16 +84,16 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean) {
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistForTrack by remember { mutableStateOf<AudioTrack?>(null) }
 
-    LaunchedEffect(hasPermission) {
-        if (hasPermission) tracks = AudioLibrary.load(context)
+    LaunchedEffect(hasPermission, tracksForTest) {
+        tracks = tracksForTest ?: if (hasPermission) AudioLibrary.load(context) else emptyList()
     }
 
     // Keep the local library in sync when Android MediaStore discovers, removes,
     // or updates audio files while Sonora is running.
     val libraryScope = rememberCoroutineScope()
     var mediaStoreRefresh by remember { mutableStateOf<Job?>(null) }
-    DisposableEffect(context, hasPermission) {
-        if (!hasPermission) {
+    DisposableEffect(context, hasPermission, tracksForTest) {
+        if (!hasPermission || tracksForTest != null) {
             onDispose { mediaStoreRefresh?.cancel() }
         } else {
             val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
