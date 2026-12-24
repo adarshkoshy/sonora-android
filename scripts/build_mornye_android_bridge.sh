@@ -44,9 +44,8 @@ cp "$ROOT/target/armv7-linux-androideabi/release/libmornye_android_bridge.so" "$
 
 cargo install uniffi --version 0.33.0 --locked --features cli --bin uniffi-bindgen
 uniffi-bindgen generate \
-  --library "$ROOT/target/aarch64-linux-android/release/libmornye_android_bridge.so" \
+  --library "$ROOT/target/aarch64-linux-android/release/libmornye_android_bridge.a" \
   --language kotlin \
-  --out-dir "$OUT/kotlin" \
-  --config "$ROOT/crates/mornye-android-bridge/uniffi.toml"
+  --out-dir "$OUT/kotlin"
 
 echo "Mornye Android bridge staged under $OUT."
