@@ -1,0 +1,115 @@
+package org.sonora.android.mornye
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.UUID
+
+data class MornyeProviderCatalogState(
+    val loading: Boolean = false,
+    val installing: Boolean = false,
+    val providers: List<MornyeDownloadProvider> = emptyList(),
+    val error: String? = null,
+    val message: String? = null,
+)
+
+class MornyeProviderCatalogViewModel : ViewModel() {
+    private val mutableState = MutableStateFlow(MornyeProviderCatalogState())
+    val state: StateFlow<MornyeProviderCatalogState> = mutableState.asStateFlow()
+
+    fun refresh(context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(loading = true, error = null, message = null)
+            var owner: MornyeRuntimeOwner? = null
+            try {
+                val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
+                owner = MornyeRuntimeOwner.create(appContext, version)
+                val json = owner.downloadProvidersJson(emptyList())
+                val providers = MornyeProviderCatalogParser.parse(json)
+                mutableState.value = mutableState.value.copy(
+                    loading = false,
+                    providers = providers,
+                    error = null,
+                )
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    loading = false,
+                    error = error.message ?: "Could not load Mornye providers",
+                )
+            } finally {
+                withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            }
+        }
+    }
+
+    fun installPackage(context: Context, uri: Uri) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(installing = true, error = null, message = null)
+            var owner: MornyeRuntimeOwner? = null
+            var stagedPackage: File? = null
+            try {
+                stagedPackage = withContext(Dispatchers.IO) {
+                    val directory = File(appContext.cacheDir, "mornye/import")
+                    if (!directory.exists() && !directory.mkdirs()) {
+                        throw IOException("Could not create extension import directory")
+                    }
+                    val destination = File(directory, "extension-${UUID.randomUUID()}.mext")
+                    val input = appContext.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Could not open selected extension package")
+                    input.use { source ->
+                        FileOutputStream(destination).use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            var total = 0L
+                            while (true) {
+                                val count = source.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > MAX_PACKAGE_BYTES) {
+                                    throw IOException("Extension package exceeds the 100 MB import limit")
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.fd.sync()
+                        }
+                    }
+                    if (destination.length() == 0L) throw IOException("Selected extension package is empty")
+                    destination
+                }
+                val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
+                owner = MornyeRuntimeOwner.create(appContext, version)
+                val installedId = owner.installPackage(stagedPackage.absolutePath)
+                mutableState.value = mutableState.value.copy(
+                    installing = false,
+                    message = "Installed extension: ${installedId.ifBlank { "package accepted" }}",
+                )
+                refresh(appContext)
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    installing = false,
+                    error = error.message ?: "Extension installation failed",
+                )
+            } finally {
+                withContext(Dispatchers.IO) {
+                    runCatching { owner?.close() }
+                    stagedPackage?.delete()
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val MAX_PACKAGE_BYTES = 100L * 1024L * 1024L
+    }
+}
