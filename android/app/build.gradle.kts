@@ -12,8 +12,8 @@ android {
         applicationId = "org.sonora.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -22,7 +22,10 @@ android {
         jniLibs.srcDir(layout.buildDirectory.dir("generated/mornye/jniLibs"))
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
