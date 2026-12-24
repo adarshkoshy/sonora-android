@@ -43,7 +43,7 @@ class MornyeRuntimeOwner private constructor(
     companion object {
         suspend fun create(
             context: Context,
-            masterKeyProvider: MornyeMasterKeyProvider,
+            masterKeyProvider: MornyeMasterKeyProvider = AndroidKeystoreMornyeMasterKeyProvider(context),
             appVersion: String,
             resolutionTimeoutMs: ULong = 30_000u,
         ): MornyeRuntimeOwner {
