@@ -98,11 +98,9 @@ mod android {
             item_id: String,
             staging_root: String,
         ) -> Result<String, MornyeBridgeError> {
-            let preference: DownloadSelectionPreference =
-                serde_json::from_str(&preference_json).map_err(|error| {
-                    MornyeBridgeError::Serialization {
-                        message: format!("invalid download selection preference: {error}"),
-                    }
+            let preference: DownloadSelectionPreference = serde_json::from_str(&preference_json)
+                .map_err(|error| MornyeBridgeError::Serialization {
+                    message: format!("invalid download selection preference: {error}"),
                 })?;
             let providers = self
                 .runtime
@@ -111,11 +109,12 @@ mod android {
 
             let (cancel_sender, cancel_receiver) = tokio::sync::watch::channel(false);
             {
-                let mut active = self.active_downloads.lock().map_err(|_| {
-                    MornyeBridgeError::Runtime {
-                        message: "download registry is unavailable".into(),
-                    }
-                })?;
+                let mut active =
+                    self.active_downloads
+                        .lock()
+                        .map_err(|_| MornyeBridgeError::Runtime {
+                            message: "download registry is unavailable".into(),
+                        })?;
                 if active.contains_key(&item_id) {
                     return Err(MornyeBridgeError::Runtime {
                         message: "a download with this item ID is already active".into(),
