@@ -44,6 +44,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("DOWNLOAD QUEUE").assertIsDisplayed()
         compose.onNodeWithText("Source track ID").assertIsDisplayed()
         compose.onNodeWithText("Import extension package").assertIsDisplayed()
+        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to settings").performClick()
+        compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
     }
 
     @Test
