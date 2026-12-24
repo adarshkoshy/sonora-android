@@ -15,8 +15,8 @@ object MornyeDownloadCommands {
     data class Request(
         val trackId: String,
         val qualityId: String,
-        val requestId: String = UUID.randomUUID().toString(),
         val priorityOrder: List<String>,
+        val requestId: String = UUID.randomUUID().toString(),
         val title: String = "",
         val artist: String = "",
         val album: String = "",
@@ -26,6 +26,7 @@ object MornyeDownloadCommands {
         init {
             require(trackId.isNotBlank()) { "Track ID must not be blank" }
             require(qualityId.isNotBlank()) { "Quality ID must not be blank" }
+            require(requestId.isNotBlank()) { "Request ID must not be blank" }
             require(priorityOrder.isNotEmpty()) { "At least one provider must be eligible" }
             require(priorityOrder.all(String::isNotBlank)) { "Provider IDs must not be blank" }
             require(priorityOrder.distinct().size == priorityOrder.size) { "Provider priority must not contain duplicates" }
@@ -57,7 +58,14 @@ object MornyeDownloadCommands {
                 message = "Waiting in download queue",
             )
         )
-        ContextCompat.startForegroundService(context, intent)
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (error: RuntimeException) {
+            MornyeDownloadStateRepository.update(request.requestId) {
+                it.copy(status = MornyeDownloadStatus.FAILED, message = error.message ?: "Could not start download service")
+            }
+            throw error
+        }
     }
 
     fun cancel(context: Context, requestId: String? = null) {
