@@ -11,6 +11,7 @@ crate-type = ["cdylib", "staticlib"]
 music.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding", "tokio"] }
 
 [lints]
