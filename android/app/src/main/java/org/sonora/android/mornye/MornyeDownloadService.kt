@@ -38,6 +38,7 @@ class MornyeDownloadService : Service() {
     private var downloadJob: Job? = null
     private val pendingRequests = ArrayDeque<DownloadRequest>()
     private val cancelRequestedItems = mutableSetOf<String>()
+    private val cancelSentItems = mutableSetOf<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -139,7 +140,7 @@ class MornyeDownloadService : Service() {
             }
             while (!download.isCompleted) {
                 delay(PROGRESS_INTERVAL_MS)
-                if (cancelRequestedItems.remove(request.itemId)) {
+                if (request.itemId in cancelRequestedItems && cancelSentItems.add(request.itemId)) {
                     runCatching { activeOwner.cancelDownload(request.itemId) }
                 }
                 val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
@@ -161,7 +162,10 @@ class MornyeDownloadService : Service() {
                 }
             }
             val resultJson = download.await()
-            if (cancelRequestedItems.remove(request.itemId)) {
+            if (request.itemId in cancelRequestedItems ||
+                MornyeDownloadStateRepository.downloads.value
+                    .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
+            ) {
                 throw CancellationException("Download cancelled before finalization")
             }
             val result = JSONObject(resultJson)
@@ -213,6 +217,7 @@ class MornyeDownloadService : Service() {
             if (runtime === owner) runtime = null
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
             cancelRequestedItems.remove(request.itemId)
+            cancelSentItems.remove(request.itemId)
             activeItemId = null
         }
     }
