@@ -12,6 +12,7 @@ use music::MusicApi as _;
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    #[allow(deprecated)]
     rustls::crypto::ring::default_provider()
         .install_default()
         .ok();
