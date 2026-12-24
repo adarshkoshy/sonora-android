@@ -46,6 +46,14 @@ class MornyeRuntimeOwner private constructor(
         stagingRoot,
     )
 
+    suspend fun downloadProgressJson(): String =
+        withContext(Dispatchers.IO) { bridge.downloadProgressJson() }
+
+    suspend fun waitDownloadProgressDelta(since: Long, timeoutMs: Long): String =
+        withContext(Dispatchers.IO) {
+            bridge.waitDownloadProgressDelta(since, timeoutMs)
+        }
+
     suspend fun cancelDownload(itemId: String) {
         bridge.cancelDownload(itemId)
     }
