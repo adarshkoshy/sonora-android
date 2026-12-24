@@ -1,11 +1,15 @@
 package org.sonora.android
 
+import android.content.Context
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,15 +21,11 @@ class SonoraAppUiTest {
 
     @Test
     fun bottomNavigationOpensSettingsAndSessions() {
-        compose.setContent {
-            SonoraApp(controller = null, hasPermission = false)
-        }
-
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
         compose.onNodeWithText("Sleep timer").assertIsDisplayed()
         compose.onNodeWithText("UNAVAILABLE").assertIsDisplayed()
-
         compose.onNodeWithText("Sessions").performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
         compose.onNodeWithText("Session hosting").assertIsDisplayed()
@@ -34,28 +34,58 @@ class SonoraAppUiTest {
 
     @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
-        compose.setContent {
-            SonoraApp(controller = null, hasPermission = false)
-        }
-
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Grant audio access to scan this device").assertIsDisplayed()
         compose.onNodeWithText("Permission needed").assertIsDisplayed()
     }
 
     @Test
     fun searchAndLibraryShowTheirEmptyStates() {
-        compose.setContent {
-            SonoraApp(controller = null, hasPermission = false)
-        }
-
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Find something").assertIsDisplayed()
         compose.onNodeWithText("Search your library").assertIsDisplayed()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
         compose.onNodeWithText("No matches").assertIsDisplayed()
-
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Your collection").assertIsDisplayed()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
     }
+
+    @Test
+    fun selectedTrackOpensNowPlayingAndQueueDialog() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(demoTrack(context)))
+        }
+        compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
+        compose.onNodeWithText("Sonora UI Fixture").performClick()
+        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
+        compose.onNodeWithText("Fixture Artist").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Open queue").performClick()
+        compose.onNodeWithText("Up next").assertIsDisplayed()
+        compose.onNodeWithText("Nothing queued.").assertIsDisplayed()
+    }
+
+    @Test
+    fun createPlaylistDialogCanBeOpenedAndDismissed() {
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithContentDescription("Create playlist").performClick()
+        compose.onNodeWithText("New playlist").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("New playlist").assertDoesNotExist()
+    }
+
+    private fun demoTrack(context: Context) = AudioTrack(
+        id = 42L,
+        title = "Sonora UI Fixture",
+        artist = "Fixture Artist",
+        album = "Instrumentation",
+        uri = android.net.Uri.parse("content://${context.packageName}.test/audio/42"),
+        artworkUri = null,
+        durationMs = 180_000L
+    )
 }
