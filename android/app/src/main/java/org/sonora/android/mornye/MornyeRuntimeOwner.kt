@@ -32,6 +32,20 @@ class MornyeRuntimeOwner private constructor(
     suspend fun invokeDownloadJson(requestJson: String): String =
         bridge.invokeDownloadJson(requestJson)
 
+    suspend fun executeDownloadJson(
+        priorityOrder: List<String>,
+        preferenceJson: String,
+        trackId: String,
+        itemId: String,
+        stagingRoot: String,
+    ): String = bridge.executeDownloadJson(
+        priorityOrder,
+        preferenceJson,
+        trackId,
+        itemId,
+        stagingRoot,
+    )
+
     suspend fun cancelDownload(itemId: String) {
         bridge.cancelDownload(itemId)
     }
