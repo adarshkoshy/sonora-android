@@ -209,6 +209,11 @@ jobs:
           cargo check --locked --package music --target aarch64-linux-android
           cargo check --locked --package mornye-android-bridge --target aarch64-linux-android
 
+      - name: build Android native libraries and generate Kotlin bindings
+        run: bash scripts/build_mornye_android_bridge.sh
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+
   # GitHub's macOS arm64 runners are often short of machines: a job waits five or ten minutes for
   # one, or is cancelled after fifteen without running a step. Only the code that compiles for
   # macOS alone needs a Mac to lint, so a pull request asks for one only when touches-macos.py
