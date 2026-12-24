@@ -47,6 +47,26 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun librarySectionsShowSongsAlbumsAndArtists() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(demoTrack(context)))
+        }
+
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("1 songs").assertIsDisplayed()
+
+        compose.onNodeWithText("Albums").performClick()
+        compose.onNodeWithText("Instrumentation").assertIsDisplayed()
+
+        compose.onNodeWithText("Artists").performClick()
+        compose.onNodeWithText("Fixture Artist").assertIsDisplayed()
+
+        compose.onNodeWithText("Songs").performClick()
+        compose.onNodeWithText("Sonora UI Fixture").assertIsDisplayed()
+    }
+
+    @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Grant audio access to scan this device").assertIsDisplayed()
