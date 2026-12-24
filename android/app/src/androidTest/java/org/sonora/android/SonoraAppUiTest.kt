@@ -73,6 +73,7 @@ class SonoraAppUiTest {
     fun createPlaylistDialogCanBeOpenedAndDismissed() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithContentDescription("Create playlist").performClick()
         compose.onNodeWithText("New playlist").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
