@@ -1,6 +1,9 @@
 package org.sonora.android
 
 import android.content.Context
+import android.graphics.Bitmap
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -89,6 +92,57 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Playlist name").performTextInput(playlistName)
         compose.onNodeWithText("Create").performClick()
         compose.onNodeWithText(playlistName).assertIsDisplayed()
+    }
+
+    @Test
+    fun capturesLiquidGlassUiScreenshots() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val screenshotDirectory = File(context.getExternalFilesDir(null), "ui-screenshots")
+        screenshotDirectory.mkdirs()
+        screenshotDirectory.listFiles()?.forEach(File::delete)
+
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(demoTrack(context)))
+        }
+        captureScreenshot("home", screenshotDirectory)
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Your collection").assertIsDisplayed()
+        captureScreenshot("library", screenshotDirectory)
+
+        compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
+        compose.onNodeWithText("Sonora UI Fixture").performClick()
+        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
+        captureScreenshot("now-playing", screenshotDirectory)
+
+        compose.onNodeWithContentDescription("Open queue").performClick()
+        compose.onNodeWithText("Up next").assertIsDisplayed()
+        captureScreenshot("queue", screenshotDirectory)
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Close now playing").performClick()
+
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Playlists").performClick()
+        compose.onNodeWithContentDescription("Create playlist").performClick()
+        compose.onNodeWithText("New playlist").assertIsDisplayed()
+        captureScreenshot("playlist-dialog", screenshotDirectory)
+
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 5) {
+            "Expected five UI screenshots in ${screenshotDirectory.absolutePath}"
+        }
+    }
+
+    private fun captureScreenshot(name: String, directory: File) {
+        compose.waitForIdle()
+        val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: error("Unable to capture screenshot: $name")
+        FileOutputStream(File(directory, "$name.png")).use { output ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                "Unable to encode screenshot: $name"
+            }
+        }
+        bitmap.recycle()
     }
 
     private fun demoTrack(context: Context) = AudioTrack(
