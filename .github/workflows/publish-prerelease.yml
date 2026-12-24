@@ -69,7 +69,7 @@ jobs:
           script: cd android && gradle connectedDebugAndroidTest
       - name: Assemble verified debug APK
         working-directory: android
-        run: gradle assembleDebug -PsonoraVersionCode=${{ github.run_id }} -PsonoraVersionName=0.1.0-debug.${{ github.run_number }}.${{ github.sha }}
+        run: gradle assembleDebug -PsonoraVersionCode=${{ github.run_id }} -PsonoraVersionName=0.1.0-debug.${{ github.run_number }}
       - name: Verify Mornye feature payload in APK
         run: bash scripts/verify_sonora_android_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare APK
