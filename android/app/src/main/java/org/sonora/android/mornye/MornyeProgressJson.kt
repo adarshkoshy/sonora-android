@@ -40,7 +40,7 @@ object MornyeProgressJson {
         val removedArray = root.optJSONArray("removed") ?: JSONArray()
         val removed = buildSet {
             for (index in 0 until removedArray.length()) {
-                removedArray.optString(index).takeIf(String::isNotBlank)?.let(::add)
+                removedArray.optString(index).takeIf { it.isNotBlank() }?.let(::add)
             }
         }
         return MornyeProgressUpdate(
@@ -63,8 +63,8 @@ object MornyeProgressJson {
                 itemId = item.optString("item_id", key).ifBlank { key },
                 bytesTotal = item.optLong("bytes_total", 0L).coerceAtLeast(0L),
                 bytesReceived = item.optLong("bytes_received", 0L).coerceAtLeast(0L),
-                progress = rawProgress.takeIf(Double::isFinite)?.coerceIn(0.0, 1.0) ?: 0.0,
-                speedMbps = rawSpeed.takeIf(Double::isFinite)?.coerceAtLeast(0.0) ?: 0.0,
+                progress = rawProgress.takeIf { it.isFinite() }?.coerceIn(0.0, 1.0) ?: 0.0,
+                speedMbps = rawSpeed.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0,
                 isDownloading = item.optBoolean("is_downloading", false),
                 status = item.optString("status", "unknown"),
                 stage = item.optString("stage", ""),
