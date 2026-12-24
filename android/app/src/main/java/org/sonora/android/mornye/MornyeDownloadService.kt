@@ -35,6 +35,7 @@ class MornyeDownloadService : Service() {
     private var runtime: MornyeRuntimeOwner? = null
     private var activeItemId: String? = null
     private var downloadJob: Job? = null
+    private val pendingRequests = ArrayDeque<DownloadRequest>()
 
     override fun onCreate() {
         super.onCreate()
@@ -51,21 +52,41 @@ class MornyeDownloadService : Service() {
                 activeItemId?.let { id -> scope.launch { runCatching { runtime?.cancelDownload(id) } } }
             }
             ACTION_DOWNLOAD -> {
-                if (downloadJob?.isActive == true) return START_NOT_STICKY
-                startForegroundCompat("Preparing download")
                 val request = DownloadRequest.from(intent)
                 if (request == null) {
-                    finish("Invalid download request", startId)
+                    if (downloadJob?.isActive == true) updateNotification("Invalid download request")
+                    else finish("Invalid download request", startId)
                     return START_NOT_STICKY
                 }
-                downloadJob = scope.launch { runDownload(request, startId) }
+                pendingRequests.addLast(request)
+                if (downloadJob?.isActive == true) {
+                    updateNotification("Queued · " + pendingRequests.size + " waiting")
+                } else {
+                    startForegroundCompat("Preparing download")
+                    downloadJob = scope.launch { processQueue(startId) }
+                }
             }
             else -> stopSelfResult(startId)
         }
         return START_NOT_STICKY
     }
 
-    private suspend fun runDownload(request: DownloadRequest, startId: Int) {
+    private suspend fun processQueue(startId: Int) {
+        try {
+            while (pendingRequests.isNotEmpty()) {
+                val request = pendingRequests.removeFirst()
+                updateNotification("Preparing " + request.title.ifBlank { "download" })
+                runDownload(request)
+            }
+            updateNotification("Download queue complete", ongoing = false)
+        } finally {
+            stopForeground(STOP_FOREGROUND_DETACH)
+            stopSelfResult(startId)
+            downloadJob = null
+        }
+    }
+
+    private suspend fun runDownload(request: DownloadRequest) {
         activeItemId = request.itemId
         var owner: MornyeRuntimeOwner? = null
         try {
@@ -108,20 +129,15 @@ class MornyeDownloadService : Service() {
             val source = result.optString("providerName", "download provider")
             val quality = result.optString("qualityLabel", request.qualityId)
             val fallback = if (result.optBoolean("usedFallback")) " (fallback source)" else ""
-            updateNotification("Saved via $source · $quality$fallback", ongoing = false)
-            stopForeground(STOP_FOREGROUND_DETACH)
-            stopSelfResult(startId)
+            updateNotification("Saved via $source · $quality$fallback")
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            updateNotification(error.message?.take(120) ?: "Download failed", ongoing = false)
-            stopForeground(STOP_FOREGROUND_DETACH)
-            stopSelfResult(startId)
+            updateNotification(error.message?.take(120) ?: "Download failed")
         } finally {
             if (runtime === owner) runtime = null
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
             activeItemId = null
-            downloadJob = null
         }
     }
 
@@ -204,6 +220,7 @@ class MornyeDownloadService : Service() {
 
     override fun onDestroy() {
         downloadJob?.cancel()
+        pendingRequests.clear()
         scope.cancel()
         runtime?.close()
         runtime = null
