@@ -98,6 +98,7 @@ pub struct DownloadProviderCandidate {
 
 /// User's preferred source and advertised quality option.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DownloadSelectionPreference {
     pub provider_id: Option<String>,
     pub quality_id: String,
