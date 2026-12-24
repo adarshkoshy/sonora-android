@@ -47,7 +47,7 @@ jobs:
 
   instrumentation:
     needs: assemble
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -66,8 +66,12 @@ jobs:
           gradle-version: "8.9"
       - name: Run Compose UI tests on API ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
+          profile: pixel_2
+          emulator-boot-timeout: 900
           script: cd android && gradle connectedDebugAndroidTest
