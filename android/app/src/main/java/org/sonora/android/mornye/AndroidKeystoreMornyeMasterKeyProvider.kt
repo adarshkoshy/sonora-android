@@ -7,6 +7,7 @@ import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -33,26 +34,39 @@ class AndroidKeystoreMornyeMasterKeyProvider(
             val masterKey = if (file.isFile) {
                 decryptMasterKey(file.readBytes(), wrappingKey)
             } else {
-                ByteArray(MASTER_KEY_BYTES).also(SecureRandom()::nextBytes).also { key ->
-                    val encrypted = encryptMasterKey(key, wrappingKey)
-                    file.parentFile?.let { parent ->
-                        check(parent.exists() || parent.mkdirs()) {
-                            "Cannot create Mornye key directory"
-                        }
-                    }
-                    val temporary = File(file.parentFile, "${file.name}.tmp")
-                    temporary.writeBytes(encrypted)
-                    check(temporary.renameTo(file)) {
-                        temporary.delete()
-                        "Cannot persist encrypted Mornye master key"
-                    }
-                }
+                createAndPersistMasterKey(file, wrappingKey)
             }
             try {
                 Base64.encodeToString(masterKey, Base64.NO_WRAP)
             } finally {
                 masterKey.fill(0)
             }
+        }
+    }
+
+    private fun createAndPersistMasterKey(file: File, wrappingKey: SecretKey): ByteArray {
+        val key = ByteArray(MASTER_KEY_BYTES).also(SecureRandom()::nextBytes)
+        try {
+            val encrypted = encryptMasterKey(key, wrappingKey)
+            val parent = checkNotNull(file.parentFile) {
+                "Mornye key directory is unavailable"
+            }
+            check(parent.exists() || parent.mkdirs()) {
+                "Cannot create Mornye key directory"
+            }
+            val temporary = File(parent, "${file.name}.tmp")
+            FileOutputStream(temporary).use { output ->
+                output.write(encrypted)
+                output.fd.sync()
+            }
+            check(temporary.renameTo(file)) {
+                temporary.delete()
+                "Cannot persist encrypted Mornye master key"
+            }
+            return key
+        } catch (error: Throwable) {
+            key.fill(0)
+            throw error
         }
     }
 
