@@ -38,7 +38,7 @@ cargo build --locked --release --package mornye-android-bridge --target armv7-li
 cp "$ROOT/target/aarch64-linux-android/release/libmornye_android_bridge.so" "$OUT/jniLibs/arm64-v8a/"
 cp "$ROOT/target/armv7-linux-androideabi/release/libmornye_android_bridge.so" "$OUT/jniLibs/armeabi-v7a/"
 
-cargo install uniffi-bindgen --version 0.33.0 --locked
+cargo install uniffi --version 0.33.0 --locked --features cli --bin uniffi-bindgen
 uniffi-bindgen generate \
   --library "$ROOT/target/aarch64-linux-android/release/libmornye_android_bridge.so" \
   --language kotlin \
