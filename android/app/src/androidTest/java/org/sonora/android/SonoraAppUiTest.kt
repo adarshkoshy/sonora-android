@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,7 +96,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
-        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onNodeWithTag("sonora-mini-player").performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
         compose.onNodeWithContentDescription("Open queue").performClick()
