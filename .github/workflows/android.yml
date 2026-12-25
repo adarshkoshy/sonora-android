@@ -59,7 +59,7 @@ jobs:
         run: gradle testDebugUnitTest
       - name: Compile Android UI tests
         working-directory: android
-        run: gradle assembleDebug -PsonoraVersionCode=${{ github.run_id }} -PsonoraVersionName=0.1.0-debug.${{ github.run_number }}AndroidTest
+        run: gradle assembleDebugAndroidTest -PsonoraVersionCode=${{ github.run_number }} -PsonoraVersionName=0.1.0-debug.${{ github.run_number }}
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
