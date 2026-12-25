@@ -61,7 +61,10 @@ import org.sonora.android.mornye.MornyeDownloadStatus
 import org.sonora.android.mornye.MornyeProviderCatalogViewModel
 
 @Composable
-internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
+internal fun SonoraMornyeDownloadsScreen(
+    onBack: () -> Unit,
+    hasMiniPlayer: Boolean,
+) {
     val context = LocalContext.current
     val catalogViewModel: MornyeProviderCatalogViewModel = viewModel()
     val downloadViewModel: MornyeDownloadViewModel = viewModel()
@@ -331,7 +334,12 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(SonoraSpacing.GlassChromeClearance))
+        Spacer(
+            Modifier.height(
+                if (hasMiniPlayer) SonoraSpacing.GlassChromeClearanceWithPlayer
+                else SonoraSpacing.GlassChromeClearance,
+            ),
+        )
     }
 }
 
