@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
@@ -27,7 +28,7 @@ class SonoraAppUiTest {
     fun bottomNavigationOpensSettingsAndSessions() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
+        compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Sleep timer").assertIsDisplayed()
         compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
         compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").assertIsDisplayed()
@@ -41,12 +42,12 @@ class SonoraAppUiTest {
     fun settingsOpensMornyeProviderAndDownloadControls() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Mornye downloads").performClick()
-        compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
-        compose.onNodeWithText("DOWNLOAD QUEUE").assertIsDisplayed()
-        compose.onNodeWithText("Source track ID").assertIsDisplayed()
-        compose.onNodeWithText("Import extension package").assertIsDisplayed()
-        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
+        compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Source track ID").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Import extension package").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No active download providers").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
     }
@@ -118,7 +119,7 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onNodeWithText("Sonora UI Fixture").performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture")[0].performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
         compose.onAllNodesWithText("Fixture Artist")[0].assertIsDisplayed()
