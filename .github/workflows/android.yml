@@ -32,9 +32,61 @@ jobs:
       - name: Assemble debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Run Android unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest
+      - name: Compile Compose UI instrumentation tests
+        working-directory: android
+        run: gradle assembleDebugAndroidTest
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: sonora-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  instrumentation:
+    needs: assemble
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 35]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Run Compose UI tests on API ${{ matrix.api-level }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          script: >-
+            cd android &&
+            gradle connectedDebugAndroidTest &&
+            mkdir -p ../android-ui-screenshots-api-${{ matrix.api-level }} &&
+            adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots ../android-ui-screenshots-api-${{ matrix.api-level }}/
+      - name: Upload API ${{ matrix.api-level }} UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonora-ui-screenshots-api-${{ matrix.api-level }}
+          path: android-ui-screenshots-api-${{ matrix.api-level }}/
+          if-no-files-found: warn

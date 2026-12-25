@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
@@ -18,6 +19,7 @@ import coil.compose.AsyncImage
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -63,7 +65,13 @@ internal fun SonoraShelfTitle(title: String, subtitle: String) {
 
 /** Consistent empty and permission states across the Android destinations. */
 @Composable
-internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector) {
+internal fun SonoraEmptyState(
+    title: String,
+    message: String,
+    icon: ImageVector,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 44.dp, horizontal = SonoraSpacing.Large),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -78,6 +86,10 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
         Text(title, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Spacer(Modifier.height(5.dp))
         Text(message, color = SonoraColors.Muted, fontSize = 13.sp)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onAction) { Text(actionLabel, color = MaterialTheme.colorScheme.primary) }
+        }
     }
 }
 
@@ -85,14 +97,14 @@ internal fun SonoraEmptyState(title: String, message: String, icon: ImageVector)
 @Composable
 internal fun SonoraQuickPick(track: AudioTrack, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(68.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
+        modifier.height(72.dp).clip(RoundedCornerShape(8.dp)).background(SonoraColors.Panel)
             .clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SonoraArtwork(
             model = track.artworkUri,
             contentDescription = null,
-            modifier = Modifier.size(68.dp),
+            modifier = Modifier.size(72.dp),
             placeholderColor = SonoraColors.Panel
         )
         Text(track.title, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
@@ -126,7 +138,7 @@ internal fun SonoraTrackRow(
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).clickable(role = Role.Button, onClickLabel = "Play ${track.title}", onClick = onClick)
             .padding(vertical = 7.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -137,14 +149,14 @@ internal fun SonoraTrackRow(
             cornerRadius = 6.dp
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(track.title, color = if (isCurrent) SonoraColors.Accent else SonoraColors.Ink,
+            Text(track.title, color = if (isCurrent) MaterialTheme.colorScheme.primary else SonoraColors.Ink,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = SonoraColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onFavorite) {
             Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                if (isFavorite) "Remove ${track.title} from favourites" else "Add ${track.title} to favourites", tint = if (isFavorite) SonoraColors.Accent else SonoraColors.Muted, modifier = Modifier.size(19.dp))
+                if (isFavorite) "Remove ${track.title} from favourites" else "Add ${track.title} to favourites", tint = if (isFavorite) MaterialTheme.colorScheme.primary else SonoraColors.Muted, modifier = Modifier.size(19.dp))
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More actions for ${track.title}", tint = SonoraColors.Muted) }
