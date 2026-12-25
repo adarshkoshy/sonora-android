@@ -35,6 +35,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -710,6 +711,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
             .sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurPanel, SonoraGlassTokens.sonoraGlassFillStrong, RoundedCornerShape(SonoraCorners.Standard), SonoraCorners.Standard)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
+            .testTag("sonora-mini-player")
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
