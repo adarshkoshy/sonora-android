@@ -55,11 +55,13 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("No active download providers").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("Back to settings").performClick()
-        // Wait for the parent Settings destination to be restored before scrolling it.
+        // The Settings page header is the stable navigation landmark; the section title
+        // is farther down the scrollable content and should be queried after restoration.
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("PLAYBACK & AUDIO")
+            compose.onAllNodesWithText("Make it yours")
                 .fetchSemanticsNodes().isNotEmpty()
         }
+        compose.onNodeWithText("Make it yours").assertIsDisplayed()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
     }
 
