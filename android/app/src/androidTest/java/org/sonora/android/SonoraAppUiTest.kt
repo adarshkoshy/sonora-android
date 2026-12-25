@@ -61,6 +61,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Home").performClick()
         compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithText("No playlists yet").assertIsDisplayed()
+        compose.onNodeWithText("Create playlist").performClick()
+        compose.onNodeWithText("New playlist").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
     }
 
     @Test
@@ -100,6 +103,8 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search your library").assertIsDisplayed()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
         compose.onNodeWithText("No matches").assertIsDisplayed()
+        compose.onNodeWithText("Clear search").performClick()
+        compose.onNodeWithText("Search your library").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("YOUR COLLECTION").assertIsDisplayed()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
