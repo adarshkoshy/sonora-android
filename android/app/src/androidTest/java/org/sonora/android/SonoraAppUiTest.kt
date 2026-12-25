@@ -80,7 +80,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Instrumentation").assertIsDisplayed()
 
         compose.onNodeWithText("Artists").performClick()
-        compose.onAllNodesWithText("Fixture Artist").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("Fixture Artist")[0].assertIsDisplayed()
 
         compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Sonora UI Fixture").assertIsDisplayed()
@@ -121,7 +121,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Sonora UI Fixture").performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
-        compose.onNodeWithText("Fixture Artist").assertIsDisplayed()
+        compose.onAllNodesWithText("Fixture Artist")[0].assertIsDisplayed()
         compose.onNodeWithContentDescription("Open queue").performClick()
         compose.onNodeWithText("Up next").assertIsDisplayed()
         compose.onNodeWithText("Nothing queued.").assertIsDisplayed()
