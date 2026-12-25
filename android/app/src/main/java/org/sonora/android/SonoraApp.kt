@@ -52,6 +52,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import coil.compose.AsyncImage
+import org.sonora.android.mornye.MornyeDownloadCommands
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,6 +70,7 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 @Composable
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { MornyeDownloadCommands.resume(context) }
     var destination by remember { mutableStateOf(SonoraDestination.Home) }
     BackHandler(enabled = destination == SonoraDestination.Downloads) {
         destination = SonoraDestination.Settings
