@@ -296,8 +296,11 @@ class MornyeDownloadService : Service() {
         withContext(Dispatchers.IO) {
             val ext = file.extension.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
             val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-            val name = request.fileName?.takeIf(String::isNotBlank)
-                ?: "${request.title.ifBlank { "Sonora download" }}.$ext"
+            val name = MornyeStagedFileValidator.safeDisplayName(
+                requestedName = request.fileName,
+                title = request.title,
+                extension = ext,
+            )
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, name)
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
