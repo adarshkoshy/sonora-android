@@ -71,7 +71,7 @@ one advertised by an installed extension.
 
 The native bridge is now connected to the Android application's dedicated
 Mornye download service and package picker/import flow. Android CI must still
-verify the exact PR head and both native ABIs; a successful compile does not
+verify the exact PR head and all three native ABIs; a successful compile does not
 replace fixture-package or physical-device validation.
 
 The host must keep credentials and permission decisions in Android and must not
@@ -88,7 +88,7 @@ APK-to-Rust boundary before exposing extension execution or downloads in UI.
 - Add a fixture .mornye-ext package and test install, enabled-provider discovery,
   advertised quality parsing, callback invocation, cancellation and staging
   rejection on Android.
-- Wire the adapter into the Android download service and lifecycle owner.
+- Validate the complete Android service lifecycle with a fixture package and physical device.
 - Verify the LGPLv3 packaging/relink mechanism before release.
 
 ## Native download progress bridge
@@ -127,4 +127,4 @@ The Mornye download workflow is exposed from Settings → Mornye downloads. The 
 
 The remote-search-to-download handoff is not connected yet. Until a source search result supplies its extension-specific track ID, the current screen accepts that ID manually. The selected provider is placed first in the fallback ranking; other eligible installed providers follow. This is an integration-stage interface, not a claim of complete provider search or physical-device validation.
 
-The Android CI workflow runs unit tests and Compose instrumentation on API 29 and 35, captures the Mornye screen for visual review, and checks that the built APK contains the Mornye service, UI classes, data-sync permission and both configured native ABIs (arm64-v8a and armeabi-v7a). The main-branch pre-release workflow repeats the release-critical checks before publishing.
+The Android CI workflow runs unit tests and Compose instrumentation on API 29 and 35, captures the Mornye screen for visual review, and checks that the built APK contains the Mornye service, UI classes, data-sync permission and all three configured native ABIs (arm64-v8a, armeabi-v7a and x86_64). The main-branch pre-release workflow repeats the release-critical checks before publishing.
