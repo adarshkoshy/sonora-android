@@ -156,6 +156,9 @@ class MornyeDownloadService : Service() {
         try {
             while (pendingRequests.isNotEmpty()) {
                 val request = pendingRequests.removeFirst()
+                // Mark the dequeued request active before any suspending or state work.
+                // This closes the cancellation race between dequeue and runDownload().
+                activeItemId = request.itemId
                 MornyeDownloadStateRepository.update(request.itemId) {
                     it.copy(status = MornyeDownloadStatus.PREPARING, message = "Preparing provider")
                 }
