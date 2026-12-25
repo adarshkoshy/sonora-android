@@ -138,11 +138,12 @@ class SonoraAppUiTest {
         }
         captureScreenshot("home", screenshotDirectory)
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").fetchSemanticsNode()
+        compose.onNodeWithText("YOUR COLLECTION").fetchSemanticsNode()
         captureScreenshot("library", screenshotDirectory)
 
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
+        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         captureScreenshot("now-playing", screenshotDirectory)
