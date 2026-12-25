@@ -5,8 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Durable FIFO request store. A request is persisted before the foreground
- * service is started and removed only when the service takes ownership of it.
+ * Durable FIFO request store. Requests are committed before the foreground
+ * service starts and retained until their individual lifecycle reaches terminal.
  */
 internal object MornyeDownloadQueueStore {
     private const val PREFS = "mornye_downloads"
@@ -23,7 +23,12 @@ internal object MornyeDownloadQueueStore {
     fun load(context: Context): List<MornyeDownloadCommands.Request> {
         val raw = context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_PENDING, null) ?: return emptyList()
+            .getString(KEY_PENDING, null)
+        return decode(raw)
+    }
+
+    internal fun decode(raw: String?): List<MornyeDownloadCommands.Request> {
+        if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
             val array = JSONArray(raw)
             buildList {
@@ -52,7 +57,7 @@ internal object MornyeDownloadQueueStore {
                             providerId = item.optString("providerId").takeIf(String::isNotBlank),
                             fileName = item.optString("fileName").takeIf(String::isNotBlank),
                         )
-                    }.getOrNull()?.let(::add)
+                    }.getOrNull()?.let { add(it) }
                 }
             }
         }.getOrDefault(emptyList())
@@ -63,12 +68,12 @@ internal object MornyeDownloadQueueStore {
         save(context, load(context).filterNot { it.requestId == requestId })
     }
 
-    @Synchronized
-    fun replace(context: Context, requests: List<MornyeDownloadCommands.Request>) {
-        save(context, requests)
+    private fun save(context: Context, requests: List<MornyeDownloadCommands.Request>) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_PENDING, encode(requests)).commit()
     }
 
-    private fun save(context: Context, requests: List<MornyeDownloadCommands.Request>) {
+    internal fun encode(requests: List<MornyeDownloadCommands.Request>): String {
         val array = JSONArray()
         requests.forEach { request ->
             val priority = JSONArray().apply { request.priorityOrder.forEach { put(it) } }
@@ -85,7 +90,6 @@ internal object MornyeDownloadQueueStore {
                     .put("fileName", request.fileName.orEmpty())
             )
         }
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_PENDING, array.toString()).commit()
+        return array.toString()
     }
 }
