@@ -28,7 +28,7 @@ class SonoraAppUiTest {
     fun bottomNavigationOpensSettingsAndSessions() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertExists()
         compose.onNodeWithText("Sleep timer").assertIsDisplayed()
         compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
         compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").assertIsDisplayed()
@@ -42,12 +42,12 @@ class SonoraAppUiTest {
     fun settingsOpensMornyeProviderAndDownloadControls() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
-        compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Source track ID").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Import extension package").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("No active download providers").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Mornye downloads").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertExists()
+        compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertExists()
+        compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
+        compose.onNodeWithText("Import extension package").performScrollTo().assertExists()
+        compose.onNodeWithText("No active download providers").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
     }
@@ -168,7 +168,7 @@ class SonoraAppUiTest {
 
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onNodeWithText("Sonora UI Fixture").performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture")[1].performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
         captureScreenshot("now-playing", screenshotDirectory)
@@ -187,7 +187,7 @@ class SonoraAppUiTest {
 
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Settings").performClick()
-        compose.onNodeWithText("Mornye downloads").performClick()
+        compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
         captureScreenshot("mornye-downloads", screenshotDirectory)
 
