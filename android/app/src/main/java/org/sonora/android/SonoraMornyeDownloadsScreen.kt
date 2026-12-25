@@ -258,7 +258,7 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
                                 MornyeDownloadCommands.Request(
                                     trackId = trackId.trim(),
                                     qualityId = quality.id,
-                                    priorityOrder = catalog.providers.map { it.id },
+                                    priorityOrder = listOf(provider.id) + catalog.providers.filterNot { it.id == provider.id }.map { it.id },
                                     providerId = provider.id,
                                     title = trackTitle.trim(),
                                 ),
