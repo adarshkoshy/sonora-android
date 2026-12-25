@@ -43,8 +43,9 @@ grep -Fq "android.permission.FOREGROUND_SERVICE_DATA_SYNC" <<<"$MANIFEST_XML" ||
   echo "FOREGROUND_SERVICE_DATA_SYNC permission is missing from the packaged manifest" >&2
   exit 1
 }
-grep -Fq "foregroundServiceType" <<<"$MANIFEST_XML" || {
-  echo "No foreground service type found in the packaged manifest" >&2
+MORNYE_SERVICE_BLOCK="$(grep -B 8 -A 8 -F 'MornyeDownloadService' <<<"$MANIFEST_XML")"
+grep -Eq 'foregroundServiceType.*(0x00000001|dataSync)' <<<"$MORNYE_SERVICE_BLOCK" || {
+  echo "Mornye download service is not declared with foregroundServiceType=dataSync" >&2
   exit 1
 }
 
