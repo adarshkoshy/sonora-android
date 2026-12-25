@@ -721,6 +721,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
         Modifier.padding(horizontal = SonoraSpacing.Medium, vertical = 6.dp)
             .sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurPanel, SonoraGlassTokens.sonoraGlassFillStrong, RoundedCornerShape(SonoraCorners.Standard), SonoraCorners.Standard)
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open now playing", onClick = onOpen)
+            .semantics { contentDescription = "Open now playing" }
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
