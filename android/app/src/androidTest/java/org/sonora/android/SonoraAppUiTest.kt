@@ -61,7 +61,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Instrumentation").fetchSemanticsNode()
 
         compose.onNodeWithText("Artists").performClick()
-        compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
+        compose.onAllNodesWithText("Fixture Artist").get(0).fetchSemanticsNode()
 
         compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Sonora UI Fixture").fetchSemanticsNode()
@@ -145,8 +145,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
-        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
-        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onNodeWithTag("sonora-mini-player").performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         captureScreenshot("now-playing", screenshotDirectory)
 
