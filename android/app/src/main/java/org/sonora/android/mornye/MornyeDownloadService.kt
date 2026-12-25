@@ -38,9 +38,48 @@ class MornyeDownloadService : Service() {
     private var downloadJob: Job? = null
     private val pendingRequests = ArrayDeque<DownloadRequest>()
     private val cancelRequestedItems = mutableSetOf<String>()
+    private val cancelSentItems = mutableSetOf<String>()
 
     override fun onCreate() {
         super.onCreate()
+        MornyeDownloadStateRepository.initialize(this)
+        val persistedRequests = MornyeDownloadQueueStore.load(this)
+        val terminalIds = MornyeDownloadStateRepository.downloads.value
+            .filter {
+                it.status in setOf(
+                    MornyeDownloadStatus.COMPLETED,
+                    MornyeDownloadStatus.FAILED,
+                    MornyeDownloadStatus.CANCELLED,
+                )
+            }
+            .mapTo(mutableSetOf()) { it.id }
+        persistedRequests.filterNot { it.requestId in terminalIds }.forEach { request ->
+            if (MornyeDownloadStateRepository.downloads.value.none { it.id == request.requestId }) {
+                MornyeDownloadStateRepository.enqueue(
+                    MornyeDownloadState(
+                        id = request.requestId,
+                        trackId = request.trackId,
+                        title = request.title,
+                        status = MornyeDownloadStatus.QUEUED,
+                        message = "Restored from download queue",
+                    )
+                )
+            }
+            pendingRequests.addLast(
+                DownloadRequest(
+                    request.requestId,
+                    request.trackId,
+                    request.qualityId,
+                    request.providerId,
+                    request.priorityOrder,
+                    request.title,
+                    request.artist,
+                    request.album,
+                    request.fileName,
+                )
+            )
+        }
+        terminalIds.forEach { MornyeDownloadQueueStore.remove(this, it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW)
@@ -56,10 +95,17 @@ class MornyeDownloadService : Service() {
                 val activeId = activeItemId
                 if (requestedId != null && requestedId != activeId) {
                     val removed = pendingRequests.removeAll { it.itemId == requestedId }
+                    MornyeDownloadQueueStore.remove(this, requestedId)
                     if (removed) {
                         MornyeDownloadStateRepository.update(requestedId) {
                             it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Removed from queue")
                         }
+                    }
+                    if (downloadJob?.isActive != true && pendingRequests.isNotEmpty()) {
+                        startForegroundCompat("Resuming download queue")
+                        downloadJob = scope.launch { processQueue(startId) }
+                    } else if (downloadJob?.isActive != true && pendingRequests.isEmpty()) {
+                        stopSelfResult(startId)
                     }
                 } else if (activeId != null) {
                     cancelRequestedItems.add(activeId)
@@ -78,7 +124,10 @@ class MornyeDownloadService : Service() {
                     else finish("Invalid download request", startId)
                     return START_NOT_STICKY
                 }
-                pendingRequests.addLast(request)
+                MornyeDownloadQueueStore.enqueue(this, request.toCommandRequest())
+                if (pendingRequests.none { it.itemId == request.itemId } && activeItemId != request.itemId) {
+                    pendingRequests.addLast(request)
+                }
                 if (downloadJob?.isActive == true) {
                     updateNotification("Queued · " + pendingRequests.size + " waiting")
                 } else {
@@ -86,15 +135,30 @@ class MornyeDownloadService : Service() {
                     downloadJob = scope.launch { processQueue(startId) }
                 }
             }
+            ACTION_RESUME, null -> {
+                if (downloadJob?.isActive == true || activeItemId != null) {
+                    // The active item is intentionally still present in durable storage.
+                    // A launch-time resume request must not stop its running service.
+                    updateNotification("Download in progress")
+                } else if (pendingRequests.isNotEmpty()) {
+                    startForegroundCompat("Resuming download queue")
+                    downloadJob = scope.launch { processQueue(startId) }
+                } else {
+                    stopSelfResult(startId)
+                }
+            }
             else -> stopSelfResult(startId)
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private suspend fun processQueue(startId: Int) {
         try {
             while (pendingRequests.isNotEmpty()) {
                 val request = pendingRequests.removeFirst()
+                // Mark the dequeued request active before any suspending or state work.
+                // This closes the cancellation race between dequeue and runDownload().
+                activeItemId = request.itemId
                 MornyeDownloadStateRepository.update(request.itemId) {
                     it.copy(status = MornyeDownloadStatus.PREPARING, message = "Preparing provider")
                 }
@@ -131,37 +195,42 @@ class MornyeDownloadService : Service() {
             MornyeDownloadStateRepository.update(request.itemId) {
                 it.copy(status = MornyeDownloadStatus.DOWNLOADING, message = "Starting provider download")
             }
-            val download = scope.async(Dispatchers.IO) {
-                activeOwner.executeDownloadJson(
-                    request.priorityOrder, preference, request.trackId,
-                    request.itemId, staging.canonicalPath
-                )
-            }
-            while (!download.isCompleted) {
-                delay(PROGRESS_INTERVAL_MS)
-                if (cancelRequestedItems.remove(request.itemId)) {
-                    runCatching { activeOwner.cancelDownload(request.itemId) }
+            val resultJson = kotlinx.coroutines.coroutineScope {
+                val download = async(Dispatchers.IO) {
+                    activeOwner.executeDownloadJson(
+                        request.priorityOrder, preference, request.trackId,
+                        request.itemId, staging.canonicalPath
+                    )
                 }
-                val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
-                val progress = snapshot?.let {
-                    runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
-                }
-                if (progress != null && progress.isDownloading) {
-                    val percent = (progress.progress * 100).toInt()
-                    MornyeDownloadStateRepository.update(request.itemId) {
-                        it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                while (!download.isCompleted) {
+                    delay(PROGRESS_INTERVAL_MS)
+                    if (request.itemId in cancelRequestedItems && cancelSentItems.add(request.itemId)) {
+                        runCatching { activeOwner.cancelDownload(request.itemId) }
                     }
-                    val speed = if (progress.speedMbps > 0.0) {
-                        " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
-                    } else {
-                        ""
+                    val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
+                    val progress = snapshot?.let {
+                        runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
                     }
-                    val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
-                    updateNotification("Downloading · $percent%$speed$stage")
+                    if (progress != null && progress.isDownloading) {
+                        val percent = (progress.progress * 100).toInt()
+                        MornyeDownloadStateRepository.update(request.itemId) {
+                            it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                        }
+                        val speed = if (progress.speedMbps > 0.0) {
+                            " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
+                        } else {
+                            ""
+                        }
+                        val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+                        updateNotification("Downloading · $percent%$speed$stage")
+                    }
                 }
+                download.await()
             }
-            val resultJson = download.await()
-            if (cancelRequestedItems.remove(request.itemId)) {
+            if (request.itemId in cancelRequestedItems ||
+                MornyeDownloadStateRepository.downloads.value
+                    .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
+            ) {
                 throw CancellationException("Download cancelled before finalization")
             }
             val result = JSONObject(resultJson)
@@ -190,10 +259,16 @@ class MornyeDownloadService : Service() {
             }
             updateNotification("Saved via $source · $quality$fallback")
         } catch (cancelled: CancellationException) {
+            val wasUserCancellation = cancelRequestedItems.remove(request.itemId) ||
+                MornyeDownloadStateRepository.downloads.value
+                    .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
             MornyeDownloadStateRepository.update(request.itemId) {
-                it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+                if (wasUserCancellation) it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+                else it.copy(status = MornyeDownloadStatus.QUEUED, progress = 0, message = "Interrupted; waiting to resume")
             }
-            throw cancelled
+            // User cancellation ends this item; service/process cancellation leaves
+            // the persisted request queued so a sticky restart can retry it.
+            if (!wasUserCancellation) throw cancelled
         } catch (error: Exception) {
             val wasCancelling = MornyeDownloadStateRepository.downloads.value
                 .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
@@ -207,7 +282,15 @@ class MornyeDownloadService : Service() {
         } finally {
             if (runtime === owner) runtime = null
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            val terminal = MornyeDownloadStateRepository.downloads.value
+                .firstOrNull { it.id == request.itemId }?.status in setOf(
+                    MornyeDownloadStatus.COMPLETED,
+                    MornyeDownloadStatus.FAILED,
+                    MornyeDownloadStatus.CANCELLED,
+                )
+            if (terminal) MornyeDownloadQueueStore.remove(this@MornyeDownloadService, request.itemId)
             cancelRequestedItems.remove(request.itemId)
+            cancelSentItems.remove(request.itemId)
             activeItemId = null
         }
     }
@@ -216,8 +299,11 @@ class MornyeDownloadService : Service() {
         withContext(Dispatchers.IO) {
             val ext = file.extension.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
             val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-            val name = request.fileName?.takeIf(String::isNotBlank)
-                ?: "${request.title.ifBlank { "Sonora download" }}.$ext"
+            val name = MornyeStagedFileValidator.safeDisplayName(
+                requestedName = request.fileName,
+                title = request.title,
+                extension = ext,
+            )
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, name)
                 put(MediaStore.Audio.Media.MIME_TYPE, mime)
@@ -293,6 +379,18 @@ class MornyeDownloadService : Service() {
         val providerId: String?, val priorityOrder: List<String>,
         val title: String, val artist: String, val album: String, val fileName: String?
     ) {
+        fun toCommandRequest() = MornyeDownloadCommands.Request(
+            trackId = trackId,
+            qualityId = qualityId,
+            priorityOrder = priorityOrder,
+            requestId = itemId,
+            title = title,
+            artist = artist,
+            album = album,
+            providerId = providerId,
+            fileName = fileName,
+        )
+
         companion object {
             fun from(intent: Intent): DownloadRequest? {
                 val track = intent.getStringExtra(EXTRA_TRACK_ID)?.takeIf(String::isNotBlank) ?: return null
@@ -316,6 +414,7 @@ class MornyeDownloadService : Service() {
     companion object {
         const val ACTION_DOWNLOAD = "org.sonora.android.mornye.DOWNLOAD"
         const val ACTION_CANCEL = "org.sonora.android.mornye.CANCEL"
+        const val ACTION_RESUME = "org.sonora.android.mornye.RESUME"
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_TRACK_ID = "track_id"
         const val EXTRA_QUALITY_ID = "quality_id"

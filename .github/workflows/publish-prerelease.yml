@@ -1,9 +1,14 @@
-name: Publish Android debug pre-release
+name: Publish verified Android debug pre-release
 
 on:
   push:
+    branches: [main]
     paths:
       - "android/**"
+      - "crates/mornye-android-bridge/**"
+      - "crates/music/src/mornye_*.rs"
+      - "scripts/build_mornye_android_bridge.sh"
+      - "scripts/verify_sonora_android_apk.sh"
       - ".github/workflows/publish-prerelease.yml"
   workflow_dispatch:
 
@@ -12,7 +17,8 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -21,6 +27,24 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang libclang-dev cmake pkg-config build-essential
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Resolve Rust workspace lockfile
+        run: cargo generate-lockfile
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -28,9 +52,36 @@ jobs:
       - name: Run Android unit tests
         working-directory: android
         run: gradle testDebugUnitTest
-      - name: Assemble debug APK
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run Android UI tests on API 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          script: cd android && gradle connectedDebugAndroidTest
+      - name: Run Android UI tests on API 29
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 900
+          script: cd android && gradle connectedDebugAndroidTest
+      - name: Assemble verified debug APK
         working-directory: android
-        run: gradle assembleDebug
+        run: gradle assembleDebug -PsonoraVersionCode=${{ github.run_number }} -PsonoraVersionName=0.1.0-debug.${{ github.run_number }}
+      - name: Verify Mornye feature payload in APK
+        run: bash scripts/verify_sonora_android_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Sonora-debug.apk
       - name: Publish GitHub pre-release

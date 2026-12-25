@@ -3,6 +3,8 @@ package org.sonora.android.mornye
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -72,4 +74,32 @@ class MornyeStagedFileValidatorTest {
             parent.deleteRecursively()
         }
     }
+    @Test
+    fun sanitizesProviderFilenameAndPreservesAudioExtension() {
+        val name = MornyeStagedFileValidator.safeDisplayName(
+            requestedName = "../../Music\\track.flac",
+            title = "Track",
+            extension = "flac",
+        )
+        assertFalse(name.contains('/'))
+        assertFalse(name.contains('\\'))
+        assertTrue(name.endsWith(".flac"))
+    }
+
+    @Test
+    fun appendsStagedExtensionWhenProviderNameHasNone() {
+        assertEquals(
+            "Track Name.m4a",
+            MornyeStagedFileValidator.safeDisplayName("Track Name", "ignored", "m4a"),
+        )
+    }
+
+    @Test
+    fun stagedAudioExtensionReplacesConflictingProviderSuffix() {
+        assertEquals(
+            "Track Name.flac",
+            MornyeStagedFileValidator.safeDisplayName("Track Name.mp3", "ignored", "flac"),
+        )
+    }
+
 }

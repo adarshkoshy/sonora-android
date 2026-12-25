@@ -20,4 +20,20 @@ internal object MornyeStagedFileValidator {
         }
         return candidate
     }
+
+    /** MediaStore DISPLAY_NAME is a single filename, never a provider-controlled path. */
+    fun safeDisplayName(requestedName: String?, title: String, extension: String): String {
+        val safeExtension = extension.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "bin"
+        val candidate = requestedName.orEmpty()
+            .replace(Regex("[/\\\\\\p{Cc}]"), "_")
+            .trim()
+            .trim('.')
+            .take(180)
+        val base = candidate.ifBlank {
+            title.replace(Regex("[/\\\\\\p{Cc}]"), "_").trim().trim('.')
+                .take(160).ifBlank { "Sonora download" }
+        }
+        val withoutExtension = base.substringBeforeLast('.', base).ifBlank { "Sonora download" }
+        return "$withoutExtension.$safeExtension"
+    }
 }

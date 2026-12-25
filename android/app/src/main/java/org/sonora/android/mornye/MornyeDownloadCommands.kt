@@ -34,6 +34,8 @@ object MornyeDownloadCommands {
     }
 
     fun enqueue(context: Context, request: Request) {
+        MornyeDownloadStateRepository.initialize(context)
+        MornyeDownloadQueueStore.enqueue(context, request)
         val intent = Intent(context, MornyeDownloadService::class.java).apply {
             action = MornyeDownloadService.ACTION_DOWNLOAD
             putExtra(MornyeDownloadService.EXTRA_ITEM_ID, request.requestId)
@@ -66,6 +68,15 @@ object MornyeDownloadCommands {
             }
             throw error
         }
+    }
+
+    fun resume(context: Context) {
+        MornyeDownloadStateRepository.initialize(context)
+        if (MornyeDownloadQueueStore.load(context).isEmpty()) return
+        val intent = Intent(context, MornyeDownloadService::class.java).apply {
+            action = MornyeDownloadService.ACTION_RESUME
+        }
+        ContextCompat.startForegroundService(context, intent)
     }
 
     fun cancel(context: Context, requestId: String? = null) {
