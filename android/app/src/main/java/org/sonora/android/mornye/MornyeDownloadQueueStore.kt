@@ -32,7 +32,8 @@ internal object MornyeDownloadQueueStore {
                     val priorityJson = item.optJSONArray("priorityOrder") ?: JSONArray()
                     val priority = buildList {
                         for (priorityIndex in 0 until priorityJson.length()) {
-                            priorityJson.optString(priorityIndex).takeIf(String::isNotBlank)?.let(::add)
+                            val providerId = priorityJson.optString(priorityIndex)
+                            if (providerId.isNotBlank()) add(providerId)
                         }
                     }
                     val trackId = item.optString("trackId")
@@ -70,7 +71,7 @@ internal object MornyeDownloadQueueStore {
     private fun save(context: Context, requests: List<MornyeDownloadCommands.Request>) {
         val array = JSONArray()
         requests.forEach { request ->
-            val priority = JSONArray().apply { request.priorityOrder.forEach(::put) }
+            val priority = JSONArray().apply { request.priorityOrder.forEach { put(it) } }
             array.put(
                 JSONObject()
                     .put("requestId", request.requestId)
