@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,7 +29,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
         compose.onNodeWithText("Sleep timer").assertIsDisplayed()
-        compose.onNodeWithText("UNAVAILABLE").assertIsDisplayed()
+        compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
         compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").assertIsDisplayed()
         compose.onNodeWithText("Sessions").performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
@@ -84,20 +86,22 @@ class SonoraAppUiTest {
     @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Grant audio access to scan this device").assertIsDisplayed()
-        compose.onNodeWithText("Permission needed").assertIsDisplayed()
+        compose.onNodeWithText("Music access needed").assertIsDisplayed()
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Music access needed").assertIsDisplayed()
+        compose.onNodeWithText("Allow audio access to see your local library.").assertIsDisplayed()
     }
 
     @Test
     fun searchAndLibraryShowTheirEmptyStates() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Search").performClick()
-        compose.onNodeWithText("Find something").assertIsDisplayed()
+        compose.onNodeWithText("FIND SOMETHING").assertIsDisplayed()
         compose.onNodeWithText("Search your library").assertIsDisplayed()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
         compose.onNodeWithText("No matches").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").assertIsDisplayed()
+        compose.onNodeWithText("YOUR COLLECTION").assertIsDisplayed()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
     }
 
@@ -153,7 +157,7 @@ class SonoraAppUiTest {
         }
         captureScreenshot("home", screenshotDirectory)
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").assertIsDisplayed()
+        compose.onNodeWithText("YOUR COLLECTION").assertIsDisplayed()
         captureScreenshot("library", screenshotDirectory)
 
         compose.onNodeWithText("Search").performClick()
