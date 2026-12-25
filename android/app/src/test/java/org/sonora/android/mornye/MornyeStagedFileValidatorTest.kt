@@ -94,4 +94,12 @@ class MornyeStagedFileValidatorTest {
         )
     }
 
+    @Test
+    fun stagedAudioExtensionReplacesConflictingProviderSuffix() {
+        assertEquals(
+            "Track Name.flac",
+            MornyeStagedFileValidator.safeDisplayName("Track Name.mp3", "ignored", "flac"),
+        )
+    }
+
 }
