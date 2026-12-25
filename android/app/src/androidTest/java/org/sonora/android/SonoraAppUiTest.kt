@@ -49,7 +49,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Import extension package").performScrollTo().assertExists()
         compose.onNodeWithText("No active download providers").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("Back to settings").performClick()
-        compose.onNodeWithText("PLAYBACK & AUDIO").assertIsDisplayed()
+        compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
     }
 
     @Test
