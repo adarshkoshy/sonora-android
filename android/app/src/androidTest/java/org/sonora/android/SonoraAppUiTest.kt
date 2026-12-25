@@ -98,7 +98,7 @@ class SonoraAppUiTest {
         compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onNodeWithTag("sonora-mini-player").performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
-        compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
+        compose.onAllNodesWithText("Fixture Artist").get(0).fetchSemanticsNode()
         compose.onNodeWithContentDescription("Open queue").performClick()
         compose.onNodeWithText("Up next").fetchSemanticsNode()
         compose.onNodeWithText("Nothing queued.").fetchSemanticsNode()
