@@ -38,14 +38,7 @@ object MornyeDownloadStateRepository {
         appContext = context.applicationContext
         val raw = appContext!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_STATES, null)
-        mutableDownloads.value = decode(raw)
-            .map { state ->
-                if (state.status in ACTIVE_STATUSES) state.copy(
-                    status = MornyeDownloadStatus.QUEUED,
-                    progress = 0,
-                    message = "Waiting to resume after app restart",
-                ) else state
-            }
+        mutableDownloads.value = recoverInterrupted(decode(raw))
         initialized = true
         persist()
     }
@@ -73,8 +66,13 @@ object MornyeDownloadStateRepository {
     @Synchronized
     private fun persist() {
         val context = appContext ?: return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_STATES, encode(mutableDownloads.value)).commit()
+    }
+
+    internal fun encode(states: List<MornyeDownloadState>): String {
         val array = JSONArray()
-        mutableDownloads.value.forEach { state ->
+        states.forEach { state ->
             array.put(
                 JSONObject()
                     .put("id", state.id)
@@ -88,11 +86,19 @@ object MornyeDownloadStateRepository {
                     .put("usedFallback", state.usedFallback)
             )
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_STATES, array.toString()).commit()
+        return array.toString()
     }
 
-    private fun decode(raw: String?): List<MornyeDownloadState> {
+    internal fun recoverInterrupted(states: List<MornyeDownloadState>): List<MornyeDownloadState> =
+        states.map { state ->
+            if (state.status in ACTIVE_STATUSES) state.copy(
+                status = MornyeDownloadStatus.QUEUED,
+                progress = 0,
+                message = "Waiting to resume after app restart",
+            ) else state
+        }
+
+    internal fun decode(raw: String?): List<MornyeDownloadState> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
             val array = JSONArray(raw)
