@@ -43,7 +43,43 @@ class MornyeDownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         MornyeDownloadStateRepository.initialize(this)
-        pendingRequests.addAll(MornyeDownloadQueueStore.load(this))
+        val persistedRequests = MornyeDownloadQueueStore.load(this)
+        val terminalIds = MornyeDownloadStateRepository.downloads.value
+            .filter {
+                it.status in setOf(
+                    MornyeDownloadStatus.COMPLETED,
+                    MornyeDownloadStatus.FAILED,
+                    MornyeDownloadStatus.CANCELLED,
+                )
+            }
+            .mapTo(mutableSetOf()) { it.id }
+        persistedRequests.filterNot { it.requestId in terminalIds }.forEach { request ->
+            if (MornyeDownloadStateRepository.downloads.value.none { it.id == request.requestId }) {
+                MornyeDownloadStateRepository.enqueue(
+                    MornyeDownloadState(
+                        id = request.requestId,
+                        trackId = request.trackId,
+                        title = request.title,
+                        status = MornyeDownloadStatus.QUEUED,
+                        message = "Restored from download queue",
+                    )
+                )
+            }
+            pendingRequests.addLast(
+                DownloadRequest(
+                    request.requestId,
+                    request.trackId,
+                    request.qualityId,
+                    request.providerId,
+                    request.priorityOrder,
+                    request.title,
+                    request.artist,
+                    request.album,
+                    request.fileName,
+                )
+            )
+        }
+        terminalIds.forEach { MornyeDownloadQueueStore.remove(this, it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW)
