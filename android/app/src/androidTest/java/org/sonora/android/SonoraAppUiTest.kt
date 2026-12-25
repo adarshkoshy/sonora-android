@@ -29,9 +29,9 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertExists()
-        compose.onNodeWithText("Sleep timer").assertIsDisplayed()
+        compose.onNodeWithText("Sleep timer").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
-        compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").assertIsDisplayed()
+        compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Sessions").performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
         compose.onNodeWithText("Session hosting").assertIsDisplayed()
@@ -119,7 +119,7 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onAllNodesWithText("Sonora UI Fixture")[0].performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture")[1].performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
         compose.onAllNodesWithText("Fixture Artist")[0].assertIsDisplayed()
