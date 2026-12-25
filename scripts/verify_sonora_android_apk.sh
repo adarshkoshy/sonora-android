@@ -27,13 +27,24 @@ for CLASS in MornyeDownloadService MornyeDownloadCommands MornyeDownloadStateRep
   }
 done
 
-MANIFEST_STRINGS="$(unzip -p "$APK" AndroidManifest.xml | strings)"
-grep -Fq "MornyeDownloadService" <<<"$MANIFEST_STRINGS" || {
+# AndroidManifest.xml is binary XML in an APK. Decode it with aapt instead
+# of searching its raw bytes (which can produce false negatives).
+AAPT="$(command -v aapt || true)"
+if [[ -z "$AAPT" && -n "${ANDROID_HOME:-}" ]]; then
+  AAPT="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name aapt -print 2>/dev/null | sort -V | tail -n 1)"
+fi
+[[ -x "${AAPT:-}" ]] || { echo "aapt not found; cannot inspect packaged manifest" >&2; exit 1; }
+MANIFEST_XML="$("$AAPT" dump xmltree "$APK" AndroidManifest.xml)"
+grep -Fq "org.sonora.android.mornye.MornyeDownloadService" <<<"$MANIFEST_XML" || {
   echo "Mornye download service is not registered in the packaged manifest" >&2
   exit 1
 }
-grep -Fq "FOREGROUND_SERVICE_DATA_SYNC" <<<"$MANIFEST_STRINGS" || {
+grep -Fq "android.permission.FOREGROUND_SERVICE_DATA_SYNC" <<<"$MANIFEST_XML" || {
   echo "FOREGROUND_SERVICE_DATA_SYNC permission is missing from the packaged manifest" >&2
+  exit 1
+}
+grep -Fq "foregroundServiceType" <<<"$MANIFEST_XML" || {
+  echo "No foreground service type found in the packaged manifest" >&2
   exit 1
 }
 
