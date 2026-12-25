@@ -77,12 +77,12 @@ class MornyeStagedFileValidatorTest {
     @Test
     fun sanitizesProviderFilenameAndPreservesAudioExtension() {
         val name = MornyeStagedFileValidator.safeDisplayName(
-            requestedName = "../../Music\\\\track.flac",
+            requestedName = "../../Music\\track.flac",
             title = "Track",
             extension = "flac",
         )
         assertFalse(name.contains('/'))
-        assertFalse(name.contains('\\\\'))
+        assertFalse(name.contains('\\'))
         assertTrue(name.endsWith(".flac"))
     }
 
