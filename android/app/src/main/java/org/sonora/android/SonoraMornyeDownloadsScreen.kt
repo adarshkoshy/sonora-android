@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.sonora.android.mornye.MornyeDownloadCommands
+import org.sonora.android.mornye.MornyeDownloadStateRepository
 import org.sonora.android.mornye.MornyeDownloadViewModel
 import org.sonora.android.mornye.MornyeDownloadStatus
 import org.sonora.android.mornye.MornyeProviderCatalogViewModel
@@ -79,7 +80,9 @@ internal fun SonoraMornyeDownloadsScreen(onBack: () -> Unit) {
     )
 
     LaunchedEffect(Unit) {
+        MornyeDownloadStateRepository.initialize(context)
         catalogViewModel.refresh(context)
+        MornyeDownloadCommands.resume(context)
     }
 
     val selectedProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
