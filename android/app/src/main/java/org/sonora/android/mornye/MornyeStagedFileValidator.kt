@@ -33,6 +33,7 @@ internal object MornyeStagedFileValidator {
             title.replace(Regex("[/\\\\\\p{Cc}]"), "_").trim().trim('.')
                 .take(160).ifBlank { "Sonora download" }
         }
-        return if (base.substringAfterLast('.', "").isNotBlank()) base else "$base.$safeExtension"
+        val withoutExtension = base.substringBeforeLast('.', base).ifBlank { "Sonora download" }
+        return "$withoutExtension.$safeExtension"
     }
 }
