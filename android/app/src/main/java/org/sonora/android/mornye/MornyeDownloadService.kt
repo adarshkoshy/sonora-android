@@ -65,6 +65,12 @@ class MornyeDownloadService : Service() {
                             it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Removed from queue")
                         }
                     }
+                    if (downloadJob?.isActive != true && pendingRequests.isNotEmpty()) {
+                        startForegroundCompat("Resuming download queue")
+                        downloadJob = scope.launch { processQueue(startId) }
+                    } else if (downloadJob?.isActive != true && pendingRequests.isEmpty()) {
+                        stopSelfResult(startId)
+                    }
                 } else if (activeId != null) {
                     cancelRequestedItems.add(activeId)
                     MornyeDownloadStateRepository.update(activeId) {
