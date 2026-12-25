@@ -47,6 +47,12 @@ class SonoraAppUiTest {
         compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertExists()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
         compose.onNodeWithText("Import extension package").performScrollTo().assertExists()
+        // Provider discovery initializes the native Mornye runtime asynchronously.
+        // Wait for its empty-catalog state instead of racing the initial loading state.
+        compose.waitUntil(timeoutMillis = 35_000) {
+            compose.onAllNodesWithText("No active download providers")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("No active download providers").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
