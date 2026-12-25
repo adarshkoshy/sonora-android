@@ -188,36 +188,38 @@ class MornyeDownloadService : Service() {
             MornyeDownloadStateRepository.update(request.itemId) {
                 it.copy(status = MornyeDownloadStatus.DOWNLOADING, message = "Starting provider download")
             }
-            val download = scope.async(Dispatchers.IO) {
-                activeOwner.executeDownloadJson(
-                    request.priorityOrder, preference, request.trackId,
-                    request.itemId, staging.canonicalPath
-                )
-            }
-            while (!download.isCompleted) {
-                delay(PROGRESS_INTERVAL_MS)
-                if (request.itemId in cancelRequestedItems && cancelSentItems.add(request.itemId)) {
-                    runCatching { activeOwner.cancelDownload(request.itemId) }
+            val resultJson = kotlinx.coroutines.coroutineScope {
+                val download = async(Dispatchers.IO) {
+                    activeOwner.executeDownloadJson(
+                        request.priorityOrder, preference, request.trackId,
+                        request.itemId, staging.canonicalPath
+                    )
                 }
-                val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
-                val progress = snapshot?.let {
-                    runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
-                }
-                if (progress != null && progress.isDownloading) {
-                    val percent = (progress.progress * 100).toInt()
-                    MornyeDownloadStateRepository.update(request.itemId) {
-                        it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                while (!download.isCompleted) {
+                    delay(PROGRESS_INTERVAL_MS)
+                    if (request.itemId in cancelRequestedItems && cancelSentItems.add(request.itemId)) {
+                        runCatching { activeOwner.cancelDownload(request.itemId) }
                     }
-                    val speed = if (progress.speedMbps > 0.0) {
-                        " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
-                    } else {
-                        ""
+                    val snapshot = runCatching { activeOwner.downloadProgressJson() }.getOrNull()
+                    val progress = snapshot?.let {
+                        runCatching { MornyeProgressJson.parseSnapshot(it)[request.itemId] }.getOrNull()
                     }
-                    val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
-                    updateNotification("Downloading · $percent%$speed$stage")
+                    if (progress != null && progress.isDownloading) {
+                        val percent = (progress.progress * 100).toInt()
+                        MornyeDownloadStateRepository.update(request.itemId) {
+                            it.copy(status = MornyeDownloadStatus.DOWNLOADING, progress = percent, message = "Downloading")
+                        }
+                        val speed = if (progress.speedMbps > 0.0) {
+                            " · ${"%.1f".format(java.util.Locale.ROOT, progress.speedMbps)} MB/s"
+                        } else {
+                            ""
+                        }
+                        val stage = progress.stage.takeIf(String::isNotBlank)?.let { " · $it" }.orEmpty()
+                        updateNotification("Downloading · $percent%$speed$stage")
+                    }
                 }
+                download.await()
             }
-            val resultJson = download.await()
             if (request.itemId in cancelRequestedItems ||
                 MornyeDownloadStateRepository.downloads.value
                     .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
