@@ -69,10 +69,10 @@ the host's finalizer and audio probe succeed. For example, the preference JSON
 is `{"providerId":"source.id","qualityId":"flac"}`; the quality ID must be
 one advertised by an installed extension.
 
-This wiring is not validated until Android CI builds both ABIs, generates the
-Kotlin bindings, and compiles the app against those bindings. The Android
-application download service, package picker/import flow, progress event
-forwarding and end-to-end fixture tests remain outstanding.
+The native bridge is now connected to the Android application's dedicated
+Mornye download service and package picker/import flow. Android CI must still
+verify the exact PR head and both native ABIs; a successful compile does not
+replace fixture-package or physical-device validation.
 
 The host must keep credentials and permission decisions in Android and must not
 pass unrestricted filesystem paths or arbitrary network permissions to
@@ -100,7 +100,7 @@ Mornye's mobile runtime exposes the same progress registry used by its extension
 - Kotlin's `MornyeRuntimeOwner` calls both methods on `Dispatchers.IO`; the delta wait is blocking native work and must never run on the main thread.
 - `MornyeProgressJson` parses snapshots and deltas into typed values, clamps untrusted progress to 0..1, and rejects invalid delta sequence values.
 
-The Android download service owns a polling loop, maps unique request IDs to FIFO queue entries, updates notification progress and exposes cancellation. The current ViewModel-facing state repository is process-local/in-memory; persistent queue recovery across process death is not implemented.
+The Android download service owns a polling loop, maps unique request IDs to FIFO queue entries, updates notification progress and exposes cancellation. Download requests and lifecycle/history state are persisted separately in app-private SharedPreferences. The queue is reconciled against terminal history when the service is recreated, and interrupted active states are reset to QUEUED. This supports system-managed service/process recreation; it does not promise recovery after the user force-stops the app, clears app data or uninstalls it.
 
 
 
@@ -114,17 +114,17 @@ The service processes requests in FIFO order and reports these lifecycle states 
 - terminal `COMPLETED`, `FAILED`, and `CANCELLED`
 - `CANCEL_REQUESTED` while native cancellation is being acknowledged
 
-The ViewModel exposes the repository as a `StateFlow`. The UI/design branch can collect it without taking ownership of the download runtime or introducing a second download state machine. The repository is currently in-memory only; queue persistence/recovery after process death is a separate follow-up.
+The ViewModel exposes the repository as a `StateFlow`. The Mornye downloads screen collects it without taking ownership of the download runtime or introducing a second download state machine. Queue requests and lifecycle/history state are persisted separately; on service recreation, active states are reconciled and pending requests are restored in FIFO order.
 
-Before MediaStore publication, the service verifies the staged file is non-empty and its canonical path remains inside the app-controlled staging directory. The current service copies it into `Music/Sonora` and finalizes the MediaStore pending row. It does not yet run the full audio-probe/metadata finalizer or perform physical-device validation.
+Before MediaStore publication, the service verifies the staged file is non-empty and its canonical path remains inside the app-controlled staging directory, including canonical-path rejection of symlink escapes. Provider-controlled output names are sanitized before use as MediaStore display names. The service copies the output into `Music/Sonora` and finalizes the MediaStore pending row. A full post-download codec/metadata probe and a confirmed library-refresh handoff remain follow-up work.
 
-Unit tests cover observable state transitions and staged-file path validation, including traversal and symlink escape. Required device tests remain: Android 15+ foreground-service policy, runtime cancellation, FIFO behavior, progress reporting, MediaStore publication and library refresh.
+Unit tests cover persisted queue serialization/order, fallback priority preservation, malformed queue records, lifecycle-state serialization/recovery, staged-file traversal and symlink rejection, empty/missing files, and safe display-name handling. Required device tests remain: Android 15+ foreground-service policy, actual extension installation and callback execution, cancellation during a real native download, FIFO behavior, progress reporting, MediaStore publication and library refresh.
 
 
 ## Visible Android integration
 
 The Mornye download workflow is exposed from Settings → Mornye downloads. The screen imports extension packages using the Android document picker, displays enabled providers and their manifest-advertised quality options, and allows a provider/quality plus source track ID to be queued. The queue shows progress, cancellation, completion, provider/quality result and fallback-source use.
 
-The remote-search-to-download handoff is not connected yet. Until a source search result supplies its extension-specific track ID, the current screen accepts that ID manually. This is an integration-stage interface, not a claim of complete provider search or physical-device validation.
+The remote-search-to-download handoff is not connected yet. Until a source search result supplies its extension-specific track ID, the current screen accepts that ID manually. The selected provider is placed first in the fallback ranking; other eligible installed providers follow. This is an integration-stage interface, not a claim of complete provider search or physical-device validation.
 
 The Android CI workflow runs unit tests and Compose instrumentation on API 29 and 35, captures the Mornye screen for visual review, and checks that the built APK contains the Mornye service, UI classes, data-sync permission and all three native ABIs. The main-branch pre-release workflow repeats the release-critical checks before publishing.
