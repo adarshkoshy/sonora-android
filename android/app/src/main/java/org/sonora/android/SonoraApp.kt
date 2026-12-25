@@ -238,6 +238,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         )
                         SonoraDestination.Downloads -> SonoraMornyeDownloadsScreen(
                             onBack = { destination = SonoraDestination.Settings },
+                            hasMiniPlayer = selected != null,
                         )
                     }
                 }
