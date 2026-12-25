@@ -27,7 +27,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").fetchSemanticsNode()
         compose.onNodeWithText("Sleep timer").fetchSemanticsNode()
-        compose.onNodeWithText("UNAVAILABLE").fetchSemanticsNode()
+        compose.onAllNodesWithText("UNAVAILABLE").get(0).fetchSemanticsNode()
         compose.onNodeWithText("Sessions").performClick()
         compose.onNodeWithText("Listen in sync").fetchSemanticsNode()
         compose.onNodeWithText("Session hosting").fetchSemanticsNode()
@@ -69,21 +69,21 @@ class SonoraAppUiTest {
     @Test
     fun permissionDeniedEmptyLibraryDoesNotPretendToHaveTracks() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Grant audio access to scan this device").fetchSemanticsNode()
-        compose.onNodeWithText("Permission needed").fetchSemanticsNode()
+        compose.onNodeWithText("Music access needed").fetchSemanticsNode()
+        compose.onNodeWithText("Allow audio access to browse music stored on this device.").fetchSemanticsNode()
     }
 
     @Test
     fun searchAndLibraryShowTheirEmptyStates() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Search").performClick()
-        compose.onNodeWithText("Find something").fetchSemanticsNode()
+        compose.onNodeWithText("FIND SOMETHING").fetchSemanticsNode()
         compose.onNodeWithText("Search your library").fetchSemanticsNode()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
         compose.onNodeWithText("No matches").fetchSemanticsNode()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("Your collection").fetchSemanticsNode()
-        compose.onNodeWithText("Music access needed").fetchSemanticsNode()
+        compose.onNodeWithText("YOUR COLLECTION").fetchSemanticsNode()
+        compose.onNodeWithText("Allow audio access to see your local library.").fetchSemanticsNode()
     }
 
     @Test
@@ -95,7 +95,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
-        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         compose.onNodeWithText("Fixture Artist").fetchSemanticsNode()
         compose.onNodeWithContentDescription("Open queue").performClick()
@@ -143,8 +143,7 @@ class SonoraAppUiTest {
 
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
-        compose.onNodeWithText("Sonora UI Fixture").performClick()
-        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onAllNodesWithText("Sonora UI Fixture", substring = false).get(1).performClick()
         compose.onNodeWithText("NOW PLAYING").fetchSemanticsNode()
         captureScreenshot("now-playing", screenshotDirectory)
 
