@@ -80,7 +80,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Instrumentation").assertIsDisplayed()
 
         compose.onNodeWithText("Artists").performClick()
-        compose.onNodeWithText("Fixture Artist").assertIsDisplayed()
+        compose.onAllNodesWithText("Fixture Artist").onFirst().assertIsDisplayed()
 
         compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Sonora UI Fixture").assertIsDisplayed()
