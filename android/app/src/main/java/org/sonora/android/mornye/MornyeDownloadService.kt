@@ -42,6 +42,8 @@ class MornyeDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        MornyeDownloadStateRepository.initialize(this)
+        pendingRequests.addAll(MornyeDownloadQueueStore.load(this))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW)
@@ -57,6 +59,7 @@ class MornyeDownloadService : Service() {
                 val activeId = activeItemId
                 if (requestedId != null && requestedId != activeId) {
                     val removed = pendingRequests.removeAll { it.itemId == requestedId }
+                    MornyeDownloadQueueStore.remove(this, requestedId)
                     if (removed) {
                         MornyeDownloadStateRepository.update(requestedId) {
                             it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Removed from queue")
@@ -79,7 +82,10 @@ class MornyeDownloadService : Service() {
                     else finish("Invalid download request", startId)
                     return START_NOT_STICKY
                 }
-                pendingRequests.addLast(request)
+                MornyeDownloadQueueStore.enqueue(this, request.toCommandRequest())
+                if (pendingRequests.none { it.itemId == request.itemId } && activeItemId != request.itemId) {
+                    pendingRequests.addLast(request)
+                }
                 if (downloadJob?.isActive == true) {
                     updateNotification("Queued · " + pendingRequests.size + " waiting")
                 } else {
@@ -87,9 +93,17 @@ class MornyeDownloadService : Service() {
                     downloadJob = scope.launch { processQueue(startId) }
                 }
             }
+            ACTION_RESUME, null -> {
+                if (pendingRequests.isNotEmpty()) {
+                    startForegroundCompat("Resuming download queue")
+                    if (downloadJob?.isActive != true) downloadJob = scope.launch { processQueue(startId) }
+                } else {
+                    stopSelfResult(startId)
+                }
+            }
             else -> stopSelfResult(startId)
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private suspend fun processQueue(startId: Int) {
@@ -198,10 +212,11 @@ class MornyeDownloadService : Service() {
                 MornyeDownloadStateRepository.downloads.value
                     .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
             MornyeDownloadStateRepository.update(request.itemId) {
-                it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+                if (wasUserCancellation) it.copy(status = MornyeDownloadStatus.CANCELLED, message = "Download cancelled")
+                else it.copy(status = MornyeDownloadStatus.QUEUED, progress = 0, message = "Interrupted; waiting to resume")
             }
-            // A user-requested cancellation ends this item, not the entire FIFO queue.
-            // Coroutine cancellation from service shutdown must still propagate.
+            // User cancellation ends this item; service/process cancellation leaves
+            // the persisted request queued so a sticky restart can retry it.
             if (!wasUserCancellation) throw cancelled
         } catch (error: Exception) {
             val wasCancelling = MornyeDownloadStateRepository.downloads.value
@@ -216,6 +231,13 @@ class MornyeDownloadService : Service() {
         } finally {
             if (runtime === owner) runtime = null
             withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            val terminal = MornyeDownloadStateRepository.downloads.value
+                .firstOrNull { it.id == request.itemId }?.status in setOf(
+                    MornyeDownloadStatus.COMPLETED,
+                    MornyeDownloadStatus.FAILED,
+                    MornyeDownloadStatus.CANCELLED,
+                )
+            if (terminal) MornyeDownloadQueueStore.remove(this@MornyeDownloadService, request.itemId)
             cancelRequestedItems.remove(request.itemId)
             cancelSentItems.remove(request.itemId)
             activeItemId = null
@@ -303,6 +325,18 @@ class MornyeDownloadService : Service() {
         val providerId: String?, val priorityOrder: List<String>,
         val title: String, val artist: String, val album: String, val fileName: String?
     ) {
+        fun toCommandRequest() = MornyeDownloadCommands.Request(
+            trackId = trackId,
+            qualityId = qualityId,
+            priorityOrder = priorityOrder,
+            requestId = itemId,
+            title = title,
+            artist = artist,
+            album = album,
+            providerId = providerId,
+            fileName = fileName,
+        )
+
         companion object {
             fun from(intent: Intent): DownloadRequest? {
                 val track = intent.getStringExtra(EXTRA_TRACK_ID)?.takeIf(String::isNotBlank) ?: return null
@@ -326,6 +360,7 @@ class MornyeDownloadService : Service() {
     companion object {
         const val ACTION_DOWNLOAD = "org.sonora.android.mornye.DOWNLOAD"
         const val ACTION_CANCEL = "org.sonora.android.mornye.CANCEL"
+        const val ACTION_RESUME = "org.sonora.android.mornye.RESUME"
         const val EXTRA_ITEM_ID = "item_id"
         const val EXTRA_TRACK_ID = "track_id"
         const val EXTRA_QUALITY_ID = "quality_id"
