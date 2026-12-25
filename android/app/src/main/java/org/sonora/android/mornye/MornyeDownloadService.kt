@@ -136,9 +136,13 @@ class MornyeDownloadService : Service() {
                 }
             }
             ACTION_RESUME, null -> {
-                if (pendingRequests.isNotEmpty()) {
+                if (downloadJob?.isActive == true || activeItemId != null) {
+                    // The active item is intentionally still present in durable storage.
+                    // A launch-time resume request must not stop its running service.
+                    updateNotification("Download in progress")
+                } else if (pendingRequests.isNotEmpty()) {
                     startForegroundCompat("Resuming download queue")
-                    if (downloadJob?.isActive != true) downloadJob = scope.launch { processQueue(startId) }
+                    downloadJob = scope.launch { processQueue(startId) }
                 } else {
                     stopSelfResult(startId)
                 }
