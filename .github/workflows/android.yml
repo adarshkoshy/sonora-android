@@ -124,10 +124,9 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
           script: |
-            cd android
-            gradle connectedDebugAndroidTest
-            mkdir -p "../ui-screenshots-api-${{ matrix.api-level }}"
-            adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots "../ui-screenshots-api-${{ matrix.api-level }}/"
+            gradle -p android connectedDebugAndroidTest
+            mkdir -p "ui-screenshots-api-${{ matrix.api-level }}"
+            adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots "ui-screenshots-api-${{ matrix.api-level }}/"
       - name: Upload API ${{ matrix.api-level }} UI screenshots
         if: always()
         uses: actions/upload-artifact@v4
