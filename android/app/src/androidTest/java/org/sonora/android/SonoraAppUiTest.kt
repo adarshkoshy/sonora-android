@@ -55,6 +55,11 @@ class SonoraAppUiTest {
         }
         compose.onNodeWithText("No active download providers").performScrollTo().assertExists()
         compose.onNodeWithContentDescription("Back to settings").performClick()
+        // Wait for the parent Settings destination to be restored before scrolling it.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("PLAYBACK & AUDIO")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
     }
 
