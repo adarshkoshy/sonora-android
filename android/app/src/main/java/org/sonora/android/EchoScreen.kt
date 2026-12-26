@@ -1,6 +1,9 @@
 package org.sonora.android
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import org.sonora.android.echo.EchoPackage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -31,13 +33,15 @@ internal fun EchoScreen(
     hasPlayer: Boolean,
     onExit: () -> Unit
 ) {
-    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) model.install(uri = it)
+    }
     val folder = state.path.lastOrNull()
     fun back() {
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
     }
     BackHandler { back() }
-    LaunchedEffect(Unit) { if (model.browser == null) model.browse() }
+    LaunchedEffect(Unit) { if (!state.installing && (model.browser == null || state.path.size <= 1)) model.browse() }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::back) {
@@ -76,21 +80,32 @@ internal fun EchoScreen(
                 if (state.path.size <= 1) item {
                     Column(Modifier.fillMaxWidth().sonoraInsetPanel().padding(16.dp)) {
                         Text("Music from Echo", style = MaterialTheme.typography.titleMedium)
-                        Text("Manage extensions and sign in through Echo. Playback runs in Echo and uses Sonora’s player controls.",
+                        Text("Install a verified release from m-tki on GitHub, or import the matching file. Extensions run with Sonora's permissions.",
                             color = SonoraColors.Ink.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium)
-                        val launch = state.host?.let { context.packageManager.getLaunchIntentForPackage(it) }
-                        if (launch != null) TextButton(onClick = {
-                            try { context.startActivity(launch) }
-                            catch (_: android.content.ActivityNotFoundException) { model.browse(emptyList()) }
-                        }) { Text("Open Echo") }
+                        EchoPackage.entries.forEach { pkg ->
+                            val installed = state.items.any { it.mediaId == "root/${pkg.id}" }
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(pkg.label, fontWeight = FontWeight.SemiBold)
+                                    Text("v${pkg.revision}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(
+                                    enabled = !state.loading && !state.installing,
+                                    onClick = { if (installed) model.remove(pkg) else model.install(pkg) }
+                                ) { Text(if (installed) "Remove" else "Install") }
+                            }
+                        }
+                        TextButton(enabled = !state.loading && !state.installing,
+                            onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import .eapk file") }
+                        if (state.installing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
                 if (state.error != null) item {
                     Text(state.error)
-                    OutlinedButton(onClick = { model.browse() }) { Text("Reconnect") }
+                    OutlinedButton(onClick = { model.browse() }) { Text("Retry") }
                 } else if (!state.loading && state.items.isEmpty() &&
                     !(folder?.search == true && folder.query.isBlank())) item {
-                    Text(if (state.path.size <= 1) "No music extensions available. Enable one in Echo and refresh."
+                    Text(if (state.path.size <= 1) "Choose an extension above to start browsing."
                         else "No results in this section.")
                 }
                 items(state.items) { item ->
@@ -110,7 +125,7 @@ internal fun EchoScreen(
                             Modifier.size(44.dp), SonoraCorners.Standard)
                         Column(Modifier.weight(1f)) {
                             Text(title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            val caption = if (!enabled) "Unavailable in Echo" else meta.artist ?: meta.subtitle
+                            val caption = if (!enabled) "Unavailable" else meta.artist ?: meta.subtitle
                             if (!caption.isNullOrBlank()) Text(caption.toString(), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }

@@ -30,13 +30,36 @@ track title for the full player.
   picker. Select the provider and one of its advertised qualities, then enter its
   source track ID. Format availability depends on the provider. This screen does
   not provide Mornye metadata search or lyrics.
-- **Echo** connects to the legacy Android Echo or Echo Nightly MediaLibraryService.
-  Install and configure music extensions in Echo. Open Echo in Sonora, select an
-  extension and browse its home, library or search folders. The first page of each
-  folder is supported. Echo resolves the selected queue and plays it through its own
-  session. Sonora controls that session until a local track is selected. Sonora
-  does not load Echo APKs into its process. The Compose Multiplatform rewrite is
-  outside this integration.
+- **Echo** runs inside Sonora using Echo Common 1.0. Tap **Echo** on Home,
+  choose **Install**, then open the installed provider to browse or search.
+  You can also pick a matching release with **Import .eapk file**. No separate
+  Echo installation or Android package installer is required.
+
+  The supported releases are [Radio Browser v41b125b](https://github.com/m-tki/echo-radiobrowser-extension/releases/tag/v41b125b)
+  and [TuneIn v1dfc47c](https://github.com/m-tki/echo-tunein-extension/releases/tag/v1dfc47c).
+  Sonora checks each package against its pinned SHA-256 before saving and loading it.
+  New versions require their own compatibility review and digest. The private
+  Media3 service runs in a separate process with Sonora's UID and permissions.
+  Never treat it as a sandbox for arbitrary plugins.
+
+  Playback resolves one selected radio station at a time. Only compatible HTTPS
+  audio sources are accepted. Cleartext, nonstandard ports, redirects, encrypted
+  streams and some regional feeds can be unavailable. Removing a package deletes
+  its executable file and retains its preferences.
+
+### Real extension tests
+
+On a disposable emulator, install both debug APKs. Copy the two release files
+into the target app's external files directory as shown below. These opt-in
+checks access the network and briefly play spoken weather broadcasts. They
+require the upstream stations to be online and available in your region.
+
+```sh
+adb shell mkdir -p /sdcard/Android/data/org.sonora.android/files
+adb push radio_browser-41b125b.eapk /sdcard/Android/data/org.sonora.android/files/radio_browser.eapk
+adb push tunein-1dfc47c.eapk /sdcard/Android/data/org.sonora.android/files/tunein.eapk
+adb shell am instrument -w -e echoLive true -e weather true -e class org.sonora.android.EchoReleaseTest org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner
+```
 
 ## Build
 

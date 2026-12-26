@@ -156,7 +156,7 @@ internal fun SonoraMiniCard(
                         )
                     }
                 }
-                if (wide) {
+                if (wide && (track.id >= 0 || canPrevious)) {
                     IconButton(onClick = { controller?.seekToPreviousMediaItem() }, enabled = canPrevious) {
                         Icon(Icons.Rounded.SkipPrevious, "Previous track")
                     }
@@ -174,7 +174,7 @@ internal fun SonoraMiniCard(
                         )
                     }
                 }
-                IconButton(onClick = { controller?.seekToNextMediaItem() }, enabled = canNext) {
+                if (track.id >= 0 || canNext) IconButton(onClick = { controller?.seekToNextMediaItem() }, enabled = canNext) {
                     Icon(Icons.Rounded.SkipNext, "Next track")
                 }
             }

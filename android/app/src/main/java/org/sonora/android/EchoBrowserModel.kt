@@ -1,6 +1,8 @@
 package org.sonora.android
 
 import android.app.Application
+import org.sonora.android.echo.EchoPackage
+import org.sonora.android.echo.NativeEchoService
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
@@ -28,10 +30,10 @@ internal data class EchoState(
     val loading: Boolean = false,
     val error: String? = null,
     val nowPlaying: AudioTrack? = null,
-    val host: String? = null
+    val installing: Boolean = false
 )
 
-// Echo keeps its extensions, credentials, stream headers and decoder inside its own service.
+// Sonora owns the native extension session. No other Android application is required.
 internal class EchoBrowserModel(
     private val app: Application,
     private val tokenFor: (ComponentName) -> SessionToken
@@ -56,7 +58,7 @@ internal class EchoBrowserModel(
     private fun MediaItem.asTrack() = AudioTrack(
         Long.MIN_VALUE + mediaId.hashCode().toLong().and(0xffffffffL),
         mediaMetadata.title?.toString() ?: "Echo",
-        mediaMetadata.artist?.toString().orEmpty(),
+        mediaMetadata.artist?.toString().orEmpty().ifBlank { "Echo radio" },
         mediaMetadata.albumTitle?.toString().orEmpty(),
         Uri.EMPTY, mediaMetadata.artworkUri?.takeIf { it.scheme == "https" }, 0L
     )
@@ -76,30 +78,58 @@ internal class EchoBrowserModel(
 
     private suspend fun connect(): MediaBrowser {
         browser?.takeIf { it.isConnected }?.let { return it }
-        val base = "dev.brahmkshatriya.echo"
-        for (pkg in listOf(base, "$base.nightly")) {
-            val component = ComponentName(pkg, "$base.playback.PlayerService")
+        val component = ComponentName(app, NativeEchoService::class.java)
+        val client = MediaBrowser.Builder(app, tokenFor(component))
+            .setListener(object : MediaBrowser.Listener {
+                override fun onError(controller: MediaController, sessionError: androidx.media3.session.SessionError) {
+                    if (browser === controller) {
+                        mutable.value = state.value.copy(nowPlaying = null,
+                            error = "No compatible stream. Choose a station with an available HTTPS source.")
+                    }
+                }
+
+                override fun onDisconnected(controller: MediaController) {
+                    if (browser !== controller) return
+                    request?.cancel()
+                    browser = null
+                    mutable.value = EchoState(error = "The extension service stopped. Tap retry to restart it.")
+                }
+            }).buildAsync().result()
+        browser = client
+        client.addListener(listener)
+        return client
+    }
+
+    fun install(pkg: EchoPackage? = null, uri: Uri? = null) {
+        if (state.value.installing) return
+        mutable.value = state.value.copy(installing = true, error = null)
+        viewModelScope.launch {
             try {
-                val client = MediaBrowser.Builder(app, tokenFor(component))
-                    .setListener(object : MediaBrowser.Listener {
-                        override fun onDisconnected(controller: MediaController) {
-                            if (browser !== controller) return
-                            request?.cancel()
-                            browser = null
-                            mutable.value = EchoState(error = "Echo disconnected. Open Echo and reconnect.")
-                        }
-                    }).buildAsync().result()
-                browser = client
-                client.addListener(listener)
-                mutable.value = state.value.copy(host = pkg)
-                return client
+                withContext(Dispatchers.IO) {
+                    if (pkg != null) pkg.download(app)
+                    else checkNotNull(app.contentResolver.openInputStream(checkNotNull(uri))).use {
+                        EchoPackage.install(app, it)
+                    }
+                }
+                mutable.value = state.value.copy(installing = false)
+                browse(emptyList())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Stable and Nightly have different package names.
+                mutable.value = state.value.copy(installing = false, error = if (uri != null)
+                    "Unrecognized file. Choose a listed .eapk version with its original checksum."
+                else "Download failed. Check your connection or import the listed release from a file.")
             }
         }
-        error("Echo unavailable")
+    }
+
+    fun remove(pkg: EchoPackage) {
+        if (state.value.nowPlaying != null) {
+            returnToLocal()
+            browser?.clearMediaItems()
+        }
+        if (pkg.file(app).delete()) browse(emptyList())
+        else mutable.value = state.value.copy(error = "Could not remove the extension.")
     }
 
     fun browse(path: List<EchoFolder> = state.value.path) {
@@ -127,8 +157,8 @@ internal class EchoBrowserModel(
                 throw e
             } catch (_: Exception) {
                 mutable.value = state.value.copy(loading = false, error = if (browser == null)
-                    "Install Echo or Echo Nightly and enable music extensions in Echo, then reconnect."
-                else "Couldn’t load this section. Check the extension in Echo.")
+                    "Could not start Sonora's extension service."
+                else "Couldn’t load this section. Check your connection or refresh the extension.")
             }
         }
     }
@@ -144,6 +174,8 @@ internal class EchoBrowserModel(
         val index = queue.indexOf(item)
         if (index < 0) return
         local?.pause()
+        client.stop()
+        client.clearMediaItems()
         mutable.value = state.value.copy(nowPlaying = item.asTrack(), error = null)
         client.setMediaItems(queue, index, 0)
         client.prepare()

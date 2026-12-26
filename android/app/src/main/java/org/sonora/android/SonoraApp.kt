@@ -700,7 +700,7 @@ private fun SonoraMiniPlayer(track: AudioTrack, controller: MediaController?, ha
             val duration = rawDuration.takeIf {
                 it > 0L && it != androidx.media3.common.C.TIME_UNSET
             } ?: track.durationMs.coerceAtLeast(1L)
-            progress = ((controller?.currentPosition ?: 0L).toFloat() / duration)
+            progress = if (track.id < 0 && rawDuration <= 0) 0f else ((controller?.currentPosition ?: 0L).toFloat() / duration)
                 .coerceIn(0f, 1f)
             delay(if (controller?.isPlaying == true) 400L else 1_000L)
         }
@@ -849,7 +849,7 @@ private fun SonoraNowPlaying(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(track.artist, fontSize = 15.sp, color = SonoraMuted, maxLines = 1)
-                Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
+                if (track.album.isNotBlank()) Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
                 val playbackMessage = when {
                     playbackError != null -> "Playback error · $playbackError"
                     playbackState == Player.STATE_BUFFERING -> "Buffering audio…"
@@ -872,7 +872,9 @@ private fun SonoraNowPlaying(
                     .padding(SonoraSpacing.Large),
                 verticalArrangement = Arrangement.spacedBy(SonoraSpacing.Medium)
             ) {
-                Column {
+                if (remote && duration <= 1L) {
+                    Text("Live radio", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                } else Column {
                     Slider(
                         value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
                         onValueChange = {
@@ -908,13 +910,13 @@ private fun SonoraNowPlaying(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    if (!remote) IconButton(
                         enabled = canShuffle,
                         onClick = { controller?.shuffleModeEnabled = !shuffle }
                     ) {
                         Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) MaterialTheme.colorScheme.primary else SonoraMuted)
                     }
-                    IconButton(
+                    if (!remote) IconButton(
                         enabled = canRepeat,
                         onClick = {
                             controller?.repeatMode = when (repeat) {
@@ -934,7 +936,7 @@ private fun SonoraNowPlaying(
                             tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraInk else MaterialTheme.colorScheme.primary
                         )
                     }
-                    IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
+                    if (!remote || canPrevious) IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
                         Icon(Icons.Rounded.SkipPrevious, "Previous track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                     }
                     FilledIconButton(
@@ -954,7 +956,7 @@ private fun SonoraNowPlaying(
                             modifier = Modifier.size(32.dp)
                         )
                     }
-                    IconButton(enabled = canNext, onClick = { controller?.seekToNextMediaItem() }) {
+                    if (!remote || canNext) IconButton(enabled = canNext, onClick = { controller?.seekToNextMediaItem() }) {
                         Icon(Icons.Rounded.SkipNext, "Next track", modifier = Modifier.size(34.dp), tint = SonoraInk)
                     }
                 }
@@ -967,7 +969,7 @@ private fun SonoraNowPlaying(
                         Spacer(Modifier.width(6.dp))
                         Text("Queue (${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
                     }
-                    if (remote) Text("Playing through Echo", color = MaterialTheme.colorScheme.primary)
+                    if (remote) Text("Echo extension", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
