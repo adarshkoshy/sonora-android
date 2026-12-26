@@ -9,5 +9,8 @@ data class AudioTrack(
     val album: String,
     val uri: Uri,
     val artworkUri: Uri?,
-    val durationMs: Long
+    val durationMs: Long,
+    val folder: String = "",
+    val genre: String = "",
+    val added: Long = 0
 )

@@ -31,10 +31,10 @@ import dev.chrisbanes.haze.HazeState
 
 private val tabs = listOf(
     "Home" to Icons.Rounded.Home,
-    "Search" to Icons.Rounded.Search,
     "Library" to Icons.Rounded.LibraryMusic,
-    "Radio" to Icons.Rounded.Radio,
-    "Settings" to Icons.Rounded.Settings
+    "Radio" to Icons.Rounded.Sensors,
+    "Repo" to Icons.Rounded.GridView,
+    "Search" to Icons.Rounded.Search
 )
 
 /** The parent Scaffold already applies navigation bar insets. */
@@ -51,18 +51,18 @@ internal fun SonoraDock(hazeState: HazeState, selectedIndex: Int, onSelect: (Int
         Row(
             Modifier.widthIn(max = SonoraSpacing.DockWidth).fillMaxWidth()
                 .height(SonoraSpacing.NavigationBarHeight)
-                .sonoraGlassSurface(hazeState, shape = RoundedCornerShape(26.dp), borderCornerRadius = 26.dp)
+                .sonoraGlassSurface(hazeState, shape = RoundedCornerShape(32.dp), borderCornerRadius = 32.dp)
                 .selectableGroup().padding(6.dp)
         ) {
             tabs.forEachIndexed { index, (label, icon) ->
                 val selected = index == selectedIndex
                 val fill by animateColorAsState(
-                    if (selected) accent.copy(alpha = .16f) else accent.copy(alpha = 0f),
+                    if (selected) MaterialTheme.colorScheme.onBackground.copy(alpha = .12f) else accent.copy(alpha = 0f),
                     label = "tab highlight"
                 )
-                val ink = if (selected) accent else SonoraColors.Ink
+                val ink = if (selected) accent else MaterialTheme.colorScheme.onBackground
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(28.dp))
                         .background(fill)
                         .selectable(selected, role = Role.Tab, onClick = { onSelect(index) })
                         .semantics { if (!labelled) text = AnnotatedString(label) },
@@ -102,10 +102,10 @@ internal fun SonoraMiniCard(
             .padding(bottom = SonoraSpacing.Small),
         contentAlignment = Alignment.Center
     ) {
-        val wide = maxWidth >= 400.dp
+        val context = androidx.compose.ui.platform.LocalContext.current
         Box(
             Modifier.widthIn(max = SonoraSpacing.DockWidth).fillMaxWidth()
-                .sonoraGlassSurface(hazeState, SonoraGlassTokens.glassBlurPanel, SonoraGlassTokens.sonoraGlassFillStrong)
+                .sonoraGlassSurface(hazeState, shape = CircleShape, borderCornerRadius = 26.dp)
                 .pointerInput(controller, canPrevious, canNext) {
                     var distance = 0f
                     val threshold = 56.dp.toPx()
@@ -120,7 +120,7 @@ internal fun SonoraMiniCard(
                 }
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -128,7 +128,7 @@ internal fun SonoraMiniCard(
                         .clickable(role = Role.Button, onClick = onOpen)
                         .semantics {
                             contentDescription = "Open now playing"
-                            if (!wide && canPrevious) {
+                            if (canPrevious) {
                                 customActions = listOf(CustomAccessibilityAction("Previous track") {
                                     controller?.seekToPreviousMediaItem()
                                     true
@@ -137,11 +137,11 @@ internal fun SonoraMiniCard(
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (track.id < 0 && track.artworkUri == null) StationArt(Modifier.size(48.dp))
-                    else SonoraArtwork(track.artworkUri, null, Modifier.size(48.dp), SonoraCorners.Standard)
+                    if (track.id < 0 && track.artworkUri == null) StationArt(Modifier.size(39.dp))
+                    else SonoraArtwork(track.artworkUri, null, Modifier.size(39.dp), 9.dp)
                     Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
                         Text(
-                            track.title, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold,
+                            track.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         val subtitle = when {
@@ -152,31 +152,29 @@ internal fun SonoraMiniCard(
                         }
                         Text(
                             subtitle, color = if (playbackError != null) MaterialTheme.colorScheme.error
-                                else SonoraColors.Ink.copy(alpha = .84f),
+                                else MaterialTheme.colorScheme.onBackground.copy(alpha = .84f),
                             fontSize = 12.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                if (wide && (track.id >= 0 || canPrevious)) {
-                    IconButton(onClick = { controller?.seekToPreviousMediaItem() }, enabled = canPrevious) {
-                        Icon(Icons.Rounded.SkipPrevious, "Previous track")
-                    }
+                IconButton(onClick = { openOutput(context) }) {
+                    Icon(Icons.Rounded.PhoneAndroid, "Audio output")
                 }
                 IconButton(
                     enabled = controller != null,
                     onClick = { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
                 ) {
-                    Box(Modifier.size(40.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                         Icon(
                             if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             if (playing) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(26.dp)
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(32.dp)
                         )
                     }
                 }
                 if (track.id >= 0 || canNext) IconButton(onClick = { controller?.seekToNextMediaItem() }, enabled = canNext) {
-                    Icon(Icons.Rounded.SkipNext, "Next track")
+                    Icon(Icons.Rounded.FastForward, "Next track")
                 }
             }
             Box(

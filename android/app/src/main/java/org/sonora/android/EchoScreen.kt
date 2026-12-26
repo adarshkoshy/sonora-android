@@ -31,6 +31,7 @@ internal fun EchoScreen(
     state: EchoState,
     local: MediaController?,
     hasPlayer: Boolean,
+    onSwitch: () -> Unit,
     onExit: () -> Unit
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
@@ -52,6 +53,7 @@ internal fun EchoScreen(
             IconButton(onClick = { model.browse() }, enabled = !state.loading) {
                 Icon(Icons.Rounded.Refresh, "Refresh Echo")
             }
+            EchoSwitch(onSwitch)
         }
         if (folder?.search == true) {
             var query by remember(folder) { mutableStateOf(folder.query) }

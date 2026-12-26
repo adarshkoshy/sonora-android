@@ -54,7 +54,8 @@ class MornyeProviderCatalogViewModel : ViewModel() {
         }
     }
 
-    fun installPackage(context: Context, uri: Uri) {
+    fun installPackage(context: Context, uri: Uri, expectedHash: String = "") {
+        if (state.value.installing) return
         val appContext = context.applicationContext
         viewModelScope.launch {
             mutableState.value = mutableState.value.copy(installing = true, error = null, message = null)
@@ -68,9 +69,19 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     }
                     val destination = File(directory, "extension-${UUID.randomUUID()}.mornye-ext")
                     stagedPackage = destination
-                    val input = appContext.contentResolver.openInputStream(uri)
+                    val input = if (uri.scheme == "https") {
+                        val response = org.sonora.android.repoHttp.newCall(
+                            okhttp3.Request.Builder().url(uri.toString()).build()
+                        ).execute()
+                        if (!response.isSuccessful) {
+                            response.close()
+                            throw IOException("Extension download failed")
+                        }
+                        response.body.byteStream()
+                    } else appContext.contentResolver.openInputStream(uri)
                         ?: throw IOException("Could not open selected extension package")
-                    input.use { source ->
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    java.security.DigestInputStream(input, digest).use { source ->
                         FileOutputStream(destination).use { output ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                             var total = 0L
@@ -85,6 +96,9 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                             }
                             output.fd.sync()
                         }
+                    }
+                    if (expectedHash.isNotBlank() && digest.digest().joinToString("") { "%02x".format(it) } != expectedHash) {
+                        throw IOException("Extension checksum mismatch")
                     }
                     if (destination.length() == 0L) throw IOException("Selected extension package is empty")
                     destination

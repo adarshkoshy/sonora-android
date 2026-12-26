@@ -30,6 +30,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -62,8 +65,8 @@ private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 
-private enum class SonoraDestination { Home, Search, Library, Radio, Sessions, Settings, Downloads, Echo }
-private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
+private enum class SonoraDestination { Home, Search, Library, Radio, Repo, Sessions, Settings, Downloads, Echo }
+internal enum class SonoraLibrarySection { Index, Songs, Albums, Artists, Favorites, Playlists, Genres, Folders }
 
 @Composable
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
@@ -78,9 +81,11 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     BackHandler(enabled = destination == SonoraDestination.Downloads || destination == SonoraDestination.Sessions) {
         destination = sourceParent
     }
+    BackHandler(destination == SonoraDestination.Settings) { destination = SonoraDestination.Repo }
+    var switching by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
-    var section by remember { mutableStateOf(SonoraLibrarySection.Songs) }
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraLibrarySection.Index) }
     var search by remember { mutableStateOf("") }
     val radio: RadioModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val radioState by radio.state.collectAsStateWithLifecycle()
@@ -88,6 +93,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     val echoState by echo.state.collectAsStateWithLifecycle()
     val remote = echoState.nowPlaying != null
     val activeController = if (remote) echo.browser else controller
+    var opened by remember { mutableStateOf<AudioTrack?>(null) }
     var localSelection by remember { mutableStateOf<AudioTrack?>(null) }
     val selected = echoState.nowPlaying ?: localSelection
     var showPlayer by remember { mutableStateOf(false) }
@@ -134,6 +140,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
             val mediaId = controller?.currentMediaItem?.mediaId
             localSelection = radioState.stations.firstOrNull { it.mediaId == mediaId }?.asTrack()
                 ?: tracks.firstOrNull { it.id.toString() == mediaId }
+                ?: opened?.takeIf { it.id.toString() == mediaId }
         }
 
         val listener = object : Player.Listener {
@@ -158,6 +165,25 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
         echo.returnToLocal()
         localSelection = track
         playTrack(controller, track, queue)
+    }
+    val openAudio = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) libraryScope.launch {
+            val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val name = runCatching {
+                    context.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }
+                }.getOrNull()
+                AudioTrack(Long.MAX_VALUE - uri.hashCode().toUInt().toLong(), name ?: "Audio", "Open audio", "", uri, null, 0)
+            }
+            opened = file
+            start(file, listOf(file))
+        }
     }
     fun createNewPlaylist() {
         val name = newPlaylistName.trim()
@@ -199,6 +225,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             favorites = favoriteIds,
                             onPlay = { start(it) },
                             onSource = ::openSource,
+                            onSwitch = { switching = true },
                             onOpenLibrary = { targetSection ->
                                 section = targetSection
                                 activePlaylist = null
@@ -217,7 +244,20 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onToggleFavorite = ::toggleFavorite,
                             onAddToPlaylist = { playlistForTrack = it }
                         )
-                        SonoraDestination.Library -> SonoraLibrary(
+                        SonoraDestination.Repo -> RepoPage(
+                            echo, echoState, { switching = true },
+                            { openSource(SonoraDestination.Echo) },
+                            { openSource(SonoraDestination.Downloads) },
+                            { destination = SonoraDestination.Settings }
+                        )
+                        SonoraDestination.Library -> if (section == SonoraLibrarySection.Index) {
+                            LibraryIndex(tracks, hasPermission, onSwitch = { switching = true },
+                                search = { destination = SonoraDestination.Search },
+                                choose = { section = it },
+                                downloads = { openSource(SonoraDestination.Downloads) },
+                                open = { openAudio.launch(arrayOf("audio/*")) },
+                                play = { start(it, listOf(it)) })
+                        } else SonoraLibrary(
                             tracks = tracks,
                             hasPermission = hasPermission,
                             section = section,
@@ -255,7 +295,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onOpenEcho = { openSource(SonoraDestination.Echo) },
                         )
                         SonoraDestination.Echo -> EchoScreen(
-                            echo, echoState, controller, selected != null,
+                            echo, echoState, controller, selected != null, onSwitch = { switching = true },
                             onExit = { destination = sourceParent }
                         )
                         SonoraDestination.Downloads -> SonoraMornyeDownloadsScreen(
@@ -265,27 +305,42 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         )
                     }
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-                    selected?.let { track ->
-                        SonoraMiniPlayer(
-                            track = track,
-                            controller = activeController,
-                            hazeState = hazeState,
-                            onOpen = { showPlayer = true }
+                IndexTheme {
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                        selected?.let { track ->
+                            SonoraMiniPlayer(
+                                track = track,
+                                controller = activeController,
+                                hazeState = hazeState,
+                                onOpen = { showPlayer = true }
+                            )
+                        }
+                        val pages = listOf(
+                            SonoraDestination.Home, SonoraDestination.Library, SonoraDestination.Radio,
+                            SonoraDestination.Repo, SonoraDestination.Search
                         )
-                    }
-                    val pages = listOf(
-                        SonoraDestination.Home, SonoraDestination.Search, SonoraDestination.Library,
-                        SonoraDestination.Radio, SonoraDestination.Settings
-                    )
-                    SonoraDock(hazeState, pages.indexOf(if (destination in pages) destination else sourceParent)) {
-                        destination = pages[it]
-                        activePlaylist = null
+                        val activeTab = when {
+                            destination in pages -> destination
+                            destination == SonoraDestination.Settings || sourceParent == SonoraDestination.Settings -> SonoraDestination.Repo
+                            else -> sourceParent
+                        }
+                        SonoraDock(hazeState, pages.indexOf(activeTab)) {
+                            destination = pages[it]
+                            section = SonoraLibrarySection.Index
+                            activePlaylist = null
+                        }
                     }
                 }
             }
         }
 
+        if (switching) EchoChooser(echoState, { switching = false }) { pkg ->
+            switching = false
+            if (destination != SonoraDestination.Echo) openSource(SonoraDestination.Echo)
+            echo.browse(if (pkg == null) emptyList() else listOf(
+                EchoFolder("root", "Echo extensions"), EchoFolder("root/" + pkg.id, pkg.label)
+            ))
+        }
         if (showPlayer && selected != null) {
             SonoraNowPlaying(
                 track = selected,
@@ -349,6 +404,7 @@ private fun SonoraHome(
     favorites: Set<String>,
     onPlay: (AudioTrack) -> Unit,
     onSource: (SonoraDestination) -> Unit,
+    onSwitch: () -> Unit,
     onOpenLibrary: (SonoraLibrarySection) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
@@ -363,9 +419,7 @@ private fun SonoraHome(
                 eyebrow = "Your collection",
                 title = "Listen now",
                 trailing = {
-                    IconButton(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }) {
-                        Icon(Icons.Rounded.Tune, "Open library", tint = SonoraMuted)
-                    }
+                    EchoSwitch(onSwitch)
                 }
             )
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -454,6 +508,7 @@ private fun SonoraSearch(
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val results = remember(tracks, query) {
         if (query.isBlank()) emptyList() else tracks.filter {
             it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
@@ -497,7 +552,7 @@ private fun SonoraSearch(
                 items(results, key = { it.id }) { track ->
                     SonoraTrackRow(
                         track, selected?.id == track.id, track.id.toString() in favorites,
-                        onClick = { onPlay(track) },
+                        onClick = { focus.clearFocus(); onPlay(track) },
                         onFavorite = { onToggleFavorite(track) },
                         onPlaylist = { onAddToPlaylist(track) }
                     )
@@ -526,6 +581,7 @@ private fun SonoraLibrary(
     onAddToPlaylist: (AudioTrack) -> Unit,
     preferences: android.content.SharedPreferences
 ) {
+    BackHandler { onSection(if (activePlaylist == null) SonoraLibrarySection.Index else SonoraLibrarySection.Playlists) }
     val playlistTracks = remember(activePlaylist, playlistRevision, tracks) {
         activePlaylist?.let { name ->
             val ids = preferences.getStringSet("playlist_$name", emptySet()).orEmpty()
@@ -535,6 +591,8 @@ private fun SonoraLibrary(
     val grouped = remember(tracks, section) {
         when (section) {
             SonoraLibrarySection.Albums -> tracks.groupBy { it.album }.toSortedMap()
+            SonoraLibrarySection.Folders -> tracks.groupBy { it.folder.ifBlank { "Other folders" } }.toSortedMap()
+            SonoraLibrarySection.Genres -> tracks.groupBy { it.genre.ifBlank { "Unknown genre" } }.toSortedMap()
             SonoraLibrarySection.Artists -> tracks.groupBy { it.artist }.toSortedMap()
             else -> emptyMap()
         }
@@ -544,6 +602,7 @@ private fun SonoraLibrary(
             eyebrow = if (activePlaylist != null) "Playlist" else "Your collection",
             title = activePlaylist ?: "Library",
             trailing = {
+                IconButton(onClick = { onSection(SonoraLibrarySection.Index) }) { Icon(Icons.Rounded.ArrowBack, "All categories") }
                 if (section == SonoraLibrarySection.Playlists && activePlaylist == null) {
                     IconButton(onClick = onCreatePlaylist) { Icon(Icons.Rounded.Add, "Create playlist") }
                 }
@@ -581,7 +640,7 @@ private fun SonoraLibrary(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SonoraLibrarySection.entries.forEach { item ->
+            SonoraLibrarySection.entries.drop(1).forEach { item ->
                 FilterChip(
                     selected = section == item,
                     onClick = { onSection(item) },
@@ -613,7 +672,8 @@ private fun SonoraLibrary(
                     }
                 }
             }
-            SonoraLibrarySection.Albums, SonoraLibrarySection.Artists -> {
+            SonoraLibrarySection.Index -> Unit
+            SonoraLibrarySection.Folders, SonoraLibrarySection.Genres, SonoraLibrarySection.Albums, SonoraLibrarySection.Artists -> {
                 LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     items(grouped.entries.toList(), key = { it.key }) { entry ->
                         Row(
@@ -811,122 +871,104 @@ private fun SonoraNowPlaying(
         }
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val hazeState = rememberHazeState()
-        BoxWithConstraints(Modifier.fillMaxSize().background(SonoraCanvas)) {
-            Box(Modifier.matchParentSize().hazeSource(hazeState).sonoraBackdrop())
-            val compactHeight = maxHeight < 700.dp
-            val compactWidth = maxWidth < 360.dp
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(
-                        horizontal = if (compactWidth) 16.dp else 24.dp,
-                        vertical = if (compactHeight) 8.dp else 16.dp
-                    ),
-                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 18.dp)
-            ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, "Close now playing", tint = SonoraInk)
-                }
-                Spacer(Modifier.weight(1f))
-                Text("NOW PLAYING", color = SonoraMuted, fontSize = 10.sp, letterSpacing = 2.sp)
-                Spacer(Modifier.weight(1f))
-                if (!remote) IconButton(onClick = onQueue) {
-                    Icon(Icons.Rounded.QueueMusic, "Open queue", tint = SonoraInk)
-                }
-                if (!remote) IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        if (isFavorite) "Remove from favourites" else "Add to favourites",
-                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else SonoraMuted
-                    )
-                }
+    val context = LocalContext.current
+    var details by remember { mutableStateOf(false) }
+    var volume by remember(controller) { mutableFloatStateOf(controller?.volume ?: 1f) }
+    val white = Color.White
+    val soft = white.copy(.72f)
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff242434))) {
+            val height = maxHeight
+            val art = track.artworkUri
+            val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.Transparent, .43f to Color.Transparent, .62f to Color.Black.copy(.32f), 1f to Color.Black.copy(.52f))
+            var missing by remember(art) { mutableStateOf(false) }
+            if (art != null && !missing) {
+                coil.compose.AsyncImage(art, null, Modifier.matchParentSize().blur(46.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                coil.compose.AsyncImage(art, null, Modifier.fillMaxWidth().height(height * .61f)
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+                            .76f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    }, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    onError = { missing = true })
+            } else {
+                Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(MaterialTheme.colorScheme.primary.copy(.6f), MaterialTheme.colorScheme.tertiary.copy(.32f)))))
+                Icon(if (remote) Icons.Rounded.Sensors else Icons.Rounded.MusicNote, null,
+                    Modifier.align(Alignment.TopCenter).padding(top = height * .21f).size(112.dp), tint = soft)
             }
-            if (customRadio && track.artworkUri == null) {
-                StationArt(Modifier.fillMaxWidth().aspectRatio(1.35f))
-            } else SonoraArtwork(
-                model = track.artworkUri,
-                contentDescription = "Album artwork for ${track.album}",
-                modifier = Modifier.fillMaxWidth()                    .aspectRatio(1f).heightIn(max = if (compactHeight) 260.dp else 420.dp),
-                cornerRadius = SonoraCorners.Standard
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    track.title,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SonoraInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(track.artist, fontSize = 15.sp, color = SonoraMuted, maxLines = 1)
-                if (track.album.isNotBlank()) Text(track.album, fontSize = 12.sp, color = SonoraMuted, maxLines = 1)
-                val playbackMessage = when {
-                    playbackError != null -> "Playback error · $playbackError"
-                    playbackState == Player.STATE_BUFFERING -> "Buffering audio…"
-                    playbackState == Player.STATE_ENDED -> "Playback finished"
-                    playbackState == Player.STATE_IDLE -> "Player idle"
-                    else -> null
+            Box(Modifier.matchParentSize().background(wash))
+            Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState())
+                .heightIn(min = (height - 80.dp).coerceAtLeast(340.dp)).padding(horizontal = 24.dp),
+                verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height((height * .57f - 44.dp).coerceAtMost((height - 420.dp).coerceAtLeast(96.dp))))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = white,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = soft, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (!remote) IconButton(onToggleFavorite) {
+                        Icon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            if (isFavorite) "Remove favorite" else "Add favorite", tint = white)
+                    }
+                    IconButton({ details = true }) { Icon(Icons.Rounded.MoreHoriz, "Track details", tint = white) }
                 }
-                playbackMessage?.let {
-                    Text(it, color = if (playbackError != null) Color(0xFFFF8A80) else SonoraMuted, fontSize = 11.sp)
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth()
-                    .sonoraGlassSurface(
-                        hazeState = hazeState,
-                        blurRadius = SonoraGlassTokens.glassBlurPanel,
-                        fill = SonoraGlassTokens.sonoraGlassFillStrong,
-                        shape = RoundedCornerShape(SonoraCorners.Large)
-                    )
-                    .padding(SonoraSpacing.Large),
-                verticalArrangement = Arrangement.spacedBy(SonoraSpacing.Medium)
-            ) {
-                if (remote && duration <= 1L) {
-                    Text("Live radio", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                } else Column {
-                    Slider(
-                        value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                        onValueChange = {
-                            dragging = true
-                            position = it.toLong()
-                        },
-                        onValueChangeFinished = {
-                            if (canSeek) controller?.seekTo(position)
-                            dragging = false
-                        },
-                        enabled = canSeek && duration > 1L,
-                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                        modifier = Modifier.semantics {
-                            contentDescription = "Track position"
-                            progressBarRangeInfo = ProgressBarRangeInfo(
-                                position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                                0f..duration.coerceAtLeast(1L).toFloat()
-                            )
-                        },
-                        colors = SliderDefaults.colors(
-                            thumbColor = SonoraInk,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = SonoraLine
-                        )
-                    )
+                if (playbackError != null) Text("Playback error · $playbackError", color = white)
+                else if (playbackState == Player.STATE_BUFFERING) Text("Buffering audio…", color = soft)
+                if (remote && duration <= 1L) Text("Live radio", color = soft, modifier = Modifier.padding(vertical = 18.dp))
+                else {
+                    PlayerSlider(value = position.coerceIn(0, duration).toFloat(), onValueChange = {
+                        dragging = true
+                        position = it.toLong()
+                    }, onValueChangeFinished = {
+                        if (canSeek) controller?.seekTo(position)
+                        dragging = false
+                    }, enabled = canSeek && duration > 1, valueRange = 0f..duration.toFloat(),
+                        modifier = Modifier.semantics { contentDescription = "Track position" })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(sonoraTime(position), color = SonoraInk, fontSize = 11.sp)
-                        Text(sonoraTime(duration), color = SonoraInk, fontSize = 11.sp)
+                        Text(sonoraTime(position), color = soft, fontSize = 12.sp)
+                        Text(if (remote) "Streaming" else "Local audio", Modifier.background(white.copy(.12f),
+                            RoundedCornerShape(6.dp)).padding(horizontal = 8.dp), color = soft, fontSize = 12.sp)
+                        Text("-" + sonoraTime((duration - position).coerceAtLeast(0)), color = soft, fontSize = 12.sp)
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(Modifier.fillMaxWidth().height((height * .135f).coerceIn(76.dp, 136.dp)),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ controller?.seekToPreviousMediaItem() }, enabled = canPrevious) {
+                        Icon(Icons.Rounded.FastRewind, if (customRadio) "Previous station" else "Previous track",
+                            Modifier.size(42.dp), tint = if (canPrevious) white else soft.copy(.35f))
+                    }
+                    IconButton({
+                        controller?.let { if (it.isPlaying) it.pause() else {
+                            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+                            it.play()
+                        } }
+                    }, Modifier.size(72.dp), enabled = canPlayPause) {
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            if (playing) "Pause" else "Play", Modifier.size(62.dp), tint = white)
+                    }
+                    IconButton({ controller?.seekToNextMediaItem() }, enabled = canNext) {
+                        Icon(Icons.Rounded.FastForward, if (customRadio) "Next station" else "Next track",
+                            Modifier.size(42.dp), tint = if (canNext) white else soft.copy(.35f))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.VolumeMute, null, tint = soft)
+                    PlayerSlider(volume, { volume = it; controller?.volume = it },
+                        Modifier.weight(1f).semantics { contentDescription = "Player volume" },
+                        enabled = controller?.isCommandAvailable(Player.COMMAND_SET_VOLUME) == true)
+                    Icon(Icons.Rounded.VolumeUp, null, tint = soft)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     if (!remote) IconButton(
                         enabled = canShuffle,
                         onClick = { controller?.shuffleModeEnabled = !shuffle }
                     ) {
-                        Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) MaterialTheme.colorScheme.primary else SonoraMuted)
+                        Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (shuffle) MaterialTheme.colorScheme.primary else soft)
                     }
                     if (!remote) IconButton(
                         enabled = canRepeat,
@@ -948,47 +990,45 @@ private fun SonoraNowPlaying(
                             tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraInk else MaterialTheme.colorScheme.primary
                         )
                     }
-                    if (!remote || customRadio || canPrevious) IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
-                        Icon(Icons.Rounded.SkipPrevious, if (customRadio) "Previous station" else "Previous track", modifier = Modifier.size(34.dp),
-                            tint = if (canPrevious) SonoraInk else SonoraMuted.copy(alpha = .4f))
-                    }
-                    FilledIconButton(
-                        enabled = canPlayPause,
-                        onClick = { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } },
-                        modifier = Modifier.size(64.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = SonoraCanvas,
-                            disabledContainerColor = SonoraRaised,
-                            disabledContentColor = SonoraMuted
-                        )
-                    ) {
-                        Icon(
-                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            if (playing) "Pause playback" else "Start playback",
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                    if (!remote || customRadio || canNext) IconButton(enabled = canNext, onClick = { controller?.seekToNextMediaItem() }) {
-                        Icon(Icons.Rounded.SkipNext, if (customRadio) "Next station" else "Next track", modifier = Modifier.size(34.dp),
-                            tint = if (canNext) SonoraInk else SonoraMuted.copy(alpha = .4f))
-                    }
+                    IconButton({ openOutput(context) }) { Icon(Icons.Rounded.PhoneAndroid, "Audio output", tint = white) }
+                    if (!remote) IconButton(onQueue) { Icon(Icons.Rounded.FormatListBulleted, "Open queue", tint = white) }
                 }
-                if (!customRadio) Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!remote) OutlinedButton(onClick = onQueue, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                        Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Queue (${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
-                    }
-                    if (remote && !customRadio) Text("Echo extension", color = MaterialTheme.colorScheme.primary)
-                }
+                Text(when {
+                    customRadio -> "Live radio"
+                    remote -> "Echo extension"
+                    else -> "Playing on " + android.os.Build.MODEL
+                }, color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            IconButton(onClose, Modifier.align(Alignment.TopCenter).statusBarsPadding().width(72.dp)
+                .semantics { contentDescription = "Close now playing" }) {
+                Box(Modifier.size(36.dp, 5.dp).background(soft, CircleShape))
             }
         }
-        }
     }
+    if (details) AlertDialog({ details = false }, title = { Text(track.title) },
+        text = { Text(listOf(track.artist, track.album).filter { it.isNotBlank() }.joinToString("\n")) },
+        confirmButton = { TextButton({ details = false }) { Text("Close") } })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerSlider(
+    value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean, valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    onValueChangeFinished: (() -> Unit)? = null
+) {
+    Slider(value, onValueChange, modifier, enabled = enabled, valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished, thumb = {}, track = { state ->
+            val fraction = ((state.value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(.22f), CircleShape)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White.copy(if (enabled) .82f else .38f), CircleShape))
+            }
+        })
+}
+
+internal fun openOutput(context: Context) {
+    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.Panel.ACTION_VOLUME)) }
+        .onFailure { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
 }
 
 @Composable

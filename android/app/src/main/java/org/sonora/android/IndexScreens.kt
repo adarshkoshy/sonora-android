@@ -1,0 +1,219 @@
+package org.sonora.android
+
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.sonora.android.echo.EchoPackage
+import org.sonora.android.mornye.MornyeProviderCatalogViewModel
+
+@Composable
+internal fun IndexTheme(content: @Composable () -> Unit) {
+    val scheme = when {
+        isSystemInDarkTheme() -> MaterialTheme.colorScheme
+        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(LocalContext.current).copy(background = Color.White, onBackground = Color.Black)
+        else -> lightColorScheme(primary = Color(0xff0071dc), background = Color.White, onBackground = Color.Black)
+    }
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    }
+}
+
+@Composable
+internal fun EchoSwitch(onClick: () -> Unit) {
+    IconButton(onClick, Modifier.background(MaterialTheme.colorScheme.onBackground.copy(.055f), CircleShape)) {
+        Icon(Icons.Rounded.Person, "Switch Echo extension", tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+internal fun EchoChooser(state: EchoState, dismiss: () -> Unit, choose: (EchoPackage?) -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Switch Echo extension") }, text = {
+        Column {
+            EchoPackage.entries.forEach { pkg ->
+                val installed = pkg.file(context).isFile
+                TextButton({ choose(pkg) }, Modifier.fillMaxWidth(), enabled = installed && !state.installing) {
+                    Text(pkg.label, Modifier.weight(1f))
+                    if (!installed) Text("Not installed")
+                    else if (state.path.getOrNull(1)?.id == "root/" + pkg.id) Icon(Icons.Rounded.Check, "Selected")
+                }
+            }
+        }
+    }, confirmButton = { TextButton({ choose(null) }, enabled = !state.installing) { Text("Manage extensions") } },
+        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+}
+
+@Composable
+private fun IndexHeader(title: String, switch: () -> Unit, actions: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+        actions()
+        EchoSwitch(switch)
+    }
+}
+
+@Composable
+internal fun LibraryIndex(
+    tracks: List<AudioTrack>, hasPermission: Boolean, onSwitch: () -> Unit, search: () -> Unit,
+    choose: (SonoraLibrarySection) -> Unit, downloads: () -> Unit, open: () -> Unit,
+    play: (AudioTrack) -> Unit
+) = IndexTheme {
+    val rows = listOf(
+        "Playlists" to Icons.Rounded.PlaylistAdd, "Artists" to Icons.Outlined.Mic,
+        "Albums" to Icons.Outlined.Album, "Songs" to Icons.Rounded.MusicNote,
+        "Genres" to Icons.Rounded.GraphicEq, "Folders" to Icons.Outlined.Folder,
+        "Downloads" to Icons.Outlined.DownloadForOffline, "Open audio" to Icons.Rounded.FolderOpen
+    )
+    val recent = remember(tracks) { tracks.sortedByDescending { it.added } }
+    var menu by remember { mutableStateOf(false) }
+
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp),
+        contentPadding = PaddingValues(bottom = 160.dp)) {
+        item {
+            IndexHeader("Library", onSwitch) {
+                Box {
+                    Row(Modifier.padding(end = 8.dp).border(1.dp, LocalContentColor.current.copy(.11f), CircleShape)) {
+                        IconButton(search) { Icon(Icons.Rounded.Search, "Search library") }
+                        IconButton({ menu = true }) { Icon(Icons.Rounded.FormatListBulleted, "Library options") }
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({ Text("Favorites") }, { menu = false; choose(SonoraLibrarySection.Favorites) })
+                    }
+                }
+            }
+        }
+        items(rows) { (label, icon) ->
+            Row(Modifier.fillMaxWidth().clickable {
+                when (label) {
+                    "Downloads" -> downloads()
+                    "Open audio" -> open()
+                    else -> choose(SonoraLibrarySection.valueOf(label))
+                }
+            }.heightIn(min = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(25.dp))
+                Text(label, Modifier.weight(1f).padding(start = 13.dp), fontSize = 17.sp)
+                if (label != "Open audio") Icon(Icons.Rounded.ChevronRight, null, tint = LocalContentColor.current.copy(.35f))
+            }
+            HorizontalDivider(Modifier.padding(start = 38.dp), .5.dp, LocalContentColor.current.copy(.2f))
+        }
+        item {
+            Spacer(Modifier.height(22.dp))
+            Text("Recently Added", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            if (!hasPermission) {
+                Text("Music access needed")
+                Text("Allow audio access to see your local library.")
+            } else if (recent.isEmpty()) Text("Your music will appear here.")
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(recent.take(20)) { track ->
+                    Column(Modifier.width(126.dp).clickable { play(track) }.padding(top = 10.dp)) {
+                        SonoraArtwork(track.artworkUri, null, Modifier.size(126.dp), 12.dp)
+                        Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+@Composable
+internal fun RepoPage(
+    echo: EchoBrowserModel, echoState: EchoState, switch: () -> Unit,
+    browse: () -> Unit, downloads: () -> Unit, settings: () -> Unit
+) = IndexTheme {
+    val repos: ExtensionRepos = viewModel()
+    val state by repos.state.collectAsStateWithLifecycle()
+    val mornye: MornyeProviderCatalogViewModel = viewModel()
+    val catalog by mornye.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var url by rememberSaveable { mutableStateOf("") }
+    var pending by remember { mutableStateOf<RepoEntry?>(null) }
+    val busy = catalog.installing || echoState.installing || state.loading
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp).imePadding()) {
+        IndexHeader("Extension Repo", switch)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 144.dp),
+            verticalArrangement = if (state.sources.isEmpty()) Arrangement.Center else Arrangement.Top,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Outlined.Extension, null, Modifier.size(62.dp), tint = LocalContentColor.current.copy(.55f))
+                    Spacer(Modifier.height(24.dp))
+                    Text("Add Extension Repository", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Spacer(Modifier.height(24.dp))
+                    OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true,
+                        leadingIcon = { Icon(Icons.Rounded.Link, null) }, placeholder = { Text("Repository URL") },
+                        shape = CircleShape, colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = LocalContentColor.current.copy(.085f),
+                            unfocusedBorderColor = LocalContentColor.current.copy(.15f)))
+                    Spacer(Modifier.height(16.dp))
+                    Button({ repos.add(url) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
+                        shape = RoundedCornerShape(13.dp)) {
+                        Icon(Icons.Rounded.Add, null)
+                        Text("Add Repository", fontWeight = FontWeight.SemiBold)
+                    }
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Row {
+                        TextButton(browse) { Text("Echo") }
+                        TextButton(downloads) { Text("Mornye") }
+                        TextButton(settings) { Text("Settings") }
+                    }
+                }
+            }
+            item {
+                (catalog.error ?: catalog.message ?: echoState.error)?.let { Text(it) }
+            }
+            state.sources.forEach { (source, entries) ->
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(Uri.parse(source).host.orEmpty(), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        IconButton({ repos.add(source) }, enabled = !busy) { Icon(Icons.Rounded.Refresh, "Refresh repository") }
+                        IconButton({ repos.remove(source) }, enabled = !busy) { Icon(Icons.Rounded.DeleteOutline, "Remove repository") }
+                    }
+                }
+                items(entries) { entry ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.name, Modifier.weight(1f))
+                        if (entry.echo?.file(context)?.isFile == true) TextButton(switch) { Text("Open Echo") }
+                        else OutlinedButton({ pending = entry }, enabled = !busy) {
+                            Text(if (entry.echo != null) "Install Echo" else "Install Mornye")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pending?.let { entry ->
+        AlertDialog({ pending = null }, title = { Text("Install " + entry.name + "?") },
+            text = { Text("Only install extensions you trust. They can use Sonora’s permissions.\n\n" + entry.url +
+                if (entry.digest.isBlank()) "\n\nNo checksum supplied." else "") },
+            confirmButton = { TextButton({
+                pending = null
+                if (entry.echo != null) echo.install(entry.echo)
+                else mornye.installPackage(context, Uri.parse(entry.url), entry.digest)
+            }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
+    }
+}

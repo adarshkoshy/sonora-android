@@ -169,7 +169,7 @@ internal fun Modifier.sonoraInsetPanel(radius: Dp = SonoraCorners.Large): Modifi
 internal fun Modifier.sonoraGlassSurface(
     hazeState: HazeState,
     blurRadius: Dp = SonoraGlassTokens.glassBlurChrome,
-    fill: Color = SonoraGlassTokens.sonoraGlassFill,
+    fill: Color = MaterialTheme.colorScheme.surface.copy(alpha = .83f),
     shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(SonoraCorners.Large),
     borderCornerRadius: Dp = SonoraCorners.Large
 ): Modifier = this
@@ -177,7 +177,7 @@ internal fun Modifier.sonoraGlassSurface(
     .hazeEffect(
         state = hazeState,
         style = HazeStyle(
-            backgroundColor = SonoraColors.Canvas,
+            backgroundColor = MaterialTheme.colorScheme.background,
             tints = listOf(
                 HazeTint(fill),
                 HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = SonoraGlassTokens.glassAccentTintAlpha))
@@ -185,7 +185,7 @@ internal fun Modifier.sonoraGlassSurface(
             blurRadius = blurRadius,
             noiseFactor = SonoraGlassTokens.glassNoiseFactor,
             fallbackTint = HazeTint(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(SonoraGlassTokens.sonoraGlassCanvas)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f).compositeOver(MaterialTheme.colorScheme.surface)
             )
         )
     )

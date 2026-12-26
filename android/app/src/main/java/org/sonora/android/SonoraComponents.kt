@@ -195,7 +195,7 @@ internal fun SonoraPageHeader(
 ) {
     Column(Modifier.fillMaxWidth().padding(top = SonoraSpacing.Section, bottom = SonoraSpacing.Large)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("sonora", color = MaterialTheme.colorScheme.primary, fontSize = 19.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+            Text("sonora", color = MaterialTheme.colorScheme.primary, fontSize = 31.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.1).sp)
             Spacer(Modifier.weight(1f))
             trailing()
         }

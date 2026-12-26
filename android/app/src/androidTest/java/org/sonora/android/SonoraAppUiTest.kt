@@ -25,9 +25,58 @@ class SonoraAppUiTest {
     val compose = createComposeRule()
 
     @Test
+    fun repoAndEchoSwitcher() {
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        compose.onNodeWithContentDescription("Switch Echo extension").performClick()
+        compose.onNodeWithText("Radio Browser").assertIsDisplayed()
+        compose.onNodeWithText("TuneIn").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Repository URL").performTextInput("http://invalid")
+        compose.onNodeWithText("Add Repository").performClick()
+        compose.waitUntil(5000) {
+            compose.onAllNodesWithText("Couldn’t load repository", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Echo").performClick()
+        compose.onNodeWithText("Music from Echo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back from Echo").performClick()
+        compose.onNodeWithText("Mornye").performClick()
+        compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun switchBetweenInstalledEchoSources() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packages = org.sonora.android.echo.EchoPackage.entries
+        org.junit.Assume.assumeTrue(packages.all { it.file(context).isFile })
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        for (pkg in packages) {
+            compose.onNodeWithContentDescription("Switch Echo extension").performClick()
+            compose.onNodeWithText(pkg.label).performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodesWithText("Search").fetchSemanticsNodes().size > 1
+            }
+            compose.onNodeWithText(pkg.label).assertIsDisplayed()
+            compose.onNodeWithText("Repo").performClick()
+        }
+    }
+
+    @Test
+    fun repositoryParsesMornyeAndPinnedEcho() {
+        val url = org.sonora.android.echo.EchoPackage.TUNE.url
+        val entries = readIndex("https://example.com/index.json",
+            """{"extensions":[{"name":"Test","downloadUrl":"test.mornye-ext"},
+                {"download_url":"$url"},{"url":"unverified.eapk"},{"url":"http://example.com/file"}]}""")
+        check(entries.size == 2)
+        check(entries.first().url == "https://example.com/test.mornye-ext")
+        check(entries.last().echo == org.sonora.android.echo.EchoPackage.TUNE)
+    }
+
+    @Test
     fun bottomNavigationOpensSettingsAndSessions() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertExists()
         compose.onNodeWithText("Sleep timer").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
@@ -41,7 +90,8 @@ class SonoraAppUiTest {
     @Test
     fun echoCanReturnToSettingsWithoutAHost() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
@@ -51,7 +101,8 @@ class SonoraAppUiTest {
     @Test
     fun settingsOpensMornyeProviderAndDownloadControls() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Mornye downloads").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertExists()
         compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertExists()
@@ -103,6 +154,7 @@ class SonoraAppUiTest {
         }
 
         compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("1 songs").assertIsDisplayed()
 
         compose.onNodeWithText("Albums").performClick()
@@ -120,6 +172,7 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
         compose.onNodeWithText("Allow audio access to see your local library.").assertIsDisplayed()
     }
@@ -135,7 +188,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Clear search").performClick()
         compose.onNodeWithText("Search your library").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("YOUR COLLECTION").assertIsDisplayed()
+        compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
     }
 
@@ -149,7 +202,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onAllNodesWithText("Sonora UI Fixture")[1].performClick()
         compose.onNodeWithContentDescription("Open now playing").performClick()
-        compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close now playing").assertIsDisplayed()
         compose.onAllNodesWithText("Fixture Artist")[0].assertIsDisplayed()
         compose.onNodeWithContentDescription("Open queue").performClick()
         compose.onNodeWithText("Up next").assertIsDisplayed()
@@ -186,13 +239,31 @@ class SonoraAppUiTest {
         screenshotDirectory.mkdirs()
         screenshotDirectory.listFiles()?.forEach(File::delete)
 
+        val cover = File(context.cacheDir, "test-cover.png")
+        val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val brush = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        brush.shader = android.graphics.LinearGradient(0f, 0f, 512f, 512f,
+            0xff2f1660.toInt(), 0xffe55339.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawPaint(brush)
+        brush.shader = null
+        brush.color = 0xffffc680.toInt()
+        canvas.drawCircle(256f, 238f, 124f, brush)
+        brush.color = 0xff311758.toInt()
+        canvas.drawCircle(90f, 775f, 520f, brush)
+        cover.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        val song = demoTrack(context).copy(artworkUri = android.net.Uri.fromFile(cover))
         compose.setContent {
-            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(demoTrack(context)))
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
         }
         captureScreenshot("home", screenshotDirectory)
         compose.onNodeWithText("Library").performClick()
-        compose.onNodeWithText("YOUR COLLECTION").assertIsDisplayed()
+        compose.onNodeWithText("Open audio").assertExists()
         captureScreenshot("library", screenshotDirectory)
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Add Repository").assertIsDisplayed()
+        captureScreenshot("repo", screenshotDirectory)
 
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
@@ -200,7 +271,7 @@ class SonoraAppUiTest {
         compose.onNodeWithContentDescription("Playback progress").assertIsDisplayed()
         captureScreenshot("mini-player", screenshotDirectory)
         compose.onNodeWithContentDescription("Open now playing").performClick()
-        compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close now playing").assertIsDisplayed()
         captureScreenshot("now-playing", screenshotDirectory)
 
         compose.onNodeWithContentDescription("Open queue").performClick()
@@ -216,7 +287,8 @@ class SonoraAppUiTest {
         captureScreenshot("playlist-dialog", screenshotDirectory)
 
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
         captureScreenshot("mornye-downloads", screenshotDirectory)
@@ -229,8 +301,8 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Add station").assertIsDisplayed()
         captureScreenshot("radio", screenshotDirectory)
 
-        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 9) {
-            "Expected nine UI screenshots in ${screenshotDirectory.absolutePath}"
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 10) {
+            "Expected ten UI screenshots in ${screenshotDirectory.absolutePath}"
         }
     }
 
