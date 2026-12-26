@@ -69,8 +69,8 @@ private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Pla
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { MornyeDownloadCommands.resume(context) }
-    var destination by remember { mutableStateOf(SonoraDestination.Home) }
-    var sourceParent by remember { mutableStateOf(SonoraDestination.Settings) }
+    var destination by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraDestination.Home) }
+    var sourceParent by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraDestination.Settings) }
     fun openSource(target: SonoraDestination) {
         sourceParent = destination
         destination = target

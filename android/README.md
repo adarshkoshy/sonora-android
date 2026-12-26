@@ -33,7 +33,15 @@ service and works without extensions, accounts or permission to read local audio
 Sessions is now under Settings.
 
 Sonora follows the first stream in short PLS and M3U station listings and supports
-HLS URLs ending in .m3u8. It does not bulk-import or export station collections.
+HLS URLs ending in .m3u8. Use **Import M3U** on the Radio tab to merge an M3U or M3U8 station list. Existing
+stations win when a stream URL repeats. Invalid entries are skipped. HLS manifests
+belong in Add station, since they describe a single stream.
+
+Use **Export M3U** to save all stations in order using the Android file picker.
+The UTF-8 playlist uses desktop Sonora’s EXTINF names and tvg-logo attributes.
+An optional EXTWEB comment preserves websites between Android imports. HTTP
+logos are preserved in the playlist but only HTTPS logos are displayed. Export
+includes complete stream URLs, including any query parameters.
 The station list is stored in app-private storage outside Android backups and
 survives restarts and compatible updates. Uninstalling or clearing app data removes it.
 

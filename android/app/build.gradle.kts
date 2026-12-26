@@ -12,8 +12,8 @@ android {
         applicationId = "org.sonora.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 3
-        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.2-radio"
+        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 4
+        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.3-m3u"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

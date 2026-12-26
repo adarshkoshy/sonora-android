@@ -1,6 +1,10 @@
 package org.sonora.android
 
 import android.content.ComponentName
+import android.app.Application
+import android.net.Uri
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,6 +46,45 @@ class RadioTest {
             compose.onAllNodesWithText("Save station").fetchSemanticsNodes().isEmpty()
         }
         waitFor(station.name)
+    }
+
+    @Test fun importsAndExportsM3uWithoutReplacingExistingStations() {
+        open()
+        compose.onNodeWithText("Import M3U").assertIsDisplayed()
+        compose.onNodeWithText("Export M3U").assertExists()
+        val before = store.read()
+        val file = File.createTempFile("sonora", ".m3u", context.cacheDir)
+        val address = "https://example.org/${java.util.UUID.randomUUID()}"
+        val uri = Uri.fromFile(file)
+        try {
+            file.writeText("#EXTM3U\n#EXTINF:-1,Radio One\n$address\n$address\nfile:///bad\n")
+            runBlocking(Dispatchers.Main) {
+                val model = RadioModel(context.applicationContext as Application)
+                suspend fun finish() = withTimeout(5000) {
+                    model.state.first { !it.busy }.also { assertNull(it.error) }
+                }
+                finish()
+                model.importPlaylist(uri, null)
+                val result = finish()
+                assertEquals(before.size + 1, result.stations.size)
+                assertEquals(before, result.stations.dropLast(1))
+                assertEquals("Radio One", result.stations.last().name)
+                model.exportPlaylist(uri)
+                finish()
+                val exported = file.inputStream().use(RadioM3u::read)
+                assertEquals(result.stations.map { it.address }, exported.stations.map { it.address })
+                model.importPlaylist(uri, null)
+                assertEquals(result.stations, finish().stations)
+                model.save(result.stations.last(), true, null) {}
+                assertEquals(before, finish().stations)
+                model.importPlaylist(uri, null)
+                assertEquals(address, finish().stations.last().address)
+                assertEquals("Radio One", RadioStore(context).read().last().name)
+            }
+        } finally {
+            file.delete()
+            store.read().filter { it.address == address }.forEach { store.update(it, true) }
+        }
     }
 
     @Test fun saveEditAndRemoveStation() {

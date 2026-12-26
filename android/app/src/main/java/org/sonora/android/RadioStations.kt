@@ -50,14 +50,13 @@ internal data class RadioStation(
             return parsed.toString()
         }
         val picture = if (logo.isBlank()) "" else url(logo, "logo URL")
-        require(picture.isEmpty() || picture.startsWith("https://")) { "Use an HTTPS logo URL." }
         return copy(name = name.trim(), address = url(address, "stream URL"),
             website = if (website.isBlank()) "" else url(website, "website URL"), logo = picture)
     }
 
     fun asTrack() = AudioTrack(
         -1L - id.hashCode().toLong().and(0xffffffffL), name, host, "", Uri.EMPTY,
-        logo.takeIf(String::isNotEmpty)?.let(Uri::parse), 0L
+        logo.takeIf { it.startsWith("https://") }?.let(Uri::parse), 0L
     )
 
     fun mediaItem(): MediaItem = MediaItem.Builder()
@@ -98,6 +97,25 @@ internal class RadioStore(context: Context) {
             }
             if (i < 0) rows.add(value) else rows[i] = value
         }
+        write(rows)
+        rows
+    }
+
+    fun merge(playlist: StationImport): RadioState = synchronized(lock) {
+        val existing = read()
+        val known = existing.mapTo(hashSetOf()) { it.address }
+        val additions = playlist.stations.filter { known.add(it.address) }
+        val rows = existing + additions
+        if (additions.isNotEmpty()) write(rows)
+        val duplicates = playlist.stations.size - additions.size
+        RadioState(rows, false, notice = buildString {
+            append("Imported ${additions.size} " + if (additions.size == 1) "station." else "stations.")
+            if (duplicates > 0) append(" Already saved or repeated: $duplicates.")
+            if (playlist.invalid > 0) append(" Invalid entries: ${playlist.invalid}.")
+        })
+    }
+
+    private fun write(rows: List<RadioStation>) {
         val data = JSONArray()
         rows.forEach {
             data.put(JSONObject().put("id", it.id).put("name", it.name)
@@ -111,7 +129,6 @@ internal class RadioStore(context: Context) {
             file.failWrite(output)
             throw e
         }
-        rows
     }
 
     private companion object { val lock = Any() }
@@ -120,7 +137,8 @@ internal class RadioStore(context: Context) {
 internal data class RadioState(
     val stations: List<RadioStation> = emptyList(),
     val busy: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val notice: String? = null
 )
 
 internal class RadioModel(app: Application) : AndroidViewModel(app) {
@@ -135,7 +153,42 @@ internal class RadioModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clearError() { mutable.value = state.value.copy(error = null) }
+    fun clearError() { mutable.value = state.value.copy(error = null, notice = null) }
+
+    fun importPlaylist(uri: Uri, controller: MediaController?) = transfer(controller) {
+        val resolver = getApplication<Application>().contentResolver
+        val playlist = checkNotNull(resolver.openInputStream(uri)).use(RadioM3u::read)
+        store.merge(playlist)
+    }
+
+    fun exportPlaylist(uri: Uri) = transfer {
+        val rows = store.read()
+        val resolver = getApplication<Application>().contentResolver
+        checkNotNull(resolver.openOutputStream(uri, "wt")).use { RadioM3u.write(it, rows) }
+        RadioState(rows, false, notice = "Exported ${rows.size} " +
+            if (rows.size == 1) "station." else "stations.")
+    }
+
+    private fun transfer(controller: MediaController? = null, action: () -> RadioState) {
+        if (state.value.busy) return
+        mutable.value = state.value.copy(busy = true, error = null, notice = null)
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching(action) }
+            if (result.getOrNull()?.stations?.size != state.value.stations.size && result.isSuccess &&
+                controller?.currentMediaItem?.mediaId?.startsWith("radio:") == true) {
+                refreshQueue(controller)
+            }
+            mutable.value = result.getOrElse {
+                state.value.copy(busy = false, error = if (it is IllegalArgumentException) it.message
+                    else "Could not access the playlist. Try another file or location.")
+            }
+        }
+    }
+
+    private fun refreshQueue(controller: MediaController) {
+        controller.sendCustomCommand(SessionCommand(RADIO_PLAY, Bundle.EMPTY),
+            Bundle().apply { putBoolean("refresh", true) })
+    }
 
     fun play(controller: MediaController?, id: String) {
         clearError()
@@ -166,8 +219,7 @@ internal class RadioModel(app: Application) : AndroidViewModel(app) {
                     controller.clearMediaItems()
                 } else {
                     // The service refreshes the station list without starting a paused player.
-                    controller.sendCustomCommand(SessionCommand(RADIO_PLAY, Bundle.EMPTY),
-                        Bundle().apply { putBoolean("refresh", true) })
+                    refreshQueue(controller)
                 }
             }
             done()

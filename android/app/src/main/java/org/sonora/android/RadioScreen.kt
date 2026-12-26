@@ -1,5 +1,7 @@
 package org.sonora.android
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -40,6 +42,12 @@ internal fun RadioScreen(
     play: (RadioStation) -> Unit
 ) {
     val context = LocalContext.current
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) model.importPlaylist(uri, controller)
+    }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        if (uri != null) model.exportPlaylist(uri)
+    }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<RadioStation?>(null) }
     var current by remember(controller) { mutableStateOf(controller?.currentMediaItem?.mediaId) }
@@ -78,6 +86,28 @@ internal fun RadioScreen(
                 }
             }
         }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f), enabled = !state.busy,
+                    onClick = { importFile.launch(arrayOf("*/*")) }
+                ) {
+                    Icon(Icons.Rounded.FileOpen, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import M3U")
+                }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f), enabled = !state.busy && state.stations.isNotEmpty(),
+                    onClick = { exportFile.launch("Sonora Radio.m3u") }
+                ) {
+                    Icon(Icons.Rounded.SaveAlt, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export M3U")
+                }
+            }
+            if (state.busy && state.stations.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.notice?.let { Text(it, Modifier.padding(vertical = 8.dp), color = accent) }
+        }
         if (state.error != null && editing == null && deleting == null) item {
             Text(state.error, color = MaterialTheme.colorScheme.error)
         }
@@ -114,7 +144,7 @@ internal fun RadioScreen(
                                 else -> play(station)
                             }
                         }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (station.logo.isNotEmpty()) {
+                            if (station.logo.startsWith("https://")) {
                                 SonoraArtwork(station.logo, null, Modifier.size(46.dp), SonoraCorners.Standard)
                             } else Icon(Icons.Rounded.Radio, null, Modifier.size(40.dp), tint = accent)
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
