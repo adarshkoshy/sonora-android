@@ -62,7 +62,7 @@ private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 
-private enum class SonoraDestination { Home, Search, Library, Sessions, Settings, Downloads, Echo }
+private enum class SonoraDestination { Home, Search, Library, Radio, Sessions, Settings, Downloads, Echo }
 private enum class SonoraLibrarySection { Songs, Albums, Artists, Favorites, Playlists }
 
 @Composable
@@ -75,13 +75,15 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
         sourceParent = destination
         destination = target
     }
-    BackHandler(enabled = destination == SonoraDestination.Downloads) {
+    BackHandler(enabled = destination == SonoraDestination.Downloads || destination == SonoraDestination.Sessions) {
         destination = sourceParent
     }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var section by remember { mutableStateOf(SonoraLibrarySection.Songs) }
     var search by remember { mutableStateOf("") }
+    val radio: RadioModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val radioState by radio.state.collectAsStateWithLifecycle()
     val echo: EchoBrowserModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val echoState by echo.state.collectAsStateWithLifecycle()
     val remote = echoState.nowPlaying != null
@@ -127,17 +129,16 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
             }
         }
     }
-    DisposableEffect(controller, tracks) {
+    DisposableEffect(controller, tracks, radioState.stations) {
         fun syncSelectedTrack() {
             val mediaId = controller?.currentMediaItem?.mediaId
-            localSelection = tracks.firstOrNull { it.id.toString() == mediaId }
+            localSelection = radioState.stations.firstOrNull { it.mediaId == mediaId }?.asTrack()
+                ?: tracks.firstOrNull { it.id.toString() == mediaId }
         }
 
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                localSelection = mediaItem?.mediaId?.let { id ->
-                    tracks.firstOrNull { it.id.toString() == id }
-                }
+                syncSelectedTrack()
             }
 
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -239,10 +240,17 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onAddToPlaylist = { playlistForTrack = it },
                             preferences = preferences
                         )
+                        SonoraDestination.Radio -> RadioScreen(
+                            radio, radioState, controller, selected != null, hazeState
+                        ) { station ->
+                            echo.returnToLocal()
+                            radio.play(controller, station.id)
+                        }
                         SonoraDestination.Sessions -> SonoraSessions()
                         SonoraDestination.Settings -> SonoraSettings(
                             hasPermission = hasPermission,
                             trackCount = tracks.size,
+                            onSessions = { openSource(SonoraDestination.Sessions) },
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
                             onOpenEcho = { openSource(SonoraDestination.Echo) },
                         )
@@ -268,7 +276,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                     }
                     val pages = listOf(
                         SonoraDestination.Home, SonoraDestination.Search, SonoraDestination.Library,
-                        SonoraDestination.Sessions, SonoraDestination.Settings
+                        SonoraDestination.Radio, SonoraDestination.Settings
                     )
                     SonoraDock(hazeState, pages.indexOf(if (destination in pages) destination else sourceParent)) {
                         destination = pages[it]
@@ -284,7 +292,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                 controller = activeController,
                 isFavorite = selected.id.toString() in favoriteIds,
                 onToggleFavorite = { toggleFavorite(selected) },
-                remote = remote,
+                remote = remote || selected.id < 0,
+                customRadio = !remote && selected.id < 0,
                 onClose = { showPlayer = false },
                 onQueue = { showQueue = true }
             )
@@ -716,6 +725,7 @@ private fun SonoraNowPlaying(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     remote: Boolean,
+    customRadio: Boolean,
     onClose: () -> Unit,
     onQueue: () -> Unit
 ) {
@@ -833,7 +843,9 @@ private fun SonoraNowPlaying(
                     )
                 }
             }
-            SonoraArtwork(
+            if (customRadio && track.artworkUri == null) {
+                StationArt(Modifier.fillMaxWidth().aspectRatio(1.35f))
+            } else SonoraArtwork(
                 model = track.artworkUri,
                 contentDescription = "Album artwork for ${track.album}",
                 modifier = Modifier.fillMaxWidth()                    .aspectRatio(1f).heightIn(max = if (compactHeight) 260.dp else 420.dp),
@@ -936,12 +948,13 @@ private fun SonoraNowPlaying(
                             tint = if (repeat == Player.REPEAT_MODE_OFF) SonoraInk else MaterialTheme.colorScheme.primary
                         )
                     }
-                    if (!remote || canPrevious) IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
-                        Icon(Icons.Rounded.SkipPrevious, "Previous track", modifier = Modifier.size(34.dp), tint = SonoraInk)
+                    if (!remote || customRadio || canPrevious) IconButton(enabled = canPrevious, onClick = { controller?.seekToPreviousMediaItem() }) {
+                        Icon(Icons.Rounded.SkipPrevious, if (customRadio) "Previous station" else "Previous track", modifier = Modifier.size(34.dp),
+                            tint = if (canPrevious) SonoraInk else SonoraMuted.copy(alpha = .4f))
                     }
                     FilledIconButton(
                         enabled = canPlayPause,
-                        onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                        onClick = { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } },
                         modifier = Modifier.size(64.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
@@ -956,11 +969,12 @@ private fun SonoraNowPlaying(
                             modifier = Modifier.size(32.dp)
                         )
                     }
-                    if (!remote || canNext) IconButton(enabled = canNext, onClick = { controller?.seekToNextMediaItem() }) {
-                        Icon(Icons.Rounded.SkipNext, "Next track", modifier = Modifier.size(34.dp), tint = SonoraInk)
+                    if (!remote || customRadio || canNext) IconButton(enabled = canNext, onClick = { controller?.seekToNextMediaItem() }) {
+                        Icon(Icons.Rounded.SkipNext, if (customRadio) "Next station" else "Next track", modifier = Modifier.size(34.dp),
+                            tint = if (canNext) SonoraInk else SonoraMuted.copy(alpha = .4f))
                     }
                 }
-                Row(
+                if (!customRadio) Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -969,7 +983,7 @@ private fun SonoraNowPlaying(
                         Spacer(Modifier.width(6.dp))
                         Text("Queue (${controller?.mediaItemCount ?: 0})", fontSize = 11.sp)
                     }
-                    if (remote) Text("Echo extension", color = MaterialTheme.colorScheme.primary)
+                    if (remote && !customRadio) Text("Echo extension", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

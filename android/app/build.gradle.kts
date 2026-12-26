@@ -12,8 +12,8 @@ android {
         applicationId = "org.sonora.android"
         minSdk = 29
         targetSdk = 35
-        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 2
-        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.1-native-echo"
+        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 3
+        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.2-radio"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -75,6 +75,7 @@ dependencies {
     implementation("dev.brahmkshatriya.echo:common:1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:5.1.0")
+    implementation("io.ktor:ktor-client-cio:3.1.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
 

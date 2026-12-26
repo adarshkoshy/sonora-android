@@ -33,7 +33,7 @@ private val tabs = listOf(
     "Home" to Icons.Rounded.Home,
     "Search" to Icons.Rounded.Search,
     "Library" to Icons.Rounded.LibraryMusic,
-    "Sessions" to Icons.Rounded.Groups,
+    "Radio" to Icons.Rounded.Radio,
     "Settings" to Icons.Rounded.Settings
 )
 
@@ -137,7 +137,8 @@ internal fun SonoraMiniCard(
                         },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SonoraArtwork(track.artworkUri, null, Modifier.size(48.dp), SonoraCorners.Standard)
+                    if (track.id < 0 && track.artworkUri == null) StationArt(Modifier.size(48.dp))
+                    else SonoraArtwork(track.artworkUri, null, Modifier.size(48.dp), SonoraCorners.Standard)
                     Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
                         Text(
                             track.title, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold,
@@ -163,7 +164,7 @@ internal fun SonoraMiniCard(
                 }
                 IconButton(
                     enabled = controller != null,
-                    onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
+                    onClick = { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } } }
                 ) {
                     Box(Modifier.size(40.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(

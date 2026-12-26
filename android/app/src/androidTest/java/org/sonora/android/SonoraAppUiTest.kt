@@ -32,7 +32,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Sleep timer").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
         compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Sessions").performClick()
+        compose.onNodeWithText("Sessions").performScrollTo().performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
         compose.onNodeWithText("Session hosting").assertIsDisplayed()
         compose.onNodeWithText("Requires a session service").assertIsDisplayed()
@@ -225,9 +225,12 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         captureScreenshot("echo", screenshotDirectory)
+        compose.onNodeWithText("Radio").performClick()
+        compose.onNodeWithText("Add station").assertIsDisplayed()
+        captureScreenshot("radio", screenshotDirectory)
 
-        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 8) {
-            "Expected eight UI screenshots in ${screenshotDirectory.absolutePath}"
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 9) {
+            "Expected nine UI screenshots in ${screenshotDirectory.absolutePath}"
         }
     }
 

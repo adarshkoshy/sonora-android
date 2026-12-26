@@ -25,6 +25,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.*
+import kotlinx.coroutines.guava.future
 import org.json.JSONArray
 import org.json.JSONObject
 import org.sonora.android.provider.NavidromeProviderRepository
@@ -32,6 +34,9 @@ import org.sonora.android.provider.ProviderPlaybackCommands
 import org.sonora.android.provider.ProviderDataSourceFactory
 
 class PlaybackService : MediaSessionService() {
+    private val radioSources = RadioSources()
+    private val radioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var radioRevision = 0
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -49,8 +54,11 @@ class PlaybackService : MediaSessionService() {
                 .add(SessionCommand(SleepTimerCommands.CANCEL, Bundle.EMPTY))
                 .add(SessionCommand(ProviderPlaybackCommands.PLAY_QUEUE, Bundle.EMPTY))
                 .build()
+            val available = if (controller.uid == applicationInfo.uid) {
+                commands.buildUpon().add(SessionCommand(RADIO_PLAY, Bundle.EMPTY)).build()
+            } else commands
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(commands)
+                .setAvailableSessionCommands(available)
                 .build()
         }
 
@@ -61,6 +69,45 @@ class PlaybackService : MediaSessionService() {
             args: Bundle
         ): com.google.common.util.concurrent.ListenableFuture<SessionResult> {
             return when (customCommand.customAction) {
+                RADIO_PLAY -> {
+                    if (controller.uid != applicationInfo.uid) {
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                    }
+                    val revision = ++radioRevision
+                    radioScope.future {
+                        val rows = withContext(Dispatchers.IO) {
+                            runCatching { RadioStore(applicationContext).read() }.getOrDefault(emptyList())
+                        }
+                        val current = session.player.currentMediaItem?.mediaId
+                        val refresh = args.getBoolean("refresh")
+                        val target = if (refresh) current else "radio:" + args.getString("id")
+                        val index = rows.indexOfFirst { it.mediaId == target }
+                        val audio = player
+                        if (revision != radioRevision || index < 0 || audio == null) {
+                            return@future SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE)
+                        }
+                        if (refresh) {
+                            val original = audio.currentMediaItem
+                            if (original?.localConfiguration?.uri?.toString() == rows[index].address &&
+                                original.mediaMetadata.title.toString() == rows[index].name) {
+                                // Preserve the live connection while other stations are edited.
+                                val oldIndex = audio.currentMediaItemIndex
+                                audio.removeMediaItems(oldIndex + 1, audio.mediaItemCount)
+                                audio.removeMediaItems(0, oldIndex)
+                                if (index > 0) audio.addMediaSources(0, rows.take(index).map(radioSources::source))
+                                if (index < rows.lastIndex) audio.addMediaSources(rows.drop(index + 1).map(radioSources::source))
+                                return@future SessionResult(SessionResult.RESULT_SUCCESS)
+                            }
+                        }
+                        val resume = !refresh || audio.playWhenReady
+                        audio.shuffleModeEnabled = false
+                        audio.repeatMode = Player.REPEAT_MODE_OFF
+                        audio.setMediaSources(rows.map(radioSources::source), index, C.TIME_UNSET)
+                        audio.playWhenReady = resume
+                        if (resume) audio.prepare()
+                        SessionResult(SessionResult.RESULT_SUCCESS)
+                    }
+                }
                 SleepTimerCommands.START -> {
                     val durationMs = args.getLong(SleepTimerCommands.KEY_DURATION_MS, -1L)
                     if (!SleepTimerPolicy.isValid(durationMs)) {
@@ -189,11 +236,13 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(savePlaybackState)
+        radioScope.cancel()
         sleepTimer.cancel()
         player?.let { exoPlayer ->
             persistPlayerState(exoPlayer)
             exoPlayer.release()
         }
+        radioSources.close()
         mediaSession?.release()
         player = null
         mediaSession = null

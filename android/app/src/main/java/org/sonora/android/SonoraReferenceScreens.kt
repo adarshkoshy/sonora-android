@@ -98,6 +98,7 @@ internal fun SonoraSettings(
     trackCount: Int,
     onOpenMornyeDownloads: () -> Unit = {},
     onOpenEcho: () -> Unit = {},
+    onSessions: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize()
@@ -134,6 +135,8 @@ internal fun SonoraSettings(
 
         SettingsSectionTitle("PLAYBACK & AUDIO")
         SettingsGroup {
+            SettingsInfoRow(Icons.Rounded.Groups, "Sessions", "Shared listening", "OPEN", onClick = onSessions)
+            SettingsDivider()
             SettingsInfoRow(Icons.Rounded.GraphicEq, "Equalizer", "Android equalizer integration is not implemented", "UNAVAILABLE")
             SettingsDivider()
             SettingsInfoRow(Icons.Rounded.HighQuality, "Audio quality", "Local files use their encoded source quality", "AUTOMATIC")

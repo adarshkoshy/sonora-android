@@ -19,6 +19,34 @@ Native Android companion application for Sonora. This project lives alongside th
 - Locally persisted favourites and playlists
 - Playlist creation, playback, adding tracks and deletion with a deletion confirmation
 
+## Custom radio stations
+
+Open **Radio** in the bottom dock, tap **Add station**, and enter a name and the
+station's direct HTTP or HTTPS audio URL. A website and an HTTPS logo URL are
+optional. Prefer HTTPS. HTTP sends the address and audio without encryption.
+The stream URL is saved locally, so avoid links that contain passwords or private tokens.
+
+Tap a saved station to listen. Use the mini-player or full player to pause,
+resume or move between stations. The station menu lets you copy the address,
+visit the website, edit the entry or remove it. This path uses the main Media3
+service and works without extensions, accounts or permission to read local audio.
+Sessions is now under Settings.
+
+Sonora follows the first stream in short PLS and M3U station listings and supports
+HLS URLs ending in .m3u8. It does not bulk-import or export station collections.
+The station list is stored in app-private storage outside Android backups and
+survives restarts and compatible updates. Uninstalling or clearing app data removes it.
+
+The opt-in tests below save two NOAA weather stations through the UI on a disposable
+emulator and verify playback across process restarts. They require the two public
+streams to be available.
+
+```sh
+adb shell am instrument -w -e radioLive true -e class org.sonora.android.RadioTest#saveWeatherStations org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am force-stop org.sonora.android
+adb shell am instrument -w -e radioLive true -e class org.sonora.android.RadioTest#playSavedWeatherStations org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ## Android extensions and playback
 
 Home and Settings both open the extension screens. The floating five-tab dock and
