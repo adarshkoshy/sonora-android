@@ -2,6 +2,10 @@ package org.sonora.android
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -9,7 +13,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -58,9 +61,10 @@ internal object SonoraSpacing {
     val Medium = 12.dp
     val Large = 16.dp
     val Section = 24.dp
-    val NavigationBarHeight = 68.dp
+    val NavigationBarHeight = 60.dp
+    val DockWidth = 560.dp
     val GlassChromeClearance = 88.dp
-    val GlassChromeClearanceWithPlayer = 156.dp
+    val GlassChromeClearanceWithPlayer = 168.dp
 }
 
 internal object SonoraCorners {
@@ -71,6 +75,8 @@ internal object SonoraCorners {
 
 private val SonoraColorScheme = darkColorScheme(
     primary = SonoraColors.Accent,
+    secondary = SonoraColors.Accent,
+    tertiary = SonoraColors.Accent,
     onPrimary = SonoraColors.Canvas,
     background = SonoraColors.Canvas,
     onBackground = SonoraColors.Ink,
@@ -96,23 +102,67 @@ private val SonoraTypography = Typography().let { base ->
     )
 }
 
-/** Draws a restrained perimeter stroke and the top-edge specular highlight. */
-internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modifier =
-    drawWithContent {
-        drawContent()
-        val radius = cornerRadius.toPx()
-        drawRoundRect(
-            color = SonoraGlassTokens.sonoraGlassStroke,
-            cornerRadius = CornerRadius(radius),
-            style = Stroke(width = SonoraGlassTokens.glassStrokeWidth.toPx())
+/** Draw inside the source so even an empty library casts colour into the dock. */
+@Composable
+internal fun Modifier.sonoraBackdrop(): Modifier {
+    val accent = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.tertiary
+    return drawWithCache {
+        val radius = size.minDimension.coerceAtLeast(1f)
+        val overhead = Brush.radialGradient(
+            listOf(accent.copy(alpha = .15f), accent.copy(alpha = 0f)),
+            center = Offset(size.width * .18f, 0f), radius = radius * .92f
         )
-        drawLine(
-            color = SonoraGlassTokens.sonoraGlassHighlight,
-            start = Offset(radius, SonoraGlassTokens.glassHighlightInset.toPx()),
-            end = Offset(size.width - radius, SonoraGlassTokens.glassHighlightInset.toPx()),
-            strokeWidth = SonoraGlassTokens.glassStrokeWidth.toPx()
+        val reflection = Brush.radialGradient(
+            listOf(secondary.copy(alpha = .12f), secondary.copy(alpha = 0f)),
+            center = Offset(size.width, size.height), radius = radius
         )
+        onDrawBehind {
+            drawRect(SonoraColors.Canvas)
+            drawRect(overhead)
+            drawRect(reflection)
+        }
     }
+}
+
+/** Inset the stroke by half its width so the highlight follows the clipped corners. */
+internal fun Modifier.glassBorder(cornerRadius: Dp = SonoraCorners.Large): Modifier =
+    drawWithCache {
+        val inset = SonoraGlassTokens.glassHighlightInset.toPx()
+        val radius = (cornerRadius.toPx() - inset).coerceAtLeast(0f)
+        val edge = Brush.linearGradient(
+            0f to Color.White.copy(alpha = .32f),
+            .32f to SonoraGlassTokens.sonoraGlassHighlight,
+            .68f to SonoraGlassTokens.sonoraGlassStroke,
+            1f to Color.White.copy(alpha = .18f),
+            end = Offset(size.width * .28f, size.height.coerceAtLeast(1f))
+        )
+        val sheen = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = .045f), Color.Transparent),
+            endY = size.height.coerceAtLeast(1f)
+        )
+        onDrawWithContent {
+            drawRoundRect(sheen, cornerRadius = CornerRadius(radius))
+            drawContent()
+            if (size.minDimension > 2 * inset) {
+                drawRoundRect(
+                    brush = edge,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                    cornerRadius = CornerRadius(radius),
+                    style = Stroke(width = SonoraGlassTokens.glassStrokeWidth.toPx())
+                )
+            }
+        }
+    }
+
+/** Inside a haze source, use its own ambient tint without sampling the source recursively. */
+@Composable
+internal fun Modifier.sonoraInsetPanel(radius: Dp = SonoraCorners.Large): Modifier {
+    val base = MaterialTheme.colorScheme.primary.copy(alpha = .035f)
+        .compositeOver(SonoraGlassTokens.sonoraGlassFillStrong)
+    return clip(RoundedCornerShape(radius)).background(base).glassBorder(radius)
+}
 
 /** Source-backed frosted material with a deterministic dark fallback tint. */
 @Composable
@@ -127,7 +177,7 @@ internal fun Modifier.sonoraGlassSurface(
     .hazeEffect(
         state = hazeState,
         style = HazeStyle(
-            backgroundColor = Color.Transparent,
+            backgroundColor = SonoraColors.Canvas,
             tints = listOf(
                 HazeTint(fill),
                 HazeTint(MaterialTheme.colorScheme.primary.copy(alpha = SonoraGlassTokens.glassAccentTintAlpha))

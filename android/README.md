@@ -19,11 +19,34 @@ Native Android companion application for Sonora. This project lives alongside th
 - Locally persisted favourites and playlists
 - Playlist creation, playback, adding tracks and deletion with a deletion confirmation
 
+## Android extensions and playback
+
+Home and Settings both open the extension screens. The floating five-tab dock and
+mini-player use the Android 12+ system palette with a neutral fallback on Android
+10 and 11. Swipe the mini-player left or right to skip tracks. Tap the artwork or
+track title for the full player.
+
+- **Mornye** imports trusted download-provider packages using the system document
+  picker. Select the provider and one of its advertised qualities, then enter its
+  source track ID. Format availability depends on the provider. This screen does
+  not provide Mornye metadata search or lyrics.
+- **Echo** connects to the legacy Android Echo or Echo Nightly MediaLibraryService.
+  Install and configure music extensions in Echo. Open Echo in Sonora, select an
+  extension and browse its home, library or search folders. The first page of each
+  folder is supported. Echo resolves the selected queue and plays it through its own
+  session. Sonora controls that session until a local track is selected. Sonora
+  does not load Echo APKs into its process. The Compose Multiplatform rewrite is
+  outside this integration.
+
 ## Build
 
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. Sync Gradle and run the app on Android 10 or newer.
 
-From a machine with Gradle 8.9 and Android SDK 35 installed:
+The native bridge task also needs Bash, Rust with rustup, Clang, CMake and
+Android NDK 27.2.12479018. Set ANDROID_NDK_HOME to the NDK directory. The
+[Android workflow](../.github/workflows/android.yml) documents the Linux setup.
+
+With Gradle 8.9 and Android SDK 35 installed, run
 
 ```sh
 cd android

@@ -39,6 +39,16 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun echoCanReturnToSettingsWithoutAHost() {
+        compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
+        compose.onNodeWithText("Music from Echo").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back from Echo").performClick()
+        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+    }
+
+    @Test
     fun settingsOpensMornyeProviderAndDownloadControls() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Settings").performClick()
@@ -67,6 +77,11 @@ class SonoraAppUiTest {
 
     @Test
     fun homeShortcutsOpenTheirMatchingLibrarySections() {
+        // Remove only the fixture left by an earlier instrumentation run.
+        val prefs = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("sonora_library", Context.MODE_PRIVATE)
+        val names = prefs.getStringSet("playlist_names", emptySet()).orEmpty()
+        prefs.edit().putStringSet("playlist_names", names - "Instrumentation UI Test").apply()
         compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
 
         compose.onNodeWithText("Favourites").performClick()
@@ -182,6 +197,8 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
         compose.onAllNodesWithText("Sonora UI Fixture")[1].performClick()
+        compose.onNodeWithContentDescription("Playback progress").assertIsDisplayed()
+        captureScreenshot("mini-player", screenshotDirectory)
         compose.onNodeWithContentDescription("Open now playing").performClick()
         compose.onNodeWithText("NOW PLAYING").assertIsDisplayed()
         captureScreenshot("now-playing", screenshotDirectory)
@@ -204,8 +221,13 @@ class SonoraAppUiTest {
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
         captureScreenshot("mornye-downloads", screenshotDirectory)
 
-        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 6) {
-            "Expected six UI screenshots in ${screenshotDirectory.absolutePath}"
+        compose.onNodeWithContentDescription("Back to settings").performClick()
+        compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
+        compose.onNodeWithText("Music from Echo").assertIsDisplayed()
+        captureScreenshot("echo", screenshotDirectory)
+
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 8) {
+            "Expected eight UI screenshots in ${screenshotDirectory.absolutePath}"
         }
     }
 

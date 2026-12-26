@@ -1,6 +1,5 @@
 package org.sonora.android
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,22 +47,19 @@ internal fun SonoraSessions() {
     Column(
         Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+            .padding(horizontal = 22.dp, vertical = 8.dp)
+            .padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         SonoraPageHeader("Listen together", "Sessions")
-        Surface(
-            color = SonoraColors.Panel,
-            shape = RoundedCornerShape(SonoraCorners.Large),
-            border = BorderStroke(1.dp, SonoraColors.Line)
-        ) {
+        Box(Modifier.sonoraInsetPanel()) {
             Column(
                 Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
-                    Modifier.size(68.dp).background(SonoraColors.Raised, CircleShape),
+                    Modifier.size(68.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = .12f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
@@ -91,7 +88,7 @@ internal fun SonoraSessions() {
 private fun SessionStatusRow(title: String, status: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Text(status, color = SonoraColors.Muted, fontSize = 11.sp)
+        Text(status, Modifier.weight(1f), color = SonoraColors.Muted, fontSize = 12.sp)
     }
 }
 
@@ -100,6 +97,7 @@ internal fun SonoraSettings(
     hasPermission: Boolean,
     trackCount: Int,
     onOpenMornyeDownloads: () -> Unit = {},
+    onOpenEcho: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize()
@@ -107,7 +105,7 @@ internal fun SonoraSettings(
             .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SonoraPageHeader("Make it yours", "Settings")
+        SonoraPageHeader("Make it yours", "Settings", uppercaseEyebrow = false)
         SettingsSectionTitle("LIBRARY & SOURCES")
         SettingsGroup {
             SettingsInfoRow(
@@ -118,16 +116,17 @@ internal fun SonoraSettings(
             )
             SettingsDivider()
             SettingsInfoRow(
-                Icons.Rounded.CloudOff,
-                "Streaming providers",
-                "Navidrome and other accounts are not connected in this build",
-                "NOT CONNECTED"
+                Icons.Rounded.Extension,
+                "Echo extensions",
+                "Browse installed music extensions",
+                "OPEN",
+                onClick = onOpenEcho,
             )
             SettingsDivider()
             SettingsInfoRow(
                 Icons.Rounded.CloudDownload,
                 "Mornye downloads",
-                "Install download extensions, choose advertised formats and manage downloads",
+                "Install providers and manage downloads",
                 "OPEN",
                 onClick = onOpenMornyeDownloads,
             )
@@ -151,10 +150,10 @@ internal fun SonoraSettings(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).background(SonoraColors.Raised, RoundedCornerShape(12.dp)),
+                    Modifier.size(38.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Accent color", fontWeight = FontWeight.Medium, fontSize = 14.sp)
@@ -185,7 +184,7 @@ internal fun SonoraSettings(
             "Unavailable items are informational only. They will become interactive when their Android services are integrated.",
             color = SonoraColors.Muted,
             fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = SonoraSpacing.GlassChromeClearance)
+            modifier = Modifier.padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer)
         )
     }
 }
@@ -203,11 +202,7 @@ private fun SettingsSectionTitle(title: String) {
 
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
-    Surface(
-        color = SonoraColors.Panel,
-        shape = RoundedCornerShape(SonoraCorners.Standard),
-        border = BorderStroke(1.dp, SonoraColors.Line)
-    ) {
+    Box(Modifier.sonoraInsetPanel()) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -231,26 +226,31 @@ private fun SettingsInfoRow(
     onClick: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(38.dp).background(SonoraColors.Raised, RoundedCornerShape(11.dp)),
+            Modifier.size(38.dp).background(
+                if (onClick != null) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else SonoraColors.Raised,
+                RoundedCornerShape(SonoraCorners.Standard)
+            ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = SonoraColors.Muted, modifier = Modifier.size(19.dp))
+            Icon(icon, null, tint = if (onClick != null) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
+                modifier = Modifier.size(20.dp))
         }
         Column(
             Modifier.weight(1f).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(title, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = SonoraColors.Ink)
-            Text(detail, color = SonoraColors.Muted, fontSize = 11.sp)
+            Text(title, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = SonoraColors.Ink)
+            Text(detail, color = SonoraColors.Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Text(
             status,
-            color = SonoraColors.Muted,
-            fontSize = 9.sp,
+            color = if (onClick != null) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
+            fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.45.sp
         )
@@ -258,41 +258,22 @@ private fun SettingsInfoRow(
 }
 
 @Composable
-internal fun SonoraProviderQuickStatus(hasPermission: Boolean, trackCount: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("CONNECTED SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProviderQuickCard("Local files", if (hasPermission) "$trackCount tracks" else "Permission needed", hasPermission, Modifier.weight(1f))
-            ProviderQuickCard("Navidrome", "Not connected", false, Modifier.weight(1f))
-        }
-        Text(
-            "Remote libraries will appear here when provider account support is connected.",
-            color = SonoraColors.Muted,
-            fontSize = 10.sp
-        )
-    }
-}
-
-@Composable
-private fun ProviderQuickCard(title: String, detail: String, available: Boolean, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        color = SonoraColors.Panel,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, SonoraColors.Line)
+internal fun SourceShortcut(
+    modifier: Modifier,
+    title: String,
+    action: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier.sonoraInsetPanel().clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    if (available) Icons.Rounded.FolderOpen else Icons.Rounded.CloudOff,
-                    contentDescription = null,
-                    tint = if (available) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(title, color = SonoraColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-            Text(detail, color = if (available) MaterialTheme.colorScheme.primary else SonoraColors.Muted, fontSize = 10.sp, maxLines = 1)
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(action, color = SonoraColors.Ink.copy(alpha = .74f), fontSize = 12.sp)
         }
     }
 }

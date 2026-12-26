@@ -27,10 +27,10 @@ class MornyeProviderCatalogViewModel : ViewModel() {
     private val mutableState = MutableStateFlow(MornyeProviderCatalogState())
     val state: StateFlow<MornyeProviderCatalogState> = mutableState.asStateFlow()
 
-    fun refresh(context: Context) {
+    fun refresh(context: Context, message: String? = null) {
         val appContext = context.applicationContext
         viewModelScope.launch {
-            mutableState.value = mutableState.value.copy(loading = true, error = null, message = null)
+            mutableState.value = mutableState.value.copy(loading = true, error = null, message = message)
             var owner: MornyeRuntimeOwner? = null
             try {
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
@@ -66,7 +66,8 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     if (!directory.exists() && !directory.mkdirs()) {
                         throw IOException("Could not create extension import directory")
                     }
-                    val destination = File(directory, "extension-${UUID.randomUUID()}.mext")
+                    val destination = File(directory, "extension-${UUID.randomUUID()}.mornye-ext")
+                    stagedPackage = destination
                     val input = appContext.contentResolver.openInputStream(uri)
                         ?: throw IOException("Could not open selected extension package")
                     input.use { source ->
@@ -88,18 +89,16 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     if (destination.length() == 0L) throw IOException("Selected extension package is empty")
                     destination
                 }
-                stagedPackage = packageFile
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
                 val activeOwner = MornyeRuntimeOwner.create(appContext, version)
                 owner = activeOwner
-                val installedId = activeOwner.installPackage(packageFile.absolutePath)
+                val info = org.json.JSONObject(activeOwner.installPackage(packageFile.absolutePath))
+                val installedId = info.getString("id")
                 withContext(Dispatchers.IO) { activeOwner.close() }
                 owner = null
-                mutableState.value = mutableState.value.copy(
-                    installing = false,
-                    message = "Installed extension: ${installedId.ifBlank { "package accepted" }}",
-                )
-                refresh(appContext)
+                mutableState.value = mutableState.value.copy(installing = false)
+                refresh(appContext, if (info.optBoolean("enabled")) "Installed $installedId"
+                    else "Installed $installedId, but it is disabled.")
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     installing = false,
