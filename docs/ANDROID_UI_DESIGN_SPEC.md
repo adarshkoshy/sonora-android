@@ -180,3 +180,53 @@ The product owner has approved the supplied six-screen reference as the Android 
 - **Queue:** current item, reorder/remove/clear behavior connected to Media3.
 
 The implementation is staged. A visible section is not considered functional parity until its data source, operations, persistence, tests and device QA are complete.
+
+## Mobile UI quality addendum (2026-12-24)
+
+The external `ceorkm/mobile-app-ui-design` guide is adopted as a quality checklist, not as a replacement design system or implementation dependency. Its React/Tailwind examples are not applicable to this native Compose app.
+
+### Sonora-specific application
+- Preserve the approved Liquid Glass material boundary: blur/translucency belongs to navigation and playback chrome; dense library content remains opaque and readable.
+- Keep the 4/8 dp spacing rhythm. Prefer 8, 12, 16, 24 and 32 dp relationships; use 24 dp page gutters and card padding where the layout supports it.
+- Keep a restrained type scale and use size, weight and opacity for hierarchy rather than adding competing accent colours or decorative gradients.
+- Keep primary playback and navigation actions reachable in the lower thumb zone, with minimum 48 dp interactive targets and independently clickable row actions.
+- Search must never imply remote coverage while it is local-only. Empty and unavailable states should explain the current capability and the next useful action without suggesting a feature is connected.
+- Provide distinct loading, permission-denied, empty, populated and error states; do not fabricate content or status.
+- Reserve expressive motion for meaningful transitions and completed user actions. Avoid constant decorative animation.
+- Treat Now Playing and the transition into playback as the primary emotional moment: artwork, track identity and transport controls should remain the visual focus, while the final state after actions should provide clear feedback.
+
+### Implementation checks
+- Check each destination at compact and large widths, with large font scaling and the keyboard visible.
+- Check 48 dp touch targets, TalkBack labels/order, contrast on glass, truncation/wrapping and bottom-chrome clearance.
+- Keep the same interaction logic and component geometry across Home, Search, Library, Sessions and Settings. Do not introduce per-screen visual languages.
+- The external guide's recommendations are applied only where they do not conflict with Android platform conventions, accessibility, current product capabilities or this approved Sonora specification.
+
+## UI Skills engineering checklist (2026-12-24)
+
+Reviewed `ibelick/ui-skills` and selected its `baseline-ui`, `fixing-accessibility`, and `fixing-motion-performance` guidance. These are agent workflow/checklist skills, not Android UI libraries. Their Tailwind, React, DOM, ARIA and CSS prescriptions are not copied into this Kotlin/Compose project; use the equivalent native Android/Compose APIs.
+
+### Baseline and visual craft
+- Use existing Sonora theme tokens and component primitives before introducing new values or one-off surfaces.
+- Keep one wallpaper-derived accent per view; avoid competing accent colours, glow, decorative gradients and unnecessary shadow layers.
+- Preserve the established typography hierarchy, spacing rhythm and opaque-content / Liquid Glass-chrome boundary.
+- Empty states must communicate the actual state and expose one useful next action when one exists. Do not add fake actions for unavailable capabilities.
+- Use sentence-case labels, deliberate truncation/wrapping and tabular numerals for time/duration values.
+
+### Compose accessibility translation
+- Every icon-only action must have a meaningful Compose content description; decorative icons should use null descriptions.
+- Prefer native Material 3 controls and semantics. Do not add redundant semantics or custom focus/keyboard behavior when Compose already provides it.
+- Maintain 48 dp minimum touch targets, including queue reorder controls; keep independently actionable row controls separate from row playback.
+- Dialogs and menus must support platform Back/Escape dismissal, sensible focus behavior and restoration through their native Compose primitives.
+- Verify TalkBack names, selected/current state, disabled state, progress/seek semantics, contrast on glass, font scaling and keyboard visibility.
+
+### Motion and rendering performance
+- Do not add animation unless it communicates navigation, state change or action feedback.
+- Prefer Compose animation of alpha/scale/translation over continuously animating size, position or other layout-affecting values.
+- Never continuously animate large blur surfaces or the Haze blur radius. Keep backdrop blur static while content scrolls behind the chrome.
+- Avoid unbounded animation loops and off-screen animation work; honor Android animator duration scale and reduced-motion expectations.
+- Keep transitions within the approved 150–220 ms range and avoid animating large artwork or full-screen surfaces without a clear product reason.
+
+### Review scope
+- Apply the smallest targeted correction first; do not migrate UI or animation libraries to satisfy a web-specific skill.
+- Validate on API 29 and API 35, compact and large layouts, and with TalkBack / large font scale. Record any check that cannot be automated as outstanding rather than claiming it passed.
+- Source: https://github.com/ibelick/ui-skills (MIT); relevant skill content is published at https://github.com/ibelick/skills.

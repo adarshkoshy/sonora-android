@@ -42,9 +42,15 @@ object ProviderPlaybackCommands {
     fun encode(entries: List<QueueEntry>): String {
         require(entries.isNotEmpty()) { "Provider queue cannot be empty" }
         require(entries.size <= MAX_QUEUE_SIZE) { "Provider queue is too large" }
-        return JSONArray().apply {
+        val json = JSONArray().apply {
             entries.forEach { entry ->
                 require(entry.accountId.isNotBlank() && entry.songId.isNotBlank())
+                requireFieldSize("accountId", entry.accountId, MAX_ACCOUNT_ID_BYTES)
+                requireFieldSize("songId", entry.songId, MAX_SONG_ID_BYTES)
+                requireFieldSize("title", entry.title, MAX_TITLE_BYTES)
+                requireFieldSize("artist", entry.artist.orEmpty(), MAX_ARTIST_BYTES)
+                requireFieldSize("album", entry.album.orEmpty(), MAX_ALBUM_BYTES)
+                requireFieldSize("coverArtId", entry.coverArtId.orEmpty(), MAX_COVER_ART_ID_BYTES)
                 put(JSONObject().apply {
                     put("account", entry.accountId)
                     put("song", entry.songId)
@@ -55,9 +61,12 @@ object ProviderPlaybackCommands {
                 })
             }
         }.toString()
+        requireUtf8Size("Provider queue payload", json, MAX_QUEUE_JSON_BYTES)
+        return json
     }
 
     fun decode(json: String): List<QueueEntry> {
+        requireUtf8Size("Provider queue payload", json, MAX_QUEUE_JSON_BYTES)
         val array = JSONArray(json)
         require(array.length() in 1..MAX_QUEUE_SIZE) { "Invalid provider queue size" }
         return buildList {
@@ -65,15 +74,18 @@ object ProviderPlaybackCommands {
                 val item = array.getJSONObject(index)
                 val account = item.getString("account")
                 val song = item.getString("song")
+                val title = item.optString("title").takeIf(String::isNotBlank) ?: "Unknown title"
+                val artist = item.optString("artist").takeIf(String::isNotBlank)
+                val album = item.optString("album").takeIf(String::isNotBlank)
+                val coverArt = item.optString("coverArt").takeIf(String::isNotBlank)
                 require(account.isNotBlank() && song.isNotBlank())
-                add(QueueEntry(
-                    accountId = account,
-                    songId = song,
-                    title = item.optString("title").takeIf(String::isNotBlank) ?: "Unknown title",
-                    artist = item.optString("artist").takeIf(String::isNotBlank),
-                    album = item.optString("album").takeIf(String::isNotBlank),
-                    coverArtId = item.optString("coverArt").takeIf(String::isNotBlank)
-                ))
+                requireFieldSize("accountId", account, MAX_ACCOUNT_ID_BYTES)
+                requireFieldSize("songId", song, MAX_SONG_ID_BYTES)
+                requireFieldSize("title", title, MAX_TITLE_BYTES)
+                requireFieldSize("artist", artist.orEmpty(), MAX_ARTIST_BYTES)
+                requireFieldSize("album", album.orEmpty(), MAX_ALBUM_BYTES)
+                requireFieldSize("coverArtId", coverArt.orEmpty(), MAX_COVER_ART_ID_BYTES)
+                add(QueueEntry(account, song, title, artist, album, coverArt))
             }
         }
     }
@@ -106,5 +118,24 @@ object ProviderPlaybackCommands {
         return controller.sendCustomCommand(SessionCommand(PLAY_QUEUE, Bundle.EMPTY), args)
     }
 
+    private fun requireFieldSize(name: String, value: String, maxBytes: Int) {
+        require(value.length <= maxBytes && value.toByteArray(Charsets.UTF_8).size <= maxBytes) {
+            "Provider queue $name is too large"
+        }
+    }
+
+    private fun requireUtf8Size(name: String, value: String, maxBytes: Int) {
+        require(value.length <= maxBytes && value.toByteArray(Charsets.UTF_8).size <= maxBytes) {
+            "$name exceeds $maxBytes UTF-8 bytes"
+        }
+    }
+
     const val MAX_QUEUE_SIZE = 500
+    const val MAX_QUEUE_JSON_BYTES = 128 * 1024
+    const val MAX_ACCOUNT_ID_BYTES = 512
+    const val MAX_SONG_ID_BYTES = 512
+    const val MAX_TITLE_BYTES = 4096
+    const val MAX_ARTIST_BYTES = 2048
+    const val MAX_ALBUM_BYTES = 2048
+    const val MAX_COVER_ART_ID_BYTES = 512
 }

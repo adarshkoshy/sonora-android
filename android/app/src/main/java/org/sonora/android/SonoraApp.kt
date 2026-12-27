@@ -267,6 +267,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             playlists = playlistNames,
                             activePlaylist = activePlaylist,
                             playlistRevision = playlistRevision,
+                            refreshPlaylist = { playlistRevision++ },
                             onOpenPlaylist = { activePlaylist = it },
                             onCreatePlaylist = { createPlaylist = true },
                             onDeletePlaylist = { name ->
@@ -573,6 +574,7 @@ private fun SonoraLibrary(
     playlists: Set<String>,
     activePlaylist: String?,
     playlistRevision: Int,
+    refreshPlaylist: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onDeletePlaylist: (String) -> Unit,
@@ -622,6 +624,7 @@ private fun SonoraLibrary(
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onDeletePlaylist(activePlaylist) }) { Text("Delete", color = SonoraMuted) }
             }
+            key(activePlaylist) { PlaylistFiles(activePlaylist, tracks, refreshPlaylist) }
             if (playlistTracks.isEmpty()) {
                 SonoraEmptyState("This playlist is empty", "Add tracks from the song menu.", Icons.Rounded.QueueMusic)
             } else {
@@ -991,6 +994,7 @@ private fun SonoraNowPlaying(
                         )
                     }
                     IconButton({ openOutput(context) }) { Icon(Icons.Rounded.PhoneAndroid, "Audio output", tint = white) }
+                    if (!remote) key(track.id) { LocalLyricsButton(track.id, position) }
                     if (!remote) IconButton(onQueue) { Icon(Icons.Rounded.FormatListBulleted, "Open queue", tint = white) }
                 }
                 Text(when {
