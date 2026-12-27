@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -99,6 +100,7 @@ internal fun SonoraSettings(
     onOpenMornyeDownloads: () -> Unit = {},
     onOpenEcho: () -> Unit = {},
     onSessions: () -> Unit = {},
+    onAccount: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize()
@@ -107,6 +109,9 @@ internal fun SonoraSettings(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         SonoraPageHeader("Make it yours", "Settings", uppercaseEyebrow = false)
+        if (BuildConfig.SONORA_API_BASE_URL.isNotEmpty()) {
+            SettingsInfoRow(Icons.Rounded.Person, "Account", "Sign in or manage connected devices", "OPEN", onClick = onAccount)
+        }
         SettingsSectionTitle("LIBRARY & SOURCES")
         SettingsGroup {
             SettingsInfoRow(
