@@ -110,6 +110,9 @@ impl ServerCertVerifier for Roots {
 
 /// Builds the shared setup with the crypto provider the app installed, or ring when none is.
 fn config() -> Option<ClientConfig> {
+    // Ring remains the explicitly selected fallback when the process has not installed a provider.
+    // rustls deprecates this constructor only to note its lack of post-quantum algorithms.
+    #[allow(deprecated)]
     let provider = CryptoProvider::get_default()
         .cloned()
         .unwrap_or_else(|| Arc::new(rustls::crypto::ring::default_provider()));

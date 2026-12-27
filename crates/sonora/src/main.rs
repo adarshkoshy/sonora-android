@@ -111,6 +111,9 @@ fn main() -> ExitCode {
     // reqwest is built without a crypto provider, so a client built before this line panics.
     // Every client uses ring from here on. A second install only means another crate got there
     // first.
+    // The pinned ring provider API is deprecated in newer rustls releases, but remains
+    // the provider required by this build's reqwest configuration.
+    #[allow(deprecated)]
     rustls::crypto::ring::default_provider()
         .install_default()
         .ok();

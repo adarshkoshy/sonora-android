@@ -3513,6 +3513,7 @@ mod tests {
             }
         }
 
+        #[allow(deprecated)]
         fn client(&self) -> AppleClient {
             rustls::crypto::ring::default_provider()
                 .install_default()

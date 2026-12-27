@@ -1,0 +1,16 @@
+{
+  "name": "sonora-multistack",
+  "private": true,
+  "workspaces": [
+    "packages/contracts",
+    "packages/react-bridge",
+    "services/sonora-api"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace @sonora/sonora-api",
+    "start:api": "npm run start --workspace @sonora/sonora-api"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

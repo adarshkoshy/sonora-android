@@ -48,9 +48,9 @@ fn providers() -> Vec<Arc<dyn LyricsProvider>> {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<()> {
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .ok();
+    // Keep Ring as the explicit fallback for this diagnostic example.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
 
     let sample: usize = std::env::var("SAMPLE")
         .ok()

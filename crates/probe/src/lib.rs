@@ -4,4 +4,5 @@
 //! one place that names every provider at once outside `sonora`.
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod live;
