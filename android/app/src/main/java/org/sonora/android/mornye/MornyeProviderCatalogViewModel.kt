@@ -1,6 +1,10 @@
 package org.sonora.android.mornye
 
 import android.content.Context
+import org.sonora.android.MornyePermissionPolicy
+import org.sonora.android.MornyePermissionReview
+import kotlinx.coroutines.CompletableDeferred
+import java.util.zip.ZipInputStream
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,7 +58,15 @@ class MornyeProviderCatalogViewModel : ViewModel() {
         }
     }
 
-    fun installPackage(context: Context, uri: Uri, expectedHash: String = "") {
+    private val pending = MutableStateFlow<Pair<String, MornyePermissionReview>?>(null)
+    internal val review = pending.asStateFlow()
+    private var answer: CompletableDeferred<Boolean>? = null
+
+    internal fun respond(accepted: Boolean) {
+        answer?.complete(accepted)
+    }
+
+    fun installPackage(context: Context, uri: Uri, expectedHash: String = "", expectedId: String = "") {
         if (state.value.installing) return
         val appContext = context.applicationContext
         viewModelScope.launch {
@@ -70,6 +82,7 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     val destination = File(directory, "extension-${UUID.randomUUID()}.mornye-ext")
                     stagedPackage = destination
                     val input = if (uri.scheme == "https") {
+                        require(expectedHash.matches(Regex("[0-9a-f]{64}"))) { "A package checksum is required." }
                         val response = org.sonora.android.repoHttp.newCall(
                             okhttp3.Request.Builder().url(uri.toString()).build()
                         ).execute()
@@ -103,11 +116,23 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     if (destination.length() == 0L) throw IOException("Selected extension package is empty")
                     destination
                 }
+                val (id, permissions) = withContext(Dispatchers.IO) { inspectPackage(packageFile, expectedId) }
+                val decision = CompletableDeferred<Boolean>()
+                answer = decision
+                pending.value = id to permissions
+                val accepted = decision.await()
+                pending.value = null
+                if (!accepted || permissions.unsupported.isNotEmpty()) {
+                    mutableState.value = mutableState.value.copy(installing = false, message = "Installation cancelled")
+                    return@launch
+                }
                 val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
                 val activeOwner = MornyeRuntimeOwner.create(appContext, version)
                 owner = activeOwner
                 val info = org.json.JSONObject(activeOwner.installPackage(packageFile.absolutePath))
                 val installedId = info.getString("id")
+                MornyePermissionPolicy.replaceGrants(appContext, installedId, permissions,
+                    permissions.requests.associate { it.id to true })
                 withContext(Dispatchers.IO) { activeOwner.close() }
                 owner = null
                 mutableState.value = mutableState.value.copy(installing = false)
@@ -125,6 +150,41 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    internal fun inspectPackage(file: File, expectedId: String): Pair<String, MornyePermissionReview> {
+        var manifest: org.json.JSONObject? = null
+        var size = 0L
+        val paths = mutableSetOf<String>()
+        ZipInputStream(file.inputStream().buffered()).use { zip ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val path = entry.name
+                require(paths.size < 4096 && paths.add(path) && !path.startsWith("/") &&
+                    !path.contains('\\') && ".." !in path.split('/') && ':' !in path) { "Unsafe archive path" }
+                val isManifest = path.substringAfterLast('/') == "manifest.json"
+                val bytes = if (isManifest) java.io.ByteArrayOutputStream() else null
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    size += count
+                    require(size <= MAX_PACKAGE_BYTES) { "Expanded package exceeds 100 MB" }
+                    if (bytes != null) {
+                        require(bytes.size() + count <= 65536) { "Manifest too large" }
+                        bytes.write(buffer, 0, count)
+                    }
+                }
+                if (bytes != null) {
+                    require(manifest == null) { "Multiple manifests" }
+                    manifest = org.json.JSONObject(bytes.toString("UTF-8"))
+                }
+            }
+        }
+        val json = requireNotNull(manifest) { "Missing manifest" }
+        val id = json.optString("name").ifBlank { json.optString("id") }
+        require(id.isNotBlank() && (expectedId.isBlank() || expectedId == id)) { "Extension identity mismatch" }
+        return id to MornyePermissionPolicy.parseManifest(json)
     }
 
     companion object {
