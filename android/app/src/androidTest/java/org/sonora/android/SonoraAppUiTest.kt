@@ -33,14 +33,17 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Repository URL").performTextInput("http://invalid")
-        compose.onNodeWithText("Add Repository").performClick()
+        compose.onNodeWithText("Add Repository").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(5000) {
             compose.onAllNodesWithText("Couldn’t load repository", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Echo").performClick()
-        compose.onNodeWithText("Music from Echo").assertIsDisplayed()
+        compose.onNodeWithText("Echo").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithText("Music from Echo").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
-        compose.onNodeWithText("Mornye").performClick()
+        compose.onNodeWithText("Mornye").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertExists()
     }
 

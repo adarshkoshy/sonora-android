@@ -17,8 +17,8 @@ android {
         buildConfigField("String", "SONORA_API_BASE_URL", "\"$endpoint\"")
         minSdk = 29
         targetSdk = 35
-        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 5
-        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.4-repo"
+        versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 6
+        versionName = providers.gradleProperty("sonoraVersionName").orNull ?: "0.1.5-rc1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

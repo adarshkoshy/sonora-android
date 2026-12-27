@@ -150,6 +150,7 @@ internal fun RepoPage(
     val context = LocalContext.current
     var url by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<RepoEntry?>(null) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val busy = catalog.installing || echoState.installing || state.loading
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp).imePadding()) {
         IndexHeader("Extension Repo", switch)
@@ -169,7 +170,7 @@ internal fun RepoPage(
                             unfocusedContainerColor = LocalContentColor.current.copy(.085f),
                             unfocusedBorderColor = LocalContentColor.current.copy(.15f)))
                     Spacer(Modifier.height(16.dp))
-                    Button({ repos.add(url) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
+                    Button({ focus.clearFocus(); repos.add(url) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
                         shape = RoundedCornerShape(13.dp)) {
                         Icon(Icons.Rounded.Add, null)
                         Text("Add Repository", fontWeight = FontWeight.SemiBold)
