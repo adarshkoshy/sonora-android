@@ -338,6 +338,28 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
             }
         }
 
+        val catalog: org.sonora.android.mornye.MornyeProviderCatalogViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+        val review by catalog.review.collectAsStateWithLifecycle()
+        review?.let { (id, permissions) ->
+            val blocked = permissions.unsupported.isNotEmpty()
+            AlertDialog(onDismissRequest = { catalog.respond(false) },
+                title = { Text("Review " + id) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(if (blocked) "Installation blocked by unsupported permissions."
+                            else "Only install extensions you trust. The native runtime handles these requests.")
+                        if (permissions.requests.isEmpty()) Text("No permissions declared.")
+                        permissions.requests.forEach { request ->
+                            Text(request.id, fontWeight = FontWeight.Bold)
+                            request.description?.let { Text(it) }
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (!blocked) TextButton({ catalog.respond(true) }) { Text("Allow and install") }
+                },
+                dismissButton = { TextButton({ catalog.respond(false) }) { Text("Cancel") } })
+        }
         if (switching) EchoChooser(echoState, { switching = false }) { pkg ->
             switching = false
             if (destination != SonoraDestination.Echo) openSource(SonoraDestination.Echo)

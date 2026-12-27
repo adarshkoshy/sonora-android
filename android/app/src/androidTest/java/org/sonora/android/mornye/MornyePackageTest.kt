@@ -36,6 +36,9 @@ class MornyePackageTest {
                     zip.closeEntry()
                 }
             }
+            val inspector = MornyeProviderCatalogViewModel()
+            assertEquals(id, inspector.inspectPackage(archive, id).first)
+            assertThrows(IllegalArgumentException::class.java) { inspector.inspectPackage(archive, "wrong-id") }
             val first = bridge()
             try {
                 assertEquals(id, JSONObject(first.installPackage(archive.path)).getString("id"))

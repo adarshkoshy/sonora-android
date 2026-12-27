@@ -198,6 +198,7 @@ internal fun RepoPage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.name, Modifier.weight(1f))
                         if (entry.echo?.file(context)?.isFile == true) TextButton(switch) { Text("Open Echo") }
+                        else if (entry.digest.isBlank()) Text("Missing checksum")
                         else OutlinedButton({ pending = entry }, enabled = !busy) {
                             Text(if (entry.echo != null) "Install Echo" else "Install Mornye")
                         }
@@ -213,7 +214,7 @@ internal fun RepoPage(
             confirmButton = { TextButton({
                 pending = null
                 if (entry.echo != null) echo.install(entry.echo)
-                else mornye.installPackage(context, Uri.parse(entry.url), entry.digest)
+                else mornye.installPackage(context, Uri.parse(entry.url), entry.digest, entry.identifier)
             }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
     }
 }

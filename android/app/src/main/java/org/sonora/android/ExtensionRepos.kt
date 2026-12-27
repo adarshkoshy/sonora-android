@@ -12,7 +12,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import org.sonora.android.echo.EchoPackage
 
-internal data class RepoEntry(val name: String, val url: String, val digest: String, val echo: EchoPackage?)
+internal data class RepoEntry(val name: String, val url: String, val digest: String, val echo: EchoPackage?, val identifier: String = "")
 internal data class RepoState(
     val sources: Map<String, List<RepoEntry>> = emptyMap(),
     val loading: Boolean = false,
@@ -32,12 +32,12 @@ internal fun readIndex(url: String, json: String): List<RepoEntry> {
         val link = base.resolve(path)?.takeIf { it.isHttps } ?: return@mapNotNull null
         val echo = EchoPackage.entries.find { it.url == link.toString() }
         if (echo == null && link.encodedPath.endsWith(".eapk", true)) return@mapNotNull null
-        val hash = sequenceOf("sha256", "checksum_sha256", "checksumSha256")
+        val hash = sequenceOf("sha256", "checksum_sha256", "checksumSha256", "checksum")
             .map { item.optString(it).trim().lowercase().removePrefix("sha256:") }
             .firstOrNull { it.isNotEmpty() }.orEmpty()
         if (hash.isNotBlank() && !hash.matches(Regex("[0-9a-f]{64}"))) return@mapNotNull null
         RepoEntry(echo?.label ?: item.optString("name").ifBlank { item.optString("id") }
-            .ifBlank { link.pathSegments.last() }, link.toString(), hash, echo)
+            .ifBlank { link.pathSegments.last() }, link.toString(), echo?.digest ?: hash, echo, item.optString("id").ifBlank { item.optString("identifier") })
     }.distinctBy { it.url }
 }
 
@@ -72,7 +72,14 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
                             url == it.url || url == it.url.substringBefore("/releases/")
                         }
                         if (pkg != null) return@runCatching listOf(RepoEntry(pkg.label, pkg.url, pkg.digest, pkg))
-                        val address = url.toHttpUrl()
+                        val entered = url.toHttpUrl()
+                        require(entered.isHttps && entered.username.isEmpty() && entered.password.isEmpty())
+                        val address = if (entered.host == "github.com" && entered.pathSegments.size == 2) {
+                            val (owner, name) = entered.pathSegments
+                            val repo = name.removeSuffix(".git")
+                            require(listOf(owner, repo).all { it.matches(Regex("[A-Za-z0-9_.-]+")) })
+                            "https://raw.githubusercontent.com/$owner/$repo/HEAD/registry.json".toHttpUrl()
+                        } else entered
                         require(address.isHttps && address.username.isEmpty() && address.password.isEmpty())
                         repoHttp.newCall(Request.Builder().url(address).build()).execute().use {
                             require(it.isSuccessful)
