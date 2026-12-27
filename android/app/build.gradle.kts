@@ -10,6 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "org.sonora.android"
+        val endpoint = providers.gradleProperty("SONORA_API_BASE_URL").orNull.orEmpty()
+        require(endpoint.isEmpty() || endpoint.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) {
+            "SONORA_API_BASE_URL must be an HTTPS origin"
+        }
+        buildConfigField("String", "SONORA_API_BASE_URL", "\"$endpoint\"")
         minSdk = 29
         targetSdk = 35
         versionCode = providers.gradleProperty("sonoraVersionCode").orNull?.toInt() ?: 6

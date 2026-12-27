@@ -1,0 +1,27 @@
+name: Companion accounts
+on:
+  pull_request:
+    paths: ['web/**', 'server/**', '.github/workflows/accounts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  companion:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [web, server]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - if: matrix.directory == 'web'
+        run: npm run build
+      - if: matrix.directory == 'server'
+        run: npm test

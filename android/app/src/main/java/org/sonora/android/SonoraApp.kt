@@ -65,7 +65,7 @@ private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 
-private enum class SonoraDestination { Home, Search, Library, Radio, Repo, Sessions, Settings, Downloads, Echo }
+private enum class SonoraDestination { Home, Search, Library, Radio, Repo, Sessions, Account, Settings, Downloads, Echo }
 internal enum class SonoraLibrarySection { Index, Songs, Albums, Artists, Favorites, Playlists, Genres, Folders }
 
 @Composable
@@ -81,6 +81,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     BackHandler(enabled = destination == SonoraDestination.Downloads || destination == SonoraDestination.Sessions) {
         destination = sourceParent
     }
+    BackHandler(destination == SonoraDestination.Account) { destination = SonoraDestination.Settings }
     BackHandler(destination == SonoraDestination.Settings) { destination = SonoraDestination.Repo }
     var switching by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
@@ -288,7 +289,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             radio.play(controller, station.id)
                         }
                         SonoraDestination.Sessions -> SonoraSessions()
+                        SonoraDestination.Account -> AccountPage()
                         SonoraDestination.Settings -> SonoraSettings(
+                            onAccount = { destination = SonoraDestination.Account },
                             hasPermission = hasPermission,
                             trackCount = tracks.size,
                             onSessions = { openSource(SonoraDestination.Sessions) },
@@ -322,7 +325,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         )
                         val activeTab = when {
                             destination in pages -> destination
-                            destination == SonoraDestination.Settings || sourceParent == SonoraDestination.Settings -> SonoraDestination.Repo
+                            destination == SonoraDestination.Account || destination == SonoraDestination.Settings || sourceParent == SonoraDestination.Settings -> SonoraDestination.Repo
                             else -> sourceParent
                         }
                         SonoraDock(hazeState, pages.indexOf(activeTab)) {
@@ -1213,4 +1216,158 @@ private fun playTrack(controller: MediaController?, track: AudioTrack, queue: Li
     controller.setMediaItems(items, index, 0L)
     controller.prepare()
     controller.play()
+}
+
+
+@Composable
+private fun AccountPage() {
+    val accountViewModel: SonoraAccountViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    val accountState by accountViewModel.state.collectAsStateWithLifecycle()
+    var accountEmail by remember { mutableStateOf("") }
+    var accountDisplayName by remember { mutableStateOf("") }
+    var accountPassword by remember { mutableStateOf("") }
+    var accountCreateMode by remember { mutableStateOf(false) }
+    LaunchedEffect(accountState.user) { if (accountState.user != null) accountPassword = "" }
+    SonoraAccountSettings(
+                        state = accountState,
+                        email = accountEmail,
+                        password = accountPassword,
+                        displayName = accountDisplayName,
+                        createMode = accountCreateMode,
+                        onEmail = { accountEmail = it },
+                        onPassword = { accountPassword = it },
+                        onDisplayName = { accountDisplayName = it },
+                        onCreateMode = { accountCreateMode = it },
+                        onSignIn = { accountViewModel.signIn(accountEmail.trim(), accountPassword) },
+                        onRegister = { accountViewModel.register(accountEmail.trim(), accountPassword, accountDisplayName.trim().ifBlank { null }) },
+                        onRefresh = { accountViewModel.refreshAccount() },
+                        onRegisterDevice = { accountViewModel.registerCurrentDevice() },
+                        onRevokeDevice = { accountViewModel.revokeDevice(it) },
+                        onSignOut = { accountViewModel.signOut() }
+                    )
+}
+
+@Composable
+private fun SonoraAccountSettings(
+    state: SonoraAccountUiState,
+    email: String,
+    password: String,
+    displayName: String,
+    createMode: Boolean,
+    onEmail: (String) -> Unit,
+    onPassword: (String) -> Unit,
+    onDisplayName: (String) -> Unit,
+    onCreateMode: (Boolean) -> Unit,
+    onSignIn: () -> Unit,
+    onRegister: () -> Unit,
+    onRefresh: () -> Unit,
+    onRegisterDevice: () -> Unit,
+    onRevokeDevice: (String) -> Unit,
+    onSignOut: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            SonoraPageHeader("Settings", "Account")
+            Text("Account and connected devices", color = SonoraMuted, fontSize = 13.sp)
+        }
+        if (state.user == null) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !createMode, onClick = { onCreateMode(false) }, label = { Text("Sign in") })
+                    FilterChip(selected = createMode, onClick = { onCreateMode(true) }, label = { Text("Create account") })
+                }
+            }
+            if (createMode) item {
+                OutlinedTextField(
+                    value = displayName, onValueChange = onDisplayName,
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Display name (optional)") }
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = email, onValueChange = onEmail,
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Email") }
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = password, onValueChange = onPassword,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Password") }
+                )
+            }
+            item {
+                Button(
+                    onClick = if (createMode) onRegister else onSignIn,
+                    enabled = !state.loading && email.isNotBlank() && password.length >= 8,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (state.loading) "Please wait…" else if (createMode) "Create account" else "Sign in")
+                }
+            }
+            item {
+                Text(
+                    "Your music library and playback stay on this device. Signing in connects your Sonora account.",
+                    color = SonoraMuted, fontSize = 12.sp
+                )
+            }
+        } else {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = SonoraColors.Panel), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(state.user.displayName?.takeIf { it.isNotBlank() } ?: "Sonora listener", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                        Text(state.user.email, color = SonoraMuted, fontSize = 13.sp)
+                        Text("Signed in", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    }
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Connected devices", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh") }
+                }
+            }
+            if (state.devices.isEmpty()) item {
+                Text("No devices registered yet. Register this device to manage account access.", color = SonoraMuted, fontSize = 13.sp)
+            }
+            items(state.devices, key = { it.id }) { device ->
+                Card(colors = CardDefaults.cardColors(containerColor = SonoraColors.Panel), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Devices, null, tint = SonoraMuted, modifier = Modifier.size(26.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(device.name, fontWeight = FontWeight.Medium)
+                            Text("${device.platform} · Last seen ${device.lastSeenAt ?: "not available"}", color = SonoraMuted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { onRevokeDevice(device.id) }, enabled = !state.loading) { Text("Revoke") }
+                    }
+                }
+            }
+            item {
+                Button(onClick = onRegisterDevice, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Add, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Register this device")
+                }
+            }
+            item {
+                OutlinedButton(onClick = onSignOut, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) {
+                    Text("Sign out")
+                }
+            }
+        }
+        if (state.loading) item {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        state.error?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+        }
+    }
 }
