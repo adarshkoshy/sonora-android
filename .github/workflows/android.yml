@@ -124,7 +124,9 @@ jobs:
           disable-linux-hw-accel: false
           emulator-boot-timeout: 900
           script: |
-            gradle -p android connectedDebugAndroidTest
+            gradle -p android installDebug installDebugAndroidTest
+            adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.log
+            grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log
             mkdir -p "ui-screenshots-api-${{ matrix.api-level }}"
             adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots "ui-screenshots-api-${{ matrix.api-level }}/"
       - name: Upload API ${{ matrix.api-level }} UI screenshots
@@ -133,4 +135,4 @@ jobs:
         with:
           name: sonora-ui-screenshots-api-${{ matrix.api-level }}
           path: ui-screenshots-api-${{ matrix.api-level }}/
-          if-no-files-found: warn
+          if-no-files-found: error
