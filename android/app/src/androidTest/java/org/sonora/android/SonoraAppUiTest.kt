@@ -192,6 +192,55 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyeQueueControlsDisableWhenProviderOrQualityIsUnavailable() {
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("mornye-provider-selector").assertIsNotEnabled()
+        compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
+        compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
+
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(
+                        providers = listOf(
+                            org.sonora.android.mornye.MornyeDownloadProvider(
+                                id = "provider-without-quality",
+                                name = "Provider Without Quality",
+                                priority = 0,
+                                qualityOptions = emptyList(),
+                            ),
+                        ),
+                    ),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").assertIsNotEnabled().also {
+            // The selector itself remains disabled only when no providers exist.
+        }
+        compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
+        compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
+    }
+
+    @Test
     fun repoAndEchoSwitcher() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithContentDescription("Switch Echo extension").performClick()
