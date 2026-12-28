@@ -25,16 +25,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.sonora.android.echo.EchoPackage
 import org.sonora.android.mornye.MornyeProviderCatalogViewModel
 
+/**
+ * Library and extension-repository destinations share the app-wide Sonora
+ * palette, wallpaper accent and typography. Do not create a separate light
+ * Material theme here: these screens are part of the same dark Liquid Glass UI.
+ */
 @Composable
 internal fun IndexTheme(content: @Composable () -> Unit) {
-    val scheme = when {
-        isSystemInDarkTheme() -> MaterialTheme.colorScheme
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(LocalContext.current).copy(background = Color.White, onBackground = Color.Black)
-        else -> lightColorScheme(primary = Color(0xff0071dc), background = Color.White, onBackground = Color.Black)
-    }
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
-    }
+    SonoraTheme(content = content)
 }
 
 @Composable
