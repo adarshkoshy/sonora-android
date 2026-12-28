@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -116,7 +117,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Source track ID").performScrollTo()
         compose.onNodeWithText("Paste the track ID from the source extension")
             .performTextInput("track-123")
-        compose.onNodeWithText("Start download").performScrollTo().performClick()
+        compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsNotEnabled()
         check(requests.isEmpty()) { "A blank source track ID must not enqueue a download" }
         compose.onNodeWithText("Display title").performTextInput("Fixture Song")
         compose.onNodeWithTag("mornye-provider-selector").performScrollTo().performClick()
