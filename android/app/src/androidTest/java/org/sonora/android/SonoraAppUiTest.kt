@@ -461,7 +461,78 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
-        captureScreenshot("mornye-downloads", screenshotDirectory)
+        captureScreenshot("mornye-empty-with-player", screenshotDirectory)
+
+        val screenshotProviders = listOf(
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "fixture-primary", name = "Fixture Primary", priority = 0,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("fixture-lossless", "Lossless", "flac", "Original quality"),
+                ),
+            ),
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "fixture-secondary", name = "Fixture Secondary", priority = 1,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("fixture-mp3", "MP3 320", "mp3", "High quality"),
+                ),
+            ),
+        )
+        val screenshotQueue = listOf(
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "screenshot-download", trackId = "fixture-track", title = "Fixture Download",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.DOWNLOADING,
+                progress = 64, message = "Downloading fixture track",
+                providerName = "Fixture Primary", qualityLabel = "Lossless",
+            ),
+        )
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = true,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
+                    downloadsForTest = screenshotQueue,
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
+        compose.onNodeWithText("Downloading fixture track").performScrollTo().assertIsDisplayed()
+        captureScreenshot("mornye-populated-with-player", screenshotDirectory)
+
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
+                    downloadsForTest = screenshotQueue,
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
+        captureScreenshot("mornye-populated-no-player", screenshotDirectory)
+
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        captureScreenshot("mornye-empty-no-player", screenshotDirectory)
 
         compose.onNodeWithContentDescription("Back to settings").performClick()
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
@@ -471,8 +542,8 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Add station").assertIsDisplayed()
         captureScreenshot("radio", screenshotDirectory)
 
-        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 10) {
-            "Expected ten UI screenshots in ${screenshotDirectory.absolutePath}"
+        check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 13) {
+            "Expected thirteen UI screenshots in ${screenshotDirectory.absolutePath}"
         }
     }
 
