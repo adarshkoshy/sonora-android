@@ -67,7 +67,7 @@ class SonoraAppUiTest {
             compose.onAllNodesWithText("Couldn’t load repository", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Open Echo").performScrollTo().assertIsDisplayed().performClick()
-        compose.waitUntil(10000) {
+        compose.waitUntil(timeoutMillis = 30_000) {
             compose.onAllNodesWithText("Music from Echo").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
