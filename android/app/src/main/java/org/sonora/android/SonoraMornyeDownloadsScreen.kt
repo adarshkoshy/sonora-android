@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -225,13 +226,14 @@ internal fun SonoraMornyeDownloadsScreen(
                             label = { Text("Display title") },
                         )
                         Box {
-                            OutlinedButton(onClick = { providerMenuExpanded = true }, enabled = catalog.providers.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { providerMenuExpanded = true }, enabled = catalog.providers.isNotEmpty(), modifier = Modifier.fillMaxWidth().testTag("mornye-provider-selector")) {
                                 Text(selectedProvider?.name ?: "Select provider", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             DropdownMenu(expanded = providerMenuExpanded, onDismissRequest = { providerMenuExpanded = false }) {
                                 catalog.providers.forEach { provider ->
                                     DropdownMenuItem(
                                         text = { Text(provider.name) },
+                                        modifier = Modifier.testTag("mornye-provider-${provider.id}"),
                                         onClick = {
                                             selectedProviderId = provider.id
                                             selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
@@ -242,7 +244,7 @@ internal fun SonoraMornyeDownloadsScreen(
                             }
                         }
                         Box {
-                            OutlinedButton(onClick = { qualityMenuExpanded = true }, enabled = selectedProvider?.qualityOptions?.isNotEmpty() == true, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { qualityMenuExpanded = true }, enabled = selectedProvider?.qualityOptions?.isNotEmpty() == true, modifier = Modifier.fillMaxWidth().testTag("mornye-quality-selector")) {
                                 Text(
                                     selectedQuality?.let { "${it.label} · ${it.kind.ifBlank { "source-defined" }}" } ?: "Select advertised quality",
                                     modifier = Modifier.weight(1f),
@@ -259,6 +261,7 @@ internal fun SonoraMornyeDownloadsScreen(
                                                 Text(quality.kind.ifBlank { "Source-defined type" }, color = SonoraColors.Muted, fontSize = 10.sp)
                                             }
                                         },
+                                        modifier = Modifier.testTag("mornye-quality-${quality.id}"),
                                         onClick = { selectedQualityId = quality.id; qualityMenuExpanded = false },
                                     )
                                 }
@@ -281,7 +284,7 @@ internal fun SonoraMornyeDownloadsScreen(
                                 trackTitle = ""
                             },
                             enabled = trackId.isNotBlank() && selectedProvider != null && selectedQuality != null,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().testTag("mornye-start-download"),
                         ) {
                             Icon(Icons.Rounded.CloudDownload, null, modifier = Modifier.size(18.dp))
                             Text("Start download", modifier = Modifier.padding(start = 8.dp))
