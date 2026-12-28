@@ -534,7 +534,11 @@ class SonoraAppUiTest {
         compose.onNodeWithText("No active download providers").assertIsDisplayed()
         captureScreenshot("mornye-empty-no-player", screenshotDirectory)
 
-        compose.onNodeWithContentDescription("Back to settings").performClick()
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
+        }
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         captureScreenshot("echo", screenshotDirectory)
