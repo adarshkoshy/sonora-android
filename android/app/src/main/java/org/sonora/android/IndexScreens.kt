@@ -178,9 +178,30 @@ internal fun RepoPage(
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Row {
-                        TextButton(browse) { Text("Echo") }
-                        TextButton(downloads) { Text("Mornye") }
+                        TextButton(browse) { Text("Open Echo") }
+                        TextButton(downloads) { Text("Downloads") }
                         TextButton(settings) { Text("Settings") }
+                    }
+                    Text("QUICK ADD CATALOGS", fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.Start).padding(top = 10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                focus.clearFocus()
+                                repos.add("https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json")
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Mornye registry") }
+                        OutlinedButton(
+                            onClick = {
+                                focus.clearFocus()
+                                repos.add("https://raw.githubusercontent.com/itsmechinmoy/echo-extensions/main/echo_extensions.json")
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Echo catalog") }
                     }
                 }
             }
@@ -196,13 +217,27 @@ internal fun RepoPage(
                     }
                 }
                 items(entries) { entry ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.name, Modifier.weight(1f))
-                        if (entry.echo?.file(context)?.isFile == true) TextButton(switch) { Text("Open Echo") }
-                        else if (entry.digest.isBlank()) Text("Missing checksum")
-                        else OutlinedButton({ pending = entry }, enabled = !busy) {
-                            Text(if (entry.echo != null) "Install Echo" else "Install Mornye")
+                    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(entry.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            if (entry.sourceKind == "echo") {
+                                TextButton(browse) { Text("Open Echo") }
+                            } else if (entry.digest.isBlank() || entry.packageUrl.isBlank()) {
+                                Text("Not installable", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp)
+                            } else {
+                                OutlinedButton({ pending = entry }, enabled = !busy) { Text("Install Mornye") }
+                            }
                         }
+                        val metadata = listOf(entry.category, entry.version.takeIf { it.isNotBlank() }?.let { "v$it" })
+                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+                        if (metadata.isNotBlank()) Text(metadata, color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
+                        if (entry.description.isNotBlank()) Text(entry.description, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp)
+                        if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        if (entry.sourceKind == "echo") Text("Release metadata only — package verification is not yet available.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                 }
             }
@@ -215,7 +250,7 @@ internal fun RepoPage(
             confirmButton = { TextButton({
                 pending = null
                 if (entry.echo != null) echo.install(entry.echo)
-                else mornye.installPackage(context, Uri.parse(entry.url), entry.digest, entry.identifier)
+                else mornye.installPackage(context, Uri.parse(entry.packageUrl.ifBlank { entry.url }), entry.digest, entry.identifier)
             }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
     }
 }
