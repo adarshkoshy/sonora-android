@@ -54,6 +54,79 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyePopulatedProvidersSelectQualityAndBuildExpectedQueueRequest() {
+        val providers = listOf(
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "provider-a",
+                name = "Provider A",
+                priority = 0,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("lossless", "Lossless", "flac", "Original quality"),
+                ),
+            ),
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "provider-b",
+                name = "Provider B",
+                priority = 1,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("mp3-320", "MP3 320", "mp3", "High quality"),
+                    org.sonora.android.mornye.MornyeQualityChoice("mp3-128", "MP3 128", "mp3", "Smaller file"),
+                ),
+            ),
+        )
+        val queue = listOf(
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "fixture-download",
+                trackId = "fixture-track",
+                title = "Fixture Track",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.DOWNLOADING,
+                progress = 42,
+                message = "Downloading from Provider A",
+                providerName = "Provider A",
+                qualityLabel = "Lossless",
+            ),
+        )
+        val requests = mutableListOf<org.sonora.android.mornye.MornyeDownloadCommands.Request>()
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = true,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = providers),
+                    downloadsForTest = queue,
+                    onEnqueueForTest = requests::add,
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Provider A").assertIsDisplayed()
+        compose.onNodeWithText("Provider B").assertIsDisplayed()
+        compose.onNodeWithText("Lossless").assertIsDisplayed()
+        compose.onNodeWithText("MP3 320").assertIsDisplayed()
+        compose.onNodeWithText("Downloading from Provider A").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Source track ID").performScrollTo()
+        compose.onNodeWithText("Paste the track ID from the source extension")
+            .performTextInput("track-123")
+        compose.onNodeWithText("Display title").performTextInput("Fixture Song")
+        compose.onNodeWithText("Provider A").performScrollTo().performClick()
+        compose.onAllNodesWithText("Provider B")[1].performClick()
+        compose.onNodeWithText("Lossless").performScrollTo().performClick()
+        compose.onAllNodesWithText("MP3 320")[1].performClick()
+        compose.onNodeWithText("Start download").performScrollTo().performClick()
+
+        check(requests.size == 1) { "Expected exactly one queue request, got ${requests.size}" }
+        val request = requests.single()
+        check(request.trackId == "track-123")
+        check(request.title == "Fixture Song")
+        check(request.providerId == "provider-b")
+        check(request.qualityId == "mp3-320")
+        check(request.priorityOrder == listOf("provider-b", "provider-a"))
+    }
+
+    @Test
     fun repoAndEchoSwitcher() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithContentDescription("Switch Echo extension").performClick()
