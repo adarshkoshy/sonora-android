@@ -111,11 +111,11 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Paste the track ID from the source extension")
             .performTextInput("track-123")
         compose.onNodeWithText("Display title").performTextInput("Fixture Song")
-        compose.onNodeWithText("Provider A").performScrollTo().performClick()
-        compose.onAllNodesWithText("Provider B")[1].performClick()
-        compose.onNodeWithText("Lossless").performScrollTo().performClick()
-        compose.onAllNodesWithText("MP3 320")[1].performClick()
-        compose.onNodeWithText("Start download").performScrollTo().performClick()
+        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().performClick()
+        compose.onNodeWithTag("mornye-provider-provider-b").performClick()
+        compose.onNodeWithTag("mornye-quality-selector").performScrollTo().performClick()
+        compose.onNodeWithTag("mornye-quality-mp3-320").performClick()
+        compose.onNodeWithTag("mornye-start-download").performScrollTo().performClick()
 
         check(requests.size == 1) { "Expected exactly one queue request, got ${requests.size}" }
         val request = requests.single()
