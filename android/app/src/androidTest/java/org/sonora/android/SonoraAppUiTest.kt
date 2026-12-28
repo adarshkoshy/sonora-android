@@ -87,6 +87,8 @@ class SonoraAppUiTest {
             ),
         )
         val requests = mutableListOf<org.sonora.android.mornye.MornyeDownloadCommands.Request>()
+        val cancelledIds = mutableListOf<String>()
+        var clearFinishedCalled = false
         compose.setContent {
             SonoraTheme {
                 SonoraMornyeDownloadsScreen(
@@ -95,8 +97,8 @@ class SonoraAppUiTest {
                     catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = providers),
                     downloadsForTest = queue,
                     onEnqueueForTest = requests::add,
-                    onCancelForTest = {},
-                    onClearFinishedForTest = {},
+                    onCancelForTest = cancelledIds::add,
+                    onClearFinishedForTest = { clearFinishedCalled = true },
                 )
             }
         }
@@ -106,10 +108,16 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Lossless").assertIsDisplayed()
         compose.onNodeWithText("MP3 320").assertIsDisplayed()
         compose.onNodeWithText("Downloading from Provider A").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cancel Fixture Track").performScrollTo().performClick()
+        check(cancelledIds == listOf("fixture-download")) { "Unexpected cancellation request: $cancelledIds" }
+        compose.onNodeWithText("Clear finished").performScrollTo().performClick()
+        check(clearFinishedCalled) { "Clear finished action was not forwarded" }
 
         compose.onNodeWithText("Source track ID").performScrollTo()
         compose.onNodeWithText("Paste the track ID from the source extension")
             .performTextInput("track-123")
+        compose.onNodeWithText("Start download").performScrollTo().performClick()
+        check(requests.isEmpty()) { "A blank source track ID must not enqueue a download" }
         compose.onNodeWithText("Display title").performTextInput("Fixture Song")
         compose.onNodeWithTag("mornye-provider-selector").performScrollTo().performClick()
         compose.onNodeWithTag("mornye-provider-provider-b").performClick()
