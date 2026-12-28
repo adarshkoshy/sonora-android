@@ -18,6 +18,7 @@ import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -232,10 +233,7 @@ class SonoraAppUiTest {
                 )
             }
         }
-        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed()
-        compose.onNodeWithTag("mornye-provider-selector").assertIsNotEnabled().also {
-            // The selector itself remains disabled only when no providers exist.
-        }
+        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
         compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
     }
