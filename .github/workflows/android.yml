@@ -108,8 +108,9 @@ jobs:
             adb install -r app-debug.apk
             adb install -r app-debug-androidTest.apk
             set +e
-            adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee instrumentation.log
-            TEST_STATUS=${PIPESTATUS[0]}
+            adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner > instrumentation.log 2>&1
+            TEST_STATUS=$?
+            cat instrumentation.log
             adb logcat -d -v time > logcat-after-instrumentation.txt
             if [ "$TEST_STATUS" -ne 0 ] || ! grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log; then
               echo "Instrumentation failed; captured emulator logcat."
