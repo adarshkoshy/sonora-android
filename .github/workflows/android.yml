@@ -107,12 +107,7 @@ jobs:
           script: |
             adb install -r app-debug.apk
             adb install -r app-debug-androidTest.apk
-            set +e
-            adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner > instrumentation.log 2>&1
-            TEST_STATUS=$?
-            cat instrumentation.log
-            adb logcat -d -v time > logcat-after-instrumentation.txt
-            test "$TEST_STATUS" -eq 0 && grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log || { echo "Instrumentation failed; captured emulator logcat."; exit 1; }
+            set +e; adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner > instrumentation.log 2>&1; TEST_STATUS=$?; cat instrumentation.log; adb logcat -d -v time > logcat-after-instrumentation.txt; test "$TEST_STATUS" -eq 0 && grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log || { echo "Instrumentation failed; captured emulator logcat."; exit 1; }
             mkdir -p "ui-screenshots-api-${{ matrix.api-level }}"
             adb shell run-as org.sonora.android ls files/ui-screenshots >/dev/null 2>&1 && adb exec-out run-as org.sonora.android tar -C files -cf - ui-screenshots | tar -xf - -C "ui-screenshots-api-${{ matrix.api-level }}" || echo "No UI screenshot directory was created; continuing with test results."
       - name: Upload API ${{ matrix.api-level }} instrumentation diagnostics
