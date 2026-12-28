@@ -136,6 +136,61 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyeQueueRendersQueuedAndTerminalStatesWithoutOfferingCancellation() {
+        val queue = listOf(
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "queued-id", trackId = "queued-track", title = "Queued Fixture",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.QUEUED,
+                message = "Waiting in queue", progress = 0,
+            ),
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "complete-id", trackId = "complete-track", title = "Completed Fixture",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.COMPLETED,
+                message = "Saved to library", progress = 100,
+            ),
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "failed-id", trackId = "failed-track", title = "Failed Fixture",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.FAILED,
+                message = "Provider returned no matching track",
+            ),
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "cancelled-id", trackId = "cancelled-track", title = "Cancelled Fixture",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.CANCELLED,
+                message = "Download cancelled",
+            ),
+        )
+        val cancelled = mutableListOf<String>()
+        var clearFinishedCalled = false
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
+                    downloadsForTest = queue,
+                    onEnqueueForTest = {},
+                    onCancelForTest = cancelled::add,
+                    onClearFinishedForTest = { clearFinishedCalled = true },
+                )
+            }
+        }
+        compose.onNodeWithText("Queued Fixture").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("QUEUED").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Completed Fixture").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("COMPLETED").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Failed Fixture").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("FAILED").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Cancelled Fixture").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("CANCELLED").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Clear finished").performScrollTo().performClick()
+        check(clearFinishedCalled) { "Terminal queue cleanup was not forwarded" }
+        compose.onNodeWithContentDescription("Cancel Completed Fixture").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Cancel Failed Fixture").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Cancel Cancelled Fixture").assertDoesNotExist()
+        check(cancelled.isEmpty()) { "Terminal entries must not offer cancellation: $cancelled" }
+    }
+
+    @Test
     fun repoAndEchoSwitcher() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithContentDescription("Switch Echo extension").performClick()
