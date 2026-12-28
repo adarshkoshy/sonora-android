@@ -64,12 +64,21 @@ internal fun SonoraMornyeDownloadsScreen(
     onBack: () -> Unit,
     hasMiniPlayer: Boolean,
     fromHome: Boolean = false,
+    catalogStateForTest: org.sonora.android.mornye.MornyeProviderCatalogState? = null,
+    downloadsForTest: List<org.sonora.android.mornye.MornyeDownloadState>? = null,
+    onEnqueueForTest: ((MornyeDownloadCommands.Request) -> Unit)? = null,
+    onCancelForTest: ((String) -> Unit)? = null,
+    onClearFinishedForTest: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val catalogViewModel: MornyeProviderCatalogViewModel = viewModel()
     val downloadViewModel: MornyeDownloadViewModel = viewModel()
-    val catalog by catalogViewModel.state.collectAsStateWithLifecycle()
-    val downloads by downloadViewModel.downloads.collectAsStateWithLifecycle()
+    val liveCatalog by catalogViewModel.state.collectAsStateWithLifecycle()
+    val liveDownloads by downloadViewModel.downloads.collectAsStateWithLifecycle()
+    val catalog = catalogStateForTest ?: liveCatalog
+    val downloads = downloadsForTest ?: liveDownloads
+    val useLiveServices = catalogStateForTest == null && downloadsForTest == null &&
+        onEnqueueForTest == null && onCancelForTest == null && onClearFinishedForTest == null
     var selectedProviderId by remember { mutableStateOf("") }
     var selectedQualityId by remember { mutableStateOf("") }
     var trackId by remember { mutableStateOf("") }
@@ -83,9 +92,11 @@ internal fun SonoraMornyeDownloadsScreen(
     )
 
     LaunchedEffect(Unit) {
-        MornyeDownloadStateRepository.initialize(context)
-        catalogViewModel.refresh(context)
-        MornyeDownloadCommands.resume(context)
+        if (useLiveServices) {
+            MornyeDownloadStateRepository.initialize(context)
+            catalogViewModel.refresh(context)
+            MornyeDownloadCommands.resume(context)
+        }
     }
 
     val selectedProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
@@ -110,7 +121,9 @@ internal fun SonoraMornyeDownloadsScreen(
                 Text("EXTENSIONS & SOURCES", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Text("Mornye downloads", color = SonoraColors.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
             }
-            IconButton(onClick = { catalogViewModel.refresh(context) }, enabled = !catalog.loading) {
+            IconButton(onClick = {
+                if (useLiveServices) catalogViewModel.refresh(context)
+            }, enabled = !catalog.loading && useLiveServices) {
                 if (catalog.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Rounded.Refresh, contentDescription = "Refresh providers")
             }
@@ -255,16 +268,15 @@ internal fun SonoraMornyeDownloadsScreen(
                             onClick = {
                                 val provider = selectedProvider ?: return@Button
                                 val quality = selectedQuality ?: return@Button
-                                downloadViewModel.enqueue(
-                                    context,
-                                    MornyeDownloadCommands.Request(
-                                        trackId = trackId.trim(),
-                                        qualityId = quality.id,
-                                        priorityOrder = listOf(provider.id) + catalog.providers.filterNot { it.id == provider.id }.map { it.id },
-                                        providerId = provider.id,
-                                        title = trackTitle.trim(),
-                                    ),
+                                val request = MornyeDownloadCommands.Request(
+                                    trackId = trackId.trim(),
+                                    qualityId = quality.id,
+                                    priorityOrder = listOf(provider.id) + catalog.providers.filterNot { it.id == provider.id }.map { it.id },
+                                    providerId = provider.id,
+                                    title = trackTitle.trim(),
                                 )
+                                if (onEnqueueForTest != null) onEnqueueForTest.invoke(request)
+                                else downloadViewModel.enqueue(context, request)
                                 trackId = ""
                                 trackTitle = ""
                             },
@@ -287,7 +299,10 @@ internal fun SonoraMornyeDownloadsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("DOWNLOAD QUEUE", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
                     if (downloads.isNotEmpty()) {
-                        TextButton(onClick = { downloadViewModel.clearFinished() }) { Text("Clear finished") }
+                        TextButton(onClick = {
+                            if (onClearFinishedForTest != null) onClearFinishedForTest.invoke()
+                            else downloadViewModel.clearFinished()
+                        }) { Text("Clear finished") }
                     }
                 }
                 if (downloads.isEmpty()) {
@@ -306,7 +321,10 @@ internal fun SonoraMornyeDownloadsScreen(
                                         Text(item.message, color = SonoraColors.Muted, fontSize = 10.sp)
                                     }
                                     if (item.status in ACTIVE_DOWNLOAD_STATES) {
-                                        IconButton(onClick = { downloadViewModel.cancel(context, item.id) }) {
+                                        IconButton(onClick = {
+                                            if (onCancelForTest != null) onCancelForTest.invoke(item.id)
+                                            else downloadViewModel.cancel(context, item.id)
+                                        }) {
                                             Icon(Icons.Rounded.Cancel, contentDescription = "Cancel ${item.title}")
                                         }
                                     } else if (item.status == MornyeDownloadStatus.COMPLETED) {
