@@ -2,6 +2,16 @@ package org.sonora.android
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +33,24 @@ import org.junit.runner.RunWith
 class SonoraAppUiTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun libraryAndRepoThemeAlwaysUsesSonoraDarkCanvas() {
+        compose.setContent {
+            IndexTheme {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .testTag("index-theme-background")
+                )
+            }
+        }
+        val pixel = compose.onNodeWithTag("index-theme-background")
+            .captureToImage().toPixelMap()[0, 0]
+        check(pixel.toArgb() == Color(0xFF101113).toArgb()) {
+            "Library and Extension Repo must use Sonora's #101113 canvas, got $pixel"
+        }
+    }
 
     @Test
     fun repoAndEchoSwitcher() {
