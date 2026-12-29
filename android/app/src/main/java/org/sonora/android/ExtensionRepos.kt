@@ -194,3 +194,61 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+
+/** A release asset is a candidate only; it is never an install authorization. */
+internal data class EchoReleaseAsset(
+    val name: String,
+    val url: String,
+    val sizeBytes: Long,
+    val tag: String,
+    val digest: String
+) {
+    val isDigestPinned: Boolean get() = digest.matches(Regex("[0-9a-f]{64}"))
+}
+
+internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
+    val parsed = runCatching { value.toHttpUrl() }.getOrNull() ?: return false
+    return parsed.isHttps &&
+        parsed.host == "api.github.com" &&
+        parsed.username.isEmpty() && parsed.password.isEmpty() &&
+        parsed.pathSegments.size == 5 &&
+        parsed.pathSegments[0] == "repos" &&
+        parsed.pathSegments[1].matches(Regex("[A-Za-z0-9_.-]+")) &&
+        parsed.pathSegments[2].matches(Regex("[A-Za-z0-9_.-]+")) &&
+        parsed.pathSegments[3] == "releases" &&
+        parsed.pathSegments[4] == "latest" &&
+        parsed.querySize == 0
+}
+
+/**
+ * Parse only published GitHub latest releases and explicit Echo package assets.
+ * Missing digest is retained for display but is never considered verified/installable.
+ */
+internal fun parseEchoReleaseAssets(json: String): List<EchoReleaseAsset> {
+    require(json.toByteArray(Charsets.UTF_8).size <= 1_048_576) { "Release metadata exceeds the 1 MiB limit." }
+    val release = JSONObject(json)
+    require(!release.optBoolean("draft", true)) { "Draft releases are not supported." }
+    require(!release.optBoolean("prerelease", true)) { "Pre-releases are not supported." }
+    val tag = release.optString("tag_name").trim()
+    require(tag.isNotEmpty() && tag.length <= 128) { "Release tag is missing or invalid." }
+    val assets = release.optJSONArray("assets") ?: return emptyList()
+    return (0 until assets.length()).mapNotNull { index ->
+        val asset = assets.optJSONObject(index) ?: return@mapNotNull null
+        val name = asset.optString("name").trim()
+        if (name.length !in 1..200) return@mapNotNull null
+        val lowerName = name.lowercase()
+        if (!lowerName.endsWith(".eapk") && !lowerName.endsWith(".apk")) return@mapNotNull null
+        val size = asset.optLong("size", -1L)
+        if (size !in 1L..(100L * 1024L * 1024L)) return@mapNotNull null
+        val download = runCatching { asset.optString("browser_download_url").toHttpUrl() }.getOrNull()
+            ?: return@mapNotNull null
+        if (!download.isHttps || download.host != "github.com" ||
+            download.username.isNotEmpty() || download.password.isNotEmpty() ||
+            !download.encodedPath.contains("/releases/download/")) return@mapNotNull null
+        val rawDigest = asset.optString("digest").trim().lowercase()
+        val digest = rawDigest.removePrefix("sha256:")
+        if (rawDigest.isNotEmpty() && !digest.matches(Regex("[0-9a-f]{64}"))) return@mapNotNull null
+        EchoReleaseAsset(name, download.toString(), size, tag, digest)
+    }.distinctBy { it.url }
+}
