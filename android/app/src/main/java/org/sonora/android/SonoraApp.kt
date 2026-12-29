@@ -300,6 +300,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onSessions = { openSource(SonoraDestination.Sessions) },
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
                             onOpenEcho = { openSource(SonoraDestination.Echo) },
+                            onClose = { destination = SonoraDestination.Repo },
                         )
                         SonoraDestination.Echo -> EchoScreen(
                             echo, echoState, controller, selected != null, onSwitch = { switching = true },
