@@ -37,11 +37,15 @@ internal fun parseEchoReleaseAssets(json: String): List<EchoReleaseAsset> {
     return (0 until assets.length()).mapNotNull { index ->
         val asset = assets.optJSONObject(index) ?: return@mapNotNull null
         val name = asset.optString("name").trim()
-        if (!name.endsWith(".eapk", true) && !name.endsWith(".apk", true)) return@mapNotNull null
+        if (name.isBlank() || name.contains('/') || name.contains('\\') ||
+            (!name.endsWith(".eapk", true) && !name.endsWith(".apk", true))) return@mapNotNull null
         val url = asset.optString("browser_download_url").toHttpUrlOrNull()
             ?.takeIf {
+                val segments = it.pathSegments
                 it.isHttps && it.host == "github.com" &&
-                    it.username.isEmpty() && it.password.isEmpty()
+                    it.username.isEmpty() && it.password.isEmpty() &&
+                    segments.size >= 6 && segments[2] == "releases" &&
+                    segments[3] == "download" && segments.drop(4).all(String::isNotBlank)
             } ?: return@mapNotNull null
         val size = asset.optLong("size", -1L)
         if (size !in 1L..(100L * 1024L * 1024L)) return@mapNotNull null
