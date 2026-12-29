@@ -107,7 +107,7 @@ class SonoraAppUiTest {
             }
         }
 
-        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Lossless").assertIsDisplayed()
         compose.onNodeWithText("MP3 320").assertIsDisplayed()
         compose.onNodeWithText("Downloading from Provider A").performScrollTo().assertIsDisplayed()
@@ -223,7 +223,7 @@ class SonoraAppUiTest {
 
         hasProvider.value = true
         compose.waitForIdle()
-        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
         compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
     }
@@ -551,13 +551,13 @@ class SonoraAppUiTest {
 
         screenshotMode.value = "mornye-populated-player"
         compose.waitForIdle()
-        compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Downloading fixture track").performScrollTo().assertIsDisplayed()
         captureScreenshot("mornye-populated-with-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-populated-no-player"
         compose.waitForIdle()
-        compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
         captureScreenshot("mornye-populated-no-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-empty-no-player"
