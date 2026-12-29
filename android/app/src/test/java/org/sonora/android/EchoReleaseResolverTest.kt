@@ -22,6 +22,15 @@ class EchoReleaseResolverTest {
         assertFalse(isSupportedEchoReleaseEndpoint(
             "https://api.github.com/repos/owner/repo/releases"
         ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "https://api.github.com:8443/repos/owner/repo/releases/latest"
+        ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "https://api.github.com/repos/owner/repo/releases/latest#fragment"
+        ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "https://api.github.com/repos/owner/repo/releases/latest?token=x"
+        ))
     }
 
     @Test
@@ -33,6 +42,24 @@ class EchoReleaseResolverTest {
                 {
                   "name": "music.eapk",
                   "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/music.eapk",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "query.eapk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/query.eapk?token=x",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "fragment.apk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/fragment.apk#part",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "alternate-port.eapk",
+                  "browser_download_url": "https://github.com:8443/owner/repo/releases/download/v1.2.3/alternate-port.eapk",
                   "size": 1024,
                   "digest": "sha256:$digest"
                 },
