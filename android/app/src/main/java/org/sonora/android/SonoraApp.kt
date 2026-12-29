@@ -432,91 +432,251 @@ private fun SonoraHome(
     onToggleFavorite: (AudioTrack) -> Unit,
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
+    val context = LocalContext.current
+    val homePreferences = remember { context.getSharedPreferences("sonora_home", Context.MODE_PRIVATE) }
+    val sectionKeys = listOf("top_picks", "recently_played", "quick_play", "recently_added", "stations", "recommended", "on_repeat")
+    val sectionLabels = listOf(
+        "Top Picks for You", "Recently Played", "Quick play", "Recently added",
+        "Your stations", "Recommended for you", "On repeat"
+    )
+    val defaultSections = sectionKeys.toSet()
+    var visibleSections by remember {
+        mutableStateOf(homePreferences.getStringSet("visible_sections", null)?.toSet() ?: defaultSections)
+    }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val recent = remember(tracks, selected) {
+        (listOfNotNull(selected) + tracks.sortedByDescending { it.added })
+            .distinctBy { it.id }
+    }
+    val newest = remember(tracks) { tracks.sortedByDescending { it.added }.take(12) }
+    val liked = remember(tracks, favorites) { tracks.filter { it.id.toString() in favorites } }
+    val recommended = remember(tracks, favorites) { tracks.filter { it.id.toString() !in favorites }.take(8) }
+    val picks = remember(tracks) { tracks.take(8) }
+
+    if (editing) {
+        Column(
+            Modifier.fillMaxSize().background(SonoraCanvas)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 10.dp)
+                .padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { editing = false }) { Icon(Icons.Rounded.ArrowBack, "Back to Home") }
+                Text("Edit Home", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("Choose which shelves appear on your Home feed.", color = SonoraMuted, fontSize = 13.sp)
+            sectionKeys.forEachIndexed { index, key ->
+                val enabled = key in visibleSections
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(SonoraRaised).padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(sectionLabels[index], fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(
+                            when (key) {
+                                "top_picks" -> "Personalized mixes and collection highlights"
+                                "recently_played" -> "Continue listening to recent tracks"
+                                "quick_play" -> "Fast access to frequently surfaced tracks"
+                                "recently_added" -> "The newest music in your library"
+                                "stations" -> "Open your saved radio stations"
+                                "recommended" -> "More music from your local collection"
+                                else -> "Your liked tracks"
+                            },
+                            color = SonoraMuted, fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = { checked ->
+                            visibleSections = if (checked) visibleSections + key else visibleSections - key
+                            homePreferences.edit().putStringSet("visible_sections", visibleSections).apply()
+                        }
+                    )
+                }
+            }
+            TextButton(onClick = { editing = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+        }
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
+        contentPadding = PaddingValues(
+            start = 18.dp, end = 18.dp,
+            bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance
+        ),
+        verticalArrangement = Arrangement.spacedBy(23.dp)
     ) {
         item {
-            SonoraPageHeader(
-                eyebrow = "Your collection",
-                title = "Listen now",
-                trailing = {
-                    EchoSwitch(onSwitch)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 1.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Home", Modifier.weight(1f), fontSize = 31.sp, lineHeight = 36.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = (-1.1).sp)
+                IconButton(onClick = { editing = true }) {
+                    Icon(Icons.Rounded.Tune, "Edit Home", tint = SonoraMuted)
                 }
-            )
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }, label = { Text("Local files") }, leadingIcon = { Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp)) })
-                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Favorites) }, label = { Text("Favourites") }, leadingIcon = { Icon(Icons.Rounded.Favorite, null, modifier = Modifier.size(16.dp)) })
-                AssistChip(onClick = { onOpenLibrary(SonoraLibrarySection.Playlists) }, label = { Text("Playlists") }, leadingIcon = { Icon(Icons.Rounded.QueueMusic, null, modifier = Modifier.size(16.dp)) })
+                EchoSwitch(onSwitch)
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SourceShortcut(Modifier.weight(1f), "Echo", "Browse music", Icons.Rounded.Extension) {
-                    onSource(SonoraDestination.Echo)
-                }
-                SourceShortcut(Modifier.weight(1f), "Mornye", "Downloads", Icons.Rounded.CloudDownload) {
-                    onSource(SonoraDestination.Downloads)
+
+        if (!hasPermission || tracks.isEmpty()) {
+            item {
+                SonoraEmptyState(
+                    if (!hasPermission) "Music access needed" else "Your library is quiet",
+                    if (!hasPermission) "Allow audio access to browse music stored on this device."
+                    else "Add music to your device and your Home feed will fill with albums and mixes.",
+                    Icons.Rounded.LibraryMusic
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SourceShortcut(Modifier.weight(1f), "Echo", "Browse music", Icons.Rounded.Extension) {
+                        onSource(SonoraDestination.Echo)
+                    }
+                    SourceShortcut(Modifier.weight(1f), "Mornye", "Downloads", Icons.Rounded.CloudDownload) {
+                        onSource(SonoraDestination.Downloads)
+                    }
                 }
             }
-        }
-        if (!hasPermission) {
-            item { SonoraEmptyState("Music access needed", "Allow audio access to browse music stored on this device.", Icons.Rounded.LibraryMusic) }
-        } else if (tracks.isEmpty()) {
-            item { SonoraEmptyState("Your library is quiet", "Add music to your device and it will appear here.", Icons.Rounded.MusicNote) }
         } else {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Quick picks", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { onOpenLibrary(SonoraLibrarySection.Songs) }) { Text("See all", color = SonoraMuted) }
-                }
-                Spacer(Modifier.height(10.dp))
-                val picks = tracks.take(6)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    picks.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { track ->
-                                SonoraQuickPick(track, Modifier.weight(1f), onClick = { onPlay(track) })
-                            }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-            item {
-                SonoraShelfTitle("Recently added", "Your newest tracks")
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(tracks.take(12), key = { it.id }) { track ->
-                        SonoraArtworkCard(track, onClick = { onPlay(track) })
-                    }
-                }
-            }
-            val albumGroups = tracks.groupBy { it.album }.entries.sortedBy { it.key }.take(10)
-            if (albumGroups.isNotEmpty()) {
+            if ("top_picks" in visibleSections) {
                 item {
-                    SonoraShelfTitle("Albums", "Browse by release")
-                    Spacer(Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(albumGroups, key = { it.key }) { entry ->
-                            Column(Modifier.width(148.dp).clickable { onPlay(entry.value.first()) }) {
+                    HomeShelfHeading("Top Picks for You", "Made from your collection")
+                    Spacer(Modifier.height(11.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(picks, key = { "top-${it.id}" }) { track ->
+                            Box(
+                                Modifier.width(224.dp).height(174.dp).clip(RoundedCornerShape(17.dp))
+                                    .background(Color(0xFF5141A8)).clickable { onPlay(track) }
+                            ) {
                                 SonoraArtwork(
-                                    model = entry.value.firstOrNull()?.artworkUri,
-                                    contentDescription = entry.key,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                                    cornerRadius = SonoraCorners.Small
+                                    model = track.artworkUri,
+                                    contentDescription = "${track.album} artwork",
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = 0.dp
                                 )
-                                Spacer(Modifier.height(8.dp))
-                                Text(entry.key, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(entry.value.firstOrNull()?.artist.orEmpty(), color = SonoraMuted, fontSize = 12.sp, maxLines = 1)
+                                Box(
+                                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                                        .background(Color(0xCC09090D)).padding(13.dp)
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("SONORA MIX", color = Color(0xFFD7CCFF), fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                        Text(track.album.ifBlank { track.title }, color = Color.White,
+                                            fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text("Made for your library", color = Color.White.copy(alpha = .78f), fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }
+                }
+            }
+
+            if ("recently_played" in visibleSections && recent.isNotEmpty()) {
+                item {
+                    HomeShelfHeading("Recently Played", "Pick up where you left off")
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(recent.take(12), key = { "played-${it.id}" }) { track ->
+                            SonoraArtworkCard(track, onClick = { onPlay(track) })
+                        }
+                    }
+                }
+            }
+
+            if ("quick_play" in visibleSections) {
+                item {
+                    HomeShelfHeading("Quick play", "One tap to start listening")
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        picks.take(6).chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                pair.forEach { track ->
+                                    SonoraQuickPick(track, Modifier.weight(1f), onClick = { onPlay(track) })
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ("recently_added" in visibleSections && newest.isNotEmpty()) {
+                item {
+                    HomeShelfHeading("Recently added", "New music in your library")
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(newest, key = { "added-${it.id}" }) { track ->
+                            SonoraArtworkCard(track, onClick = { onPlay(track) })
+                        }
+                    }
+                }
+            }
+
+            if ("stations" in visibleSections) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(SonoraRaised).clickable { onSource(SonoraDestination.Radio) }
+                            .padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Radio, null, tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(25.dp))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text("Your stations", fontWeight = FontWeight.SemiBold)
+                            Text("Open saved radio stations", color = SonoraMuted, fontSize = 11.sp)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = SonoraMuted)
+                    }
+                }
+            }
+
+            if ("recommended" in visibleSections && recommended.isNotEmpty()) {
+                item {
+                    HomeShelfHeading("Recommended for you", "More from your library")
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(recommended, key = { "recommended-${it.id}" }) { track ->
+                            SonoraArtworkCard(track, onClick = { onPlay(track) })
+                        }
+                    }
+                }
+            }
+
+            if ("on_repeat" in visibleSections && liked.isNotEmpty()) {
+                item {
+                    HomeShelfHeading("On repeat", "Your favourites")
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(liked, key = { "liked-${it.id}" }) { track ->
+                            SonoraArtworkCard(track, onClick = { onPlay(track) })
+                        }
+                    }
+                }
+            }
+
+            item {
+                TextButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit Home")
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeShelfHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, fontSize = 11.sp, color = SonoraMuted)
     }
 }
 
