@@ -16,12 +16,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -186,9 +186,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("CANCELLED").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Clear finished").performScrollTo().performClick()
         check(clearFinishedCalled) { "Terminal queue cleanup was not forwarded" }
-        compose.onNodeWithContentDescription("Cancel Completed Fixture").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Cancel Failed Fixture").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Cancel Cancelled Fixture").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Cancel Completed Fixture").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Cancel Failed Fixture").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Cancel Cancelled Fixture").assertCountEquals(0)
         check(cancelled.isEmpty()) { "Terminal entries must not offer cancellation: $cancelled" }
     }
 
