@@ -29,7 +29,11 @@ internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
  * assets with an explicit SHA-256 digest are returned. Source archives and
  * checksum-less binaries remain unavailable for installation.
  */
-internal fun parseEchoReleaseAssets(json: String): List<EchoReleaseAsset> {
+internal fun parseEchoReleaseAssets(json: String, releaseEndpoint: String): List<EchoReleaseAsset> {
+    if (!isSupportedEchoReleaseEndpoint(releaseEndpoint)) return emptyList()
+    val endpoint = releaseEndpoint.toHttpUrlOrNull() ?: return emptyList()
+    val expectedOwner = endpoint.pathSegments.getOrNull(1) ?: return emptyList()
+    val expectedRepo = endpoint.pathSegments.getOrNull(2) ?: return emptyList()
     val release = JSONObject(json)
     val tag = release.optString("tag_name").trim()
     if (tag.isBlank()) return emptyList()
@@ -44,8 +48,9 @@ internal fun parseEchoReleaseAssets(json: String): List<EchoReleaseAsset> {
                 val segments = it.pathSegments
                 it.isHttps && it.host == "github.com" &&
                     it.username.isEmpty() && it.password.isEmpty() &&
-                    segments.size >= 6 && segments[2] == "releases" &&
-                    segments[3] == "download" && segments.drop(4).all(String::isNotBlank)
+                    segments.size == 6 && segments[0] == expectedOwner && segments[1] == expectedRepo &&
+                    segments[2] == "releases" && segments[3] == "download" &&
+                    segments[4] == tag && segments[5] == name
             } ?: return@mapNotNull null
         val size = asset.optLong("size", -1L)
         if (size !in 1L..(100L * 1024L * 1024L)) return@mapNotNull null
