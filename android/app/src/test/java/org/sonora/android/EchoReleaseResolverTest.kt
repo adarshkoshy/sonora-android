@@ -83,6 +83,26 @@ class EchoReleaseResolverTest {
         assertTrue(assets.single().isDigestPinned)
     }
 
+
+    @Test
+    fun rejectsAssetsFromDifferentRepositoryOrReleaseTag() {
+        val json = """
+            {
+              "tag_name": "v1.2.3",
+              "assets": [
+                {"name":"other.eapk","browser_download_url":"https://github.com/attacker/other/releases/download/v1.2.3/other.eapk","size":1024,"digest":"sha256:$digest"},
+                {"name":"wrong-tag.eapk","browser_download_url":"https://github.com/owner/repo/releases/download/v9.9.9/wrong-tag.eapk","size":1024,"digest":"sha256:$digest"},
+                {"name":"right.eapk","browser_download_url":"https://github.com/owner/repo/releases/download/v1.2.3/right.eapk","size":1024,"digest":"sha256:$digest"}
+              ]
+            }
+        """.trimIndent()
+
+        val assets = parseEchoReleaseAssets(
+            json, "https://api.github.com/repos/owner/repo/releases/latest"
+        )
+        assertEquals(listOf("right.eapk"), assets.map { it.name })
+    }
+
     @Test
     fun emptyOrMalformedReleaseDoesNotProduceInstallableAssets() {
         assertTrue(parseEchoReleaseAssets("""{"tag_name":"v1","assets":[]}""", "https://api.github.com/repos/owner/repo/releases/latest").isEmpty())
