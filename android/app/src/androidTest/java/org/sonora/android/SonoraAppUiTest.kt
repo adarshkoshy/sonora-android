@@ -338,7 +338,7 @@ class SonoraAppUiTest {
     }
 
     @Test
-    fun homeShortcutsOpenTheirMatchingLibrarySections() {
+    fun homeFeedAndEditHomePreferences() {
         // Remove only the fixture left by an earlier instrumentation run.
         val prefs = InstrumentationRegistry.getInstrumentation().targetContext
             .getSharedPreferences("sonora_library", Context.MODE_PRIVATE)
@@ -346,10 +346,21 @@ class SonoraAppUiTest {
         prefs.edit().putStringSet("playlist_names", names - "Instrumentation UI Test").apply()
         compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
 
-        compose.onNodeWithText("Favourites").performClick()
+        compose.onNodeWithText("Home").assertIsDisplayed()
+        compose.onNodeWithText("Edit Home").performClick()
+        compose.onNodeWithText("Top Picks for You").assertIsDisplayed()
+        compose.onNodeWithText("Recently Played").assertIsDisplayed()
+        compose.onNodeWithText("Quick play").assertIsDisplayed()
+        compose.onNodeWithText("Recently added").assertIsDisplayed()
+        compose.onNodeWithText("Your stations").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+
+        compose.onNodeWithText("Library").performClick()
+        compose.onNodeWithText("Favorites").performClick()
         compose.onNodeWithText("0 liked songs").assertIsDisplayed()
 
         compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Playlists").performClick()
         compose.onNodeWithText("No playlists yet").assertIsDisplayed()
         compose.onNodeWithText("Create playlist").performClick()
