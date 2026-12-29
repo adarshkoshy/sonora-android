@@ -117,10 +117,11 @@ class SonoraAppUiTest {
         check(clearFinishedCalled) { "Clear finished action was not forwarded" }
 
         compose.onNodeWithText("Source track ID").performScrollTo()
-        compose.onNodeWithText("Paste the track ID from the source extension")
-            .performTextInput("track-123")
         compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsNotEnabled()
         check(requests.isEmpty()) { "A blank source track ID must not enqueue a download" }
+        compose.onNodeWithText("Paste the track ID from the source extension")
+            .performTextInput("track-123")
+        compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("Display title").performTextInput("Fixture Song")
         compose.onNodeWithTag("mornye-provider-selector").performScrollTo().performClick()
         compose.onNodeWithTag("mornye-provider-provider-b").performClick()
