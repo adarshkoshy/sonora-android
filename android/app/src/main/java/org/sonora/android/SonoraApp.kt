@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -1207,7 +1208,7 @@ private fun SonoraNowPlaying(
                         onDragCancel = { downwardDrag = 0f }
                     )
                 }
-                .semantics { contentDescription = "Swipe down to minimize now playing" }) {
+                .semantics { contentDescription = "Close now playing; swipe down to minimize" }) {
                 Box(Modifier.size(36.dp, 5.dp).background(soft, CircleShape))
             }
         }
