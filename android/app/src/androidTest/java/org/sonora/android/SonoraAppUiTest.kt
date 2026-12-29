@@ -238,6 +238,8 @@ class SonoraAppUiTest {
         compose.onNodeWithText("TuneIn").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Mornye registry").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Echo catalog").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Repository URL").performTextInput("http://invalid")
         compose.onNodeWithText("Add Repository").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(5000) {
