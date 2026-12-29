@@ -223,9 +223,9 @@ internal fun RepoPage(
                                 val releaseAssets = state.echoReleases[releaseKey].orEmpty()
                                 TextButton(
                                     onClick = { repos.resolveEchoRelease(entry) },
-                                    enabled = !busy && entry.identifier !in state.resolvingEcho
+                                    enabled = !busy && releaseKey !in state.resolvingEcho
                                 ) {
-                                    Text(if (entry.identifier in state.resolvingEcho) "Checking…" else if (releaseAssets.isEmpty()) "Check release" else "Refresh release")
+                                    Text(if (releaseKey in state.resolvingEcho) "Checking…" else if (releaseAssets.isEmpty()) "Check release" else "Refresh release")
                                 }
                                 TextButton(browse) { Text("Open Echo") }
                             } else if (entry.digest.isBlank() || entry.packageUrl.isBlank()) {
@@ -247,7 +247,7 @@ internal fun RepoPage(
                             val releaseAssets = state.echoReleases[releaseKey].orEmpty()
                             Text("Release metadata only — package verification is not yet available.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                            state.echoReleaseErrors[entry.identifier]?.let {
+                            state.echoReleaseErrors[releaseKey]?.let {
                                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
                             }
                             releaseAssets.forEach { asset ->
