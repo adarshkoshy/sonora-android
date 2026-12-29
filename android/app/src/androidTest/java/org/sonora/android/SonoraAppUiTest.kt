@@ -489,28 +489,34 @@ class SonoraAppUiTest {
             when (screenshotMode.value) {
                 "app" -> SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
                 "mornye-populated-player" -> SonoraTheme {
+                    Box(Modifier.fillMaxSize().sonoraBackdrop()) {
                     SonoraMornyeDownloadsScreen(
                         onBack = {}, hasMiniPlayer = true,
                         catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
                         downloadsForTest = screenshotQueue,
                         onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
                     )
+                    }
                 }
                 "mornye-populated-no-player" -> SonoraTheme {
+                    Box(Modifier.fillMaxSize().sonoraBackdrop()) {
                     SonoraMornyeDownloadsScreen(
                         onBack = {}, hasMiniPlayer = false,
                         catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
                         downloadsForTest = screenshotQueue,
                         onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
                     )
+                    }
                 }
                 "mornye-empty-no-player" -> SonoraTheme {
+                    Box(Modifier.fillMaxSize().sonoraBackdrop()) {
                     SonoraMornyeDownloadsScreen(
                         onBack = {}, hasMiniPlayer = false,
                         catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
                         downloadsForTest = emptyList(),
                         onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
                     )
+                    }
                 }
             }
         }
