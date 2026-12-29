@@ -461,6 +461,28 @@ class SonoraAppUiTest {
         cover.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         val song = demoTrack(context).copy(artworkUri = android.net.Uri.fromFile(cover))
+        val screenshotProviders = listOf(
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "fixture-primary", name = "Fixture Primary", priority = 0,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("fixture-lossless", "Lossless", "flac", "Original quality"),
+                ),
+            ),
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "fixture-secondary", name = "Fixture Secondary", priority = 1,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("fixture-mp3", "MP3 320", "mp3", "High quality"),
+                ),
+            ),
+        )
+        val screenshotQueue = listOf(
+            org.sonora.android.mornye.MornyeDownloadState(
+                id = "screenshot-download", trackId = "fixture-track", title = "Fixture Download",
+                status = org.sonora.android.mornye.MornyeDownloadStatus.DOWNLOADING,
+                progress = 64, message = "Downloading fixture track",
+                providerName = "Fixture Primary", qualityLabel = "Lossless",
+            ),
+        )
         val screenshotMode = mutableStateOf("app")
         compose.setContent {
             when (screenshotMode.value) {
@@ -527,28 +549,6 @@ class SonoraAppUiTest {
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
         captureScreenshot("mornye-empty-with-player", screenshotDirectory)
 
-        val screenshotProviders = listOf(
-            org.sonora.android.mornye.MornyeDownloadProvider(
-                id = "fixture-primary", name = "Fixture Primary", priority = 0,
-                qualityOptions = listOf(
-                    org.sonora.android.mornye.MornyeQualityChoice("fixture-lossless", "Lossless", "flac", "Original quality"),
-                ),
-            ),
-            org.sonora.android.mornye.MornyeDownloadProvider(
-                id = "fixture-secondary", name = "Fixture Secondary", priority = 1,
-                qualityOptions = listOf(
-                    org.sonora.android.mornye.MornyeQualityChoice("fixture-mp3", "MP3 320", "mp3", "High quality"),
-                ),
-            ),
-        )
-        val screenshotQueue = listOf(
-            org.sonora.android.mornye.MornyeDownloadState(
-                id = "screenshot-download", trackId = "fixture-track", title = "Fixture Download",
-                status = org.sonora.android.mornye.MornyeDownloadStatus.DOWNLOADING,
-                progress = 64, message = "Downloading fixture track",
-                providerName = "Fixture Primary", qualityLabel = "Lossless",
-            ),
-        )
         screenshotMode.value = "mornye-populated-player"
         compose.waitForIdle()
         compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
