@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -1189,8 +1190,24 @@ private fun SonoraNowPlaying(
                     else -> "Playing on " + android.os.Build.MODEL
                 }, color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
+            var downwardDrag by remember { mutableFloatStateOf(0f) }
             IconButton(onClose, Modifier.align(Alignment.TopCenter).statusBarsPadding().width(72.dp)
-                .semantics { contentDescription = "Close now playing" }) {
+                .pointerInput(onClose) {
+                    detectVerticalDragGestures(
+                        onVerticalDrag = { change, amount ->
+                            if (amount > 0f) {
+                                downwardDrag += amount
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = {
+                            if (downwardDrag >= 80.dp.toPx()) onClose()
+                            downwardDrag = 0f
+                        },
+                        onDragCancel = { downwardDrag = 0f }
+                    )
+                }
+                .semantics { contentDescription = "Swipe down to minimize now playing" }) {
                 Box(Modifier.size(36.dp, 5.dp).background(soft, CircleShape))
             }
         }
