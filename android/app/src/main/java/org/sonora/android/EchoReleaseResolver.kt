@@ -20,7 +20,8 @@ internal data class EchoReleaseAsset(
 internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
     val url = value.toHttpUrlOrNull() ?: return false
     return url.isHttps && url.host == "api.github.com" &&
-        url.username.isEmpty() && url.password.isEmpty() &&
+        url.username.isEmpty() && url.password.isEmpty() && url.port == 443 &&
+        url.encodedQuery == null && url.encodedFragment == null &&
         url.encodedPath.matches(Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/latest"))
 }
 
@@ -47,7 +48,8 @@ internal fun parseEchoReleaseAssets(json: String, releaseEndpoint: String): List
             ?.takeIf {
                 val segments = it.pathSegments
                 it.isHttps && it.host == "github.com" &&
-                    it.username.isEmpty() && it.password.isEmpty() &&
+                    it.username.isEmpty() && it.password.isEmpty() && it.port == 443 &&
+                    it.encodedQuery == null && it.encodedFragment == null &&
                     segments.size == 6 && segments[0] == expectedOwner && segments[1] == expectedRepo &&
                     segments[2] == "releases" && segments[3] == "download" &&
                     segments[4] == tag && segments[5] == name
