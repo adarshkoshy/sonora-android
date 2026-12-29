@@ -137,7 +137,7 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
                             require(response.isSuccessful) { "Release lookup failed (HTTP ${response.code})." }
                             val source = response.body.source()
                             require(!source.request(1_048_577)) { "Release metadata exceeds the 1 MiB limit." }
-                            parseEchoReleaseAssets(source.readUtf8())
+                            parseEchoReleaseAssets(source.readUtf8(), endpoint)
                         }
                 }
             }
