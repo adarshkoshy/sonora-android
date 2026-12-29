@@ -18,6 +18,8 @@ internal data class EchoReleaseAsset(
 }
 
 internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
+    // Reject query/fragment text before URL normalization; the endpoint is a fixed public API route.
+    if ('?' in value || '#' in value) return false
     val url = value.toHttpUrlOrNull() ?: return false
     return url.isHttps && url.host == "api.github.com" &&
         url.username.isEmpty() && url.password.isEmpty() && url.port == 443 &&
