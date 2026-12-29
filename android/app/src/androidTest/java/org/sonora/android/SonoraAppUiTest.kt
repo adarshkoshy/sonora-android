@@ -443,7 +443,7 @@ class SonoraAppUiTest {
     @Test
     fun capturesLiquidGlassUiScreenshots() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val screenshotDirectory = File(context.getExternalFilesDir(null), "ui-screenshots")
+        val screenshotDirectory = File(context.filesDir, "ui-screenshots")
         screenshotDirectory.mkdirs()
         screenshotDirectory.listFiles()?.forEach(File::delete)
 
