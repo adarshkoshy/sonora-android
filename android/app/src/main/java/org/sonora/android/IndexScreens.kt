@@ -219,6 +219,14 @@ internal fun RepoPage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(entry.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                             if (entry.sourceKind == "echo") {
+                                val releaseKey = entry.identifier.ifBlank { entry.releaseMetadataUrl }
+                                val releaseAssets = state.echoReleases[releaseKey].orEmpty()
+                                TextButton(
+                                    onClick = { repos.resolveEchoRelease(entry) },
+                                    enabled = !busy && entry.identifier !in state.resolvingEcho
+                                ) {
+                                    Text(if (entry.identifier in state.resolvingEcho) "Checking…" else if (releaseAssets.isEmpty()) "Check release" else "Refresh release")
+                                }
                                 TextButton(browse) { Text("Open Echo") }
                             } else if (entry.digest.isBlank() || entry.packageUrl.isBlank()) {
                                 Text("Not installable", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -234,8 +242,25 @@ internal fun RepoPage(
                             fontSize = 11.sp)
                         if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                        if (entry.sourceKind == "echo") Text("Release metadata only — package verification is not yet available.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        if (entry.sourceKind == "echo") {
+                            val releaseKey = entry.identifier.ifBlank { entry.releaseMetadataUrl }
+                            val releaseAssets = state.echoReleases[releaseKey].orEmpty()
+                            Text("Release metadata only — package verification is not yet available.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                            state.echoReleaseErrors[entry.identifier]?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                            }
+                            releaseAssets.forEach { asset ->
+                                Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 5.dp)) {
+                                    Text(asset.name, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                    Text("Release ${asset.tag} · ${asset.sizeBytes / 1024} KiB",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                    Text(if (asset.isDigestPinned) "SHA-256 published · install verification pending"
+                                        else "No SHA-256 digest · not installable",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                }
+                            }
+                        }
                     }
                 }
             }
