@@ -85,6 +85,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     var switching by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
+    var recentlyPlayedIds by remember { mutableStateOf(preferences.getString("recently_played_ids", "").orEmpty().split(",").filter { it.isNotBlank() }) }
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraLibrarySection.Index) }
     var search by remember { mutableStateOf("") }
     val radio: RadioModel = androidx.lifecycle.viewmodel.compose.viewModel()
@@ -164,6 +165,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     fun start(track: AudioTrack, queue: List<AudioTrack> = tracks) {
         echo.returnToLocal()
         localSelection = track
+        recentlyPlayedIds = (listOf(track.id.toString()) + recentlyPlayedIds.filterNot { it == track.id.toString() }).take(30)
+        preferences.edit().putString("recently_played_ids", recentlyPlayedIds.joinToString(",")).apply()
         playTrack(controller, track, queue)
     }
     val openAudio = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -220,6 +223,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                     when (page) {
                         SonoraDestination.Home -> SonoraHome(
                             tracks = tracks,
+                            recentlyPlayed = recentlyPlayedIds.mapNotNull { id -> tracks.firstOrNull { it.id.toString() == id } },
                             hasPermission = hasPermission,
                             selected = selected,
                             favorites = favoriteIds,
@@ -422,6 +426,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
 @Composable
 private fun SonoraHome(
     tracks: List<AudioTrack>,
+    recentlyPlayed: List<AudioTrack>,
     hasPermission: Boolean,
     selected: AudioTrack?,
     favorites: Set<String>,
@@ -444,9 +449,8 @@ private fun SonoraHome(
         mutableStateOf(homePreferences.getStringSet("visible_sections", null)?.toSet() ?: defaultSections)
     }
     var editing by rememberSaveable { mutableStateOf(false) }
-    val recent = remember(tracks, selected) {
-        (listOfNotNull(selected) + tracks.sortedByDescending { it.added })
-            .distinctBy { it.id }
+    val recent = remember(recentlyPlayed, selected) {
+        (listOfNotNull(selected) + recentlyPlayed).distinctBy { it.id }
     }
     val newest = remember(tracks) { tracks.sortedByDescending { it.added }.take(12) }
     val liked = remember(tracks, favorites) { tracks.filter { it.id.toString() in favorites } }
