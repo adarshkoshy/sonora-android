@@ -83,4 +83,70 @@ class ExtensionCatalogParserTest {
         )
         assertTrue(entries.isEmpty())
     }
+
+    @Test
+    fun resolvesOnlyBoundedEchoPackageAssetsWithPublishedDigest() {
+        val assets = parseEchoReleaseAssets(
+            """
+            {
+              "tag_name": "v1.2.3",
+              "draft": false,
+              "prerelease": false,
+              "assets": [
+                {
+                  "name": "provider.eapk",
+                  "browser_download_url": "https://github.com/example/provider/releases/download/v1.2.3/provider.eapk",
+                  "size": 4096,
+                  "digest": "sha256:${"a".repeat(64)}"
+                },
+                {
+                  "name": "source.zip",
+                  "browser_download_url": "https://github.com/example/provider/releases/download/v1.2.3/source.zip",
+                  "size": 2048,
+                  "digest": "sha256:${"b".repeat(64)}"
+                },
+                {
+                  "name": "unsigned.apk",
+                  "browser_download_url": "https://github.com/example/provider/releases/download/v1.2.3/unsigned.apk",
+                  "size": 1024
+                }
+              ]
+            }
+            """.trimIndent()
+        )
+        assertEquals(2, assets.size)
+        assertEquals("provider.eapk", assets[0].name)
+        assertTrue(assets[0].isDigestPinned)
+        assertEquals("unsigned.apk", assets[1].name)
+        assertTrue(!assets[1].isDigestPinned)
+    }
+
+    @Test
+    fun rejectsUnsafeEchoReleaseMetadataAndAssetUrls() {
+        assertTrue(!isSupportedEchoReleaseEndpoint("https://example.org/repos/a/b/releases/latest"))
+        assertTrue(!isSupportedEchoReleaseEndpoint("http://api.github.com/repos/a/b/releases/latest"))
+        assertTrue(!isSupportedEchoReleaseEndpoint("https://api.github.com/repos/a/b/releases/latest?token=x"))
+        assertTrue(runCatching {
+            parseEchoReleaseAssets(
+                """{"tag_name":"v1","draft":false,"prerelease":true,"assets":[]}"""
+            )
+        }.isFailure)
+        val assets = parseEchoReleaseAssets(
+            """
+            {
+              "tag_name":"v1",
+              "draft":false,
+              "prerelease":false,
+              "assets":[
+                {"name":"bad.eapk","browser_download_url":"http://github.com/a/b/releases/download/v1/bad.eapk","size":100,"digest":"sha256:${"c".repeat(64)}"},
+                {"name":"bad.apk","browser_download_url":"https://evil.example/a.apk","size":100,"digest":"sha256:${"d".repeat(64)}"},
+                {"name":"huge.eapk","browser_download_url":"https://github.com/a/b/releases/download/v1/huge.eapk","size":200000000,"digest":"sha256:${"e".repeat(64)}"},
+                {"name":"wrong.eapk","browser_download_url":"https://github.com/a/b/releases/download/v1/wrong.eapk","size":100,"digest":"sha256:not-a-digest"}
+              ]
+            }
+            """.trimIndent()
+        )
+        assertTrue(assets.isEmpty())
+    }
+
 }
