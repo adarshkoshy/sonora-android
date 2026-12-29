@@ -560,10 +560,13 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
         compose.waitUntil(timeoutMillis = 35_000) {
-            compose.onAllNodesWithText("No active download providers")
-                .fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                compose.onNodeWithText("No active download providers")
+                    .assertIsDisplayed()
+            }.isSuccess
         }
-        compose.onNodeWithText("No active download providers").assertExists()
+        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        compose.waitForIdle()
         captureScreenshot("mornye-empty-with-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-populated-player"
