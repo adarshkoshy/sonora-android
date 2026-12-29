@@ -554,22 +554,29 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 35_000) {
+            compose.onAllNodesWithText("No active download providers")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("No active download providers").assertExists()
         captureScreenshot("mornye-empty-with-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-populated-player"
         compose.waitForIdle()
-        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Downloading fixture track").performScrollTo().assertIsDisplayed()
+        // Keep the initial top-of-screen framing. Scrolling to controls before capture
+        // produced different crops on API 29 and API 35.
+        compose.onNodeWithTag("mornye-provider-selector").assertExists()
+        compose.onNodeWithText("Downloading fixture track").assertExists()
         captureScreenshot("mornye-populated-with-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-populated-no-player"
         compose.waitForIdle()
-        compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").assertExists()
         captureScreenshot("mornye-populated-no-player", screenshotDirectory)
 
         screenshotMode.value = "mornye-empty-no-player"
         compose.waitForIdle()
-        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        compose.onNodeWithText("No active download providers").assertExists()
         captureScreenshot("mornye-empty-no-player", screenshotDirectory)
 
         screenshotMode.value = "app"
