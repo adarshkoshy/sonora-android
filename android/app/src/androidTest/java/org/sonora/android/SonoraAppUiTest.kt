@@ -288,11 +288,10 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertExists()
-        compose.onNodeWithText("Sleep timer").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("UNAVAILABLE").assertCountEquals(2)
-        compose.onNodeWithText("${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Sessions").performScrollTo().performClick()
+        compose.onNodeWithText("Playback").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Podcasts and audiobooks").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("About").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Listen in sync").assertIsDisplayed()
         compose.onNodeWithText("Session hosting").assertIsDisplayed()
         compose.onNodeWithText("Requires a session service").assertIsDisplayed()
@@ -306,7 +305,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
-        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
     }
 
     @Test
@@ -314,7 +313,7 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("Mornye downloads").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Download").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertExists()
         compose.onNodeWithText("DOWNLOAD QUEUE").performScrollTo().assertExists()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
