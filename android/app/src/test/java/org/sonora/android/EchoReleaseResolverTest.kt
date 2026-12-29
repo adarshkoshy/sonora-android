@@ -58,6 +58,18 @@ class EchoReleaseResolverTest {
                   "browser_download_url": "https://evil.example/package.eapk",
                   "size": 1024,
                   "digest": "sha256:$digest"
+                },
+                {
+                  "name": "not-a-release-path.eapk",
+                  "browser_download_url": "https://github.com/owner/repo/blob/main/not-a-release-path.eapk",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "../traversal.eapk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/traversal.eapk",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
                 }
               ]
             }
