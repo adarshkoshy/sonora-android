@@ -559,13 +559,20 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Mornye downloads").performScrollTo().performClick()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertIsDisplayed()
+        // The empty-state text can exist in a retained navigation composition while
+        // provider discovery is still loading. Require the refresh action to return
+        // (it is disabled/replaced by a spinner during loading) before capturing.
         compose.waitUntil(timeoutMillis = 35_000) {
             runCatching {
+                compose.onNodeWithContentDescription("Refresh providers")
+                    .assertIsDisplayed()
+                    .assertIsEnabled()
                 compose.onNodeWithText("No active download providers")
                     .assertIsDisplayed()
             }.isSuccess
         }
-        compose.onNodeWithText("No active download providers").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Refresh providers").assertIsEnabled()
+        compose.onNodeWithText("No active download providers").performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         captureScreenshot("mornye-empty-with-player", screenshotDirectory)
 
