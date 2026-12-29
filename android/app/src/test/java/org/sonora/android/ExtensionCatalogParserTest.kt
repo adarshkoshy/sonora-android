@@ -86,12 +86,11 @@ class ExtensionCatalogParserTest {
 
     @Test
     fun resolvesOnlyBoundedEchoPackageAssetsWithPublishedDigest() {
+        val endpoint = "https://api.github.com/repos/example/provider/releases/latest"
         val assets = parseEchoReleaseAssets(
             """
             {
               "tag_name": "v1.2.3",
-              "draft": false,
-              "prerelease": false,
               "assets": [
                 {
                   "name": "provider.eapk",
@@ -112,13 +111,12 @@ class ExtensionCatalogParserTest {
                 }
               ]
             }
-            """.trimIndent()
+            """.trimIndent(),
+            endpoint
         )
-        assertEquals(2, assets.size)
-        assertEquals("provider.eapk", assets[0].name)
-        assertTrue(assets[0].isDigestPinned)
-        assertEquals("unsigned.apk", assets[1].name)
-        assertTrue(!assets[1].isDigestPinned)
+        assertEquals(1, assets.size)
+        assertEquals("provider.eapk", assets.single().name)
+        assertTrue(assets.single().isDigestPinned)
     }
 
     @Test
@@ -126,27 +124,41 @@ class ExtensionCatalogParserTest {
         assertTrue(!isSupportedEchoReleaseEndpoint("https://example.org/repos/a/b/releases/latest"))
         assertTrue(!isSupportedEchoReleaseEndpoint("http://api.github.com/repos/a/b/releases/latest"))
         assertTrue(!isSupportedEchoReleaseEndpoint("https://api.github.com/repos/a/b/releases/latest?token=x"))
-        assertTrue(runCatching {
-            parseEchoReleaseAssets(
-                """{"tag_name":"v1","draft":false,"prerelease":true,"assets":[]}"""
-            )
-        }.isFailure)
+        val endpoint = "https://api.github.com/repos/example/provider/releases/latest"
         val assets = parseEchoReleaseAssets(
             """
             {
               "tag_name":"v1",
-              "draft":false,
-              "prerelease":false,
               "assets":[
-                {"name":"bad.eapk","browser_download_url":"http://github.com/a/b/releases/download/v1/bad.eapk","size":100,"digest":"sha256:${"c".repeat(64)}"},
+                {"name":"bad.eapk","browser_download_url":"http://github.com/example/provider/releases/download/v1/bad.eapk","size":100,"digest":"sha256:${"c".repeat(64)}"},
                 {"name":"bad.apk","browser_download_url":"https://evil.example/a.apk","size":100,"digest":"sha256:${"d".repeat(64)}"},
-                {"name":"huge.eapk","browser_download_url":"https://github.com/a/b/releases/download/v1/huge.eapk","size":200000000,"digest":"sha256:${"e".repeat(64)}"},
-                {"name":"wrong.eapk","browser_download_url":"https://github.com/a/b/releases/download/v1/wrong.eapk","size":100,"digest":"sha256:not-a-digest"}
+                {"name":"huge.eapk","browser_download_url":"https://github.com/example/provider/releases/download/v1/huge.eapk","size":200000000,"digest":"sha256:${"e".repeat(64)}"},
+                {"name":"wrong.eapk","browser_download_url":"https://github.com/example/provider/releases/download/v1/wrong.eapk","size":100,"digest":"sha256:not-a-digest"},
+                {"name":"unsigned.apk","browser_download_url":"https://github.com/example/provider/releases/download/v1/unsigned.apk","size":100}
               ]
             }
-            """.trimIndent()
+            """.trimIndent(),
+            endpoint
         )
         assertTrue(assets.isEmpty())
+    }
+
+    @Test
+    fun rejectsAssetsFromAnotherRepositoryOrReleaseTag() {
+        val assets = parseEchoReleaseAssets(
+            """
+            {
+              "tag_name":"v1",
+              "assets":[
+                {"name":"other.eapk","browser_download_url":"https://github.com/attacker/repo/releases/download/v1/other.eapk","size":100,"digest":"sha256:${"f".repeat(64)}"},
+                {"name":"wrong-tag.eapk","browser_download_url":"https://github.com/example/provider/releases/download/v2/wrong-tag.eapk","size":100,"digest":"sha256:${"f".repeat(64)}"},
+                {"name":"valid.eapk","browser_download_url":"https://github.com/example/provider/releases/download/v1/valid.eapk","size":100,"digest":"sha256:${"f".repeat(64)}"}
+              ]
+            }
+            """.trimIndent(),
+            "https://api.github.com/repos/example/provider/releases/latest"
+        )
+        assertEquals(listOf("valid.eapk"), assets.map { it.name })
     }
 
 }
