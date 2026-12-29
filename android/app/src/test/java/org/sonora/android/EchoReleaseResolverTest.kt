@@ -75,7 +75,7 @@ class EchoReleaseResolverTest {
             }
         """.trimIndent()
 
-        val assets = parseEchoReleaseAssets(json)
+        val assets = parseEchoReleaseAssets(json, "https://api.github.com/repos/owner/repo/releases/latest")
         assertEquals(1, assets.size)
         assertEquals("music.eapk", assets.single().name)
         assertEquals("v1.2.3", assets.single().tag)
@@ -85,7 +85,7 @@ class EchoReleaseResolverTest {
 
     @Test
     fun emptyOrMalformedReleaseDoesNotProduceInstallableAssets() {
-        assertTrue(parseEchoReleaseAssets("""{"tag_name":"v1","assets":[]}""").isEmpty())
-        assertTrue(parseEchoReleaseAssets("""{"assets":[]}""").isEmpty())
+        assertTrue(parseEchoReleaseAssets("""{"tag_name":"v1","assets":[]}""", "https://api.github.com/repos/owner/repo/releases/latest").isEmpty())
+        assertTrue(parseEchoReleaseAssets("""{"assets":[]}""", "https://api.github.com/repos/owner/repo/releases/latest").isEmpty())
     }
 }
