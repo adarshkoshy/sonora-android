@@ -96,7 +96,13 @@ class RadioTest {
             compose.onNodeWithText("Edit station").performClick()
             compose.onNode(hasText("Test radio") and hasSetTextAction()).performTextReplacement("Renamed station")
             compose.onNodeWithText("Save station").performClick()
-            waitFor("Renamed station")
+            // The renamed text can still be present in the edit dialog immediately
+            // after save. Wait for the station-row action, which only exists once the
+            // updated list item has been recomposed.
+            compose.waitUntil(8000) {
+                compose.onAllNodesWithContentDescription("Options for Renamed station")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithContentDescription("Options for Renamed station").performClick()
             compose.onNodeWithText("Remove station").performClick()
             compose.onNodeWithText("Remove").performClick()
