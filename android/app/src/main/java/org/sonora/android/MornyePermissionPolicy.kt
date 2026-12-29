@@ -31,6 +31,16 @@ internal enum class MornyeCapability(
         "playback.control",
         "Control playback",
         "Request playback actions through Sonora's future playback adapter."
+    ),
+    STORAGE(
+        "storage",
+        "Persistent extension storage",
+        "Read and write persistent data isolated to this extension."
+    ),
+    FILE(
+        "file",
+        "Sandboxed extension files",
+        "Read and write files inside this extension's private data directory and host-approved download staging."
     );
 
     companion object {
@@ -70,7 +80,14 @@ internal object MornyeNetworkPolicy {
         val host = uri.host?.trimEnd('.')?.lowercase() ?: return false
         if (host.isBlank() || host == "localhost" || !host.contains('.')) return false
         if (host.matches(Regex("[0-9.]+")) || host.startsWith("[") || host.endsWith(".local")) return false
-        return allowedHosts.any { it.trim().trimEnd('.').equals(host, ignoreCase = true) }
+        return allowedHosts.any { raw ->
+            val allowed = raw.trim().trimEnd('.').lowercase()
+            allowed == "*" ||
+                allowed == host ||
+                (allowed.startsWith("*.") &&
+                    host.length > allowed.length - 1 &&
+                    host.endsWith(allowed.substring(1)))
+        }
     }
 }
 
@@ -128,32 +145,37 @@ internal object MornyePermissionPolicy {
                 (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf(String::isNotBlank) }
             }.orEmpty()
             if (hosts.isNotEmpty()) {
-                val safeHostList = hosts.all { host ->
-                    MornyeNetworkPolicy.isUrlAllowed("https://$host/", setOf(host))
-                }
+                val safeHostList = hosts.all(::isValidNetworkPermissionHost)
                 requests["network.request"] = MornyePermissionRequest(
                     id = "network.request",
                     required = false,
-                    description = if (safeHostList) "Network access restricted to: ${hosts.joinToString()}" else "Wildcard network access is not supported and remains blocked.",
+                    description = if (safeHostList) {
+                        if (hosts.any { it.trim() == "*" }) {
+                            "Network access to any public host; Mornye still blocks private/local targets and unsafe redirects."
+                        } else "Network access restricted to: ${hosts.joinToString()}"
+                    } else "Invalid network host declaration; access remains blocked.",
                     supportedCapability = MornyeCapability.NETWORK_REQUEST.takeIf { safeHostList },
                     allowedHosts = hosts
                 )
             }
             if (permissions.optBoolean("storage", false)) {
                 requests["storage"] = MornyePermissionRequest(
-                    "storage", false, "Mornye storage permission is not yet supported by Sonora.",
-                    null
+                    "storage", false,
+                    "Persistent key/value storage is isolated to this extension by the native Mornye runtime.",
+                    MornyeCapability.STORAGE
                 )
             }
             if (permissions.optBoolean("file", false)) {
                 requests["file"] = MornyePermissionRequest(
-                    "file", false, "File-system access is not supported by Sonora.",
-                    null
+                    "file", false,
+                    "File access is sandboxed to this extension's private data directory; host-approved download staging is separately constrained.",
+                    MornyeCapability.FILE
                 )
             }
             if (permissions.optBoolean("allowHttp", false)) {
                 requests["allowHttp"] = MornyePermissionRequest(
-                    "allowHttp", false, "Insecure HTTP access is not supported; HTTPS only.",
+                    "allowHttp", false,
+                    "This package requests plain HTTP. Sonora keeps this compatibility permission blocked until the user-facing review can explain and separately approve it.",
                     null
                 )
             }
@@ -202,8 +224,8 @@ internal object MornyePermissionPolicy {
     ): Boolean = isGranted(context, extensionId, permissionId)
 
     fun setNetworkHosts(context: Context, extensionId: String, hosts: List<String>) {
-        val safeHosts = hosts.map { it.trim().lowercase() }
-            .filter { it.isNotBlank() && it != "*" && !it.startsWith("*.") }
+        val safeHosts = hosts.map { it.trim().trimEnd('.').lowercase() }
+            .filter(::isValidNetworkPermissionHost)
             .toSet()
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .edit()
@@ -216,8 +238,13 @@ internal object MornyePermissionPolicy {
         val allowed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             .getStringSet("hosts:$extensionId", emptySet()).orEmpty()
         val normalized = host.trim().trimEnd('.').lowercase()
-        return normalized.isNotBlank() && allowed.any {
-            it.trim().trimEnd('.').equals(normalized, ignoreCase = true)
+        return normalized.isNotBlank() && allowed.any { raw ->
+            val pattern = raw.trim().trimEnd('.').lowercase()
+            pattern == "*" ||
+                pattern == normalized ||
+                (pattern.startsWith("*.") &&
+                    normalized.length > pattern.length - 1 &&
+                    normalized.endsWith(pattern.substring(1)))
         }
     }
 
@@ -253,6 +280,22 @@ internal object MornyePermissionPolicy {
         MornyeCapability.entries.forEach { editor.remove(grantKey(extensionId, it)) }
         editor.remove("hosts:$extensionId")
         editor.apply()
+    }
+
+    private fun isValidNetworkPermissionHost(value: String): Boolean {
+        val host = value.trim().trimEnd('.').lowercase()
+        if (host == "*") return true
+        val suffix = if (host.startsWith("*.")) host.substring(2) else host
+        if (suffix.isBlank() || suffix.contains('*') || !suffix.contains('.')) return false
+        if (suffix.startsWith('.') || suffix.endsWith('.') ||
+            suffix.matches(Regex("[0-9.]+")) || suffix == "localhost" ||
+            suffix.endsWith(".local") || suffix.contains('/') || suffix.contains(':')
+        ) return false
+        return suffix.split('.').all { label ->
+            label.isNotEmpty() && label.length <= 63 &&
+                label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
+                label.all { it.isLetterOrDigit() || it == '-' }
+        }
     }
 
     private fun grantKey(extensionId: String, capability: MornyeCapability): String =
