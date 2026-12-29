@@ -1,0 +1,79 @@
+package org.sonora.android
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EchoReleaseResolverTest {
+    private val digest = "a".repeat(64)
+
+    @Test
+    fun acceptsOnlyGithubLatestReleaseApiEndpoint() {
+        assertTrue(isSupportedEchoReleaseEndpoint(
+            "https://api.github.com/repos/owner/repo/releases/latest"
+        ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "https://example.org/repos/owner/repo/releases/latest"
+        ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "http://api.github.com/repos/owner/repo/releases/latest"
+        ))
+        assertFalse(isSupportedEchoReleaseEndpoint(
+            "https://api.github.com/repos/owner/repo/releases"
+        ))
+    }
+
+    @Test
+    fun returnsOnlyBoundedHttpsPackageAssetsWithSha256Digest() {
+        val json = """
+            {
+              "tag_name": "v1.2.3",
+              "assets": [
+                {
+                  "name": "music.eapk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/music.eapk",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "source.zip",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/source.zip",
+                  "size": 2048,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "unverified.apk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/unverified.apk",
+                  "size": 1024
+                },
+                {
+                  "name": "oversized.eapk",
+                  "browser_download_url": "https://github.com/owner/repo/releases/download/v1.2.3/oversized.eapk",
+                  "size": 104857601,
+                  "digest": "sha256:$digest"
+                },
+                {
+                  "name": "bad-host.eapk",
+                  "browser_download_url": "https://evil.example/package.eapk",
+                  "size": 1024,
+                  "digest": "sha256:$digest"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val assets = parseEchoReleaseAssets(json)
+        assertEquals(1, assets.size)
+        assertEquals("music.eapk", assets.single().name)
+        assertEquals("v1.2.3", assets.single().tag)
+        assertEquals(digest, assets.single().sha256)
+        assertTrue(assets.single().isDigestPinned)
+    }
+
+    @Test
+    fun emptyOrMalformedReleaseDoesNotProduceInstallableAssets() {
+        assertTrue(parseEchoReleaseAssets("""{"tag_name":"v1","assets":[]}""").isEmpty())
+        assertTrue(parseEchoReleaseAssets("""{"assets":[]}""").isEmpty())
+    }
+}
