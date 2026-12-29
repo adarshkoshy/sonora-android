@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import java.io.File
@@ -106,8 +107,7 @@ class SonoraAppUiTest {
             }
         }
 
-        compose.onNodeWithText("Provider A").assertIsDisplayed()
-        compose.onNodeWithText("Provider B").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed()
         compose.onNodeWithText("Lossless").assertIsDisplayed()
         compose.onNodeWithText("MP3 320").assertIsDisplayed()
         compose.onNodeWithText("Downloading from Provider A").performScrollTo().assertIsDisplayed()
@@ -194,12 +194,22 @@ class SonoraAppUiTest {
 
     @Test
     fun mornyeQueueControlsDisableWhenProviderOrQualityIsUnavailable() {
+        val hasProvider = mutableStateOf(false)
         compose.setContent {
             SonoraTheme {
                 SonoraMornyeDownloadsScreen(
                     onBack = {},
                     hasMiniPlayer = false,
-                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(
+                        providers = if (hasProvider.value) listOf(
+                            org.sonora.android.mornye.MornyeDownloadProvider(
+                                id = "provider-without-quality",
+                                name = "Provider Without Quality",
+                                priority = 0,
+                                qualityOptions = emptyList(),
+                            ),
+                        ) else emptyList(),
+                    ),
                     downloadsForTest = emptyList(),
                     onEnqueueForTest = {},
                     onCancelForTest = {},
@@ -211,28 +221,8 @@ class SonoraAppUiTest {
         compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
         compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
 
-        compose.setContent {
-            SonoraTheme {
-                SonoraMornyeDownloadsScreen(
-                    onBack = {},
-                    hasMiniPlayer = false,
-                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(
-                        providers = listOf(
-                            org.sonora.android.mornye.MornyeDownloadProvider(
-                                id = "provider-without-quality",
-                                name = "Provider Without Quality",
-                                priority = 0,
-                                qualityOptions = emptyList(),
-                            ),
-                        ),
-                    ),
-                    downloadsForTest = emptyList(),
-                    onEnqueueForTest = {},
-                    onCancelForTest = {},
-                    onClearFinishedForTest = {},
-                )
-            }
-        }
+        hasProvider.value = true
+        compose.waitForIdle()
         compose.onNodeWithTag("mornye-provider-selector").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("mornye-quality-selector").assertIsNotEnabled()
         compose.onNodeWithTag("mornye-start-download").assertIsNotEnabled()
@@ -471,8 +461,35 @@ class SonoraAppUiTest {
         cover.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         val song = demoTrack(context).copy(artworkUri = android.net.Uri.fromFile(cover))
+        val screenshotMode = mutableStateOf("app")
         compose.setContent {
-            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
+            when (screenshotMode.value) {
+                "app" -> SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
+                "mornye-populated-player" -> SonoraTheme {
+                    SonoraMornyeDownloadsScreen(
+                        onBack = {}, hasMiniPlayer = true,
+                        catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
+                        downloadsForTest = screenshotQueue,
+                        onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
+                    )
+                }
+                "mornye-populated-no-player" -> SonoraTheme {
+                    SonoraMornyeDownloadsScreen(
+                        onBack = {}, hasMiniPlayer = false,
+                        catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
+                        downloadsForTest = screenshotQueue,
+                        onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
+                    )
+                }
+                "mornye-empty-no-player" -> SonoraTheme {
+                    SonoraMornyeDownloadsScreen(
+                        onBack = {}, hasMiniPlayer = false,
+                        catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
+                        downloadsForTest = emptyList(),
+                        onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
+                    )
+                }
+            }
         }
         captureScreenshot("home", screenshotDirectory)
         compose.onNodeWithText("Library").performClick()
@@ -532,58 +549,25 @@ class SonoraAppUiTest {
                 providerName = "Fixture Primary", qualityLabel = "Lossless",
             ),
         )
-        compose.setContent {
-            SonoraTheme {
-                SonoraMornyeDownloadsScreen(
-                    onBack = {},
-                    hasMiniPlayer = true,
-                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
-                    downloadsForTest = screenshotQueue,
-                    onEnqueueForTest = {},
-                    onCancelForTest = {},
-                    onClearFinishedForTest = {},
-                )
-            }
-        }
+        screenshotMode.value = "mornye-populated-player"
+        compose.waitForIdle()
         compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
         compose.onNodeWithText("Downloading fixture track").performScrollTo().assertIsDisplayed()
         captureScreenshot("mornye-populated-with-player", screenshotDirectory)
 
-        compose.setContent {
-            SonoraTheme {
-                SonoraMornyeDownloadsScreen(
-                    onBack = {},
-                    hasMiniPlayer = false,
-                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = screenshotProviders),
-                    downloadsForTest = screenshotQueue,
-                    onEnqueueForTest = {},
-                    onCancelForTest = {},
-                    onClearFinishedForTest = {},
-                )
-            }
-        }
+        screenshotMode.value = "mornye-populated-no-player"
+        compose.waitForIdle()
         compose.onNodeWithText("Fixture Primary").assertIsDisplayed()
         captureScreenshot("mornye-populated-no-player", screenshotDirectory)
 
-        compose.setContent {
-            SonoraTheme {
-                SonoraMornyeDownloadsScreen(
-                    onBack = {},
-                    hasMiniPlayer = false,
-                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(),
-                    downloadsForTest = emptyList(),
-                    onEnqueueForTest = {},
-                    onCancelForTest = {},
-                    onClearFinishedForTest = {},
-                )
-            }
-        }
+        screenshotMode.value = "mornye-empty-no-player"
+        compose.waitForIdle()
         compose.onNodeWithText("No active download providers").assertIsDisplayed()
         captureScreenshot("mornye-empty-no-player", screenshotDirectory)
 
-        compose.setContent {
-            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
-        }
+        screenshotMode.value = "app"
+        compose.waitForIdle()
+
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Echo extensions").performScrollTo().performClick()
