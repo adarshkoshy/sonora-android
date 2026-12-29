@@ -38,7 +38,10 @@ internal data class RepoEntry(
 internal data class RepoState(
     val sources: Map<String, List<RepoEntry>> = emptyMap(),
     val loading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val echoReleases: Map<String, List<EchoReleaseAsset>> = emptyMap(),
+    val resolvingEcho: Set<String> = emptySet(),
+    val echoReleaseErrors: Map<String, String> = emptyMap()
 )
 
 internal val repoHttp = OkHttpClient.Builder().followSslRedirects(false)
@@ -110,6 +113,44 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
     }
 
     fun add(url: String) = load(setOf(url.trim().trimEnd('/')))
+
+    /** Resolve only GitHub latest-release metadata. This previews candidates; it never downloads or installs. */
+    fun resolveEchoRelease(entry: RepoEntry) {
+        val endpoint = entry.releaseMetadataUrl
+        if (entry.sourceKind != "echo" || !isSupportedEchoReleaseEndpoint(endpoint)) {
+            mutable.value = state.value.copy(
+                echoReleaseErrors = state.value.echoReleaseErrors + (entry.identifier to "Unsupported release metadata URL.")
+            )
+            return
+        }
+        if (entry.identifier in state.value.resolvingEcho) return
+        mutable.value = state.value.copy(
+            resolvingEcho = state.value.resolvingEcho + entry.identifier,
+            echoReleaseErrors = state.value.echoReleaseErrors - entry.identifier
+        )
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    repoHttp.newCall(Request.Builder().url(endpoint).header("Accept", "application/vnd.github+json").build())
+                        .execute().use { response ->
+                            require(response.isSuccessful) { "Release lookup failed (HTTP ${response.code})." }
+                            val source = response.body.source()
+                            require(!source.request(1_048_577)) { "Release metadata exceeds the 1 MiB limit." }
+                            parseEchoReleaseAssets(source.readUtf8())
+                        }
+                }
+            }
+            val current = state.value
+            val key = entry.identifier.ifBlank { endpoint }
+            mutable.value = current.copy(
+                resolvingEcho = current.resolvingEcho - entry.identifier,
+                echoReleases = result.getOrNull()?.let { current.echoReleases + (key to it) } ?: current.echoReleases,
+                echoReleaseErrors = result.exceptionOrNull()?.let {
+                    current.echoReleaseErrors + (entry.identifier to (it.message ?: "Could not resolve release metadata."))
+                } ?: current.echoReleaseErrors
+            )
+        }
+    }
 
     private fun load(urls: Set<String>) {
         if (state.value.loading) return
