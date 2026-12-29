@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
@@ -486,7 +487,8 @@ class SonoraAppUiTest {
         )
         val screenshotMode = mutableStateOf("app")
         compose.setContent {
-            when (screenshotMode.value) {
+            key(screenshotMode.value) {
+                when (screenshotMode.value) {
                 "app" -> SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
                 "mornye-populated-player" -> SonoraTheme {
                     Box(Modifier.fillMaxSize().sonoraBackdrop()) {
@@ -517,6 +519,7 @@ class SonoraAppUiTest {
                         onEnqueueForTest = {}, onCancelForTest = {}, onClearFinishedForTest = {},
                     )
                     }
+                }
                 }
             }
         }
