@@ -117,16 +117,17 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
     /** Resolve only GitHub latest-release metadata. This previews candidates; it never downloads or installs. */
     fun resolveEchoRelease(entry: RepoEntry) {
         val endpoint = entry.releaseMetadataUrl
+        val entryKey = entry.identifier.ifBlank { endpoint }
         if (entry.sourceKind != "echo" || !isSupportedEchoReleaseEndpoint(endpoint)) {
             mutable.value = state.value.copy(
-                echoReleaseErrors = state.value.echoReleaseErrors + (entry.identifier to "Unsupported release metadata URL.")
+                echoReleaseErrors = state.value.echoReleaseErrors + (entryKey to "Unsupported release metadata URL.")
             )
             return
         }
-        if (entry.identifier in state.value.resolvingEcho) return
+        if (entryKey in state.value.resolvingEcho) return
         mutable.value = state.value.copy(
-            resolvingEcho = state.value.resolvingEcho + entry.identifier,
-            echoReleaseErrors = state.value.echoReleaseErrors - entry.identifier
+            resolvingEcho = state.value.resolvingEcho + entryKey,
+            echoReleaseErrors = state.value.echoReleaseErrors - entryKey
         )
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -141,12 +142,11 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
                 }
             }
             val current = state.value
-            val key = entry.identifier.ifBlank { endpoint }
             mutable.value = current.copy(
-                resolvingEcho = current.resolvingEcho - entry.identifier,
-                echoReleases = result.getOrNull()?.let { current.echoReleases + (key to it) } ?: current.echoReleases,
+                resolvingEcho = current.resolvingEcho - entryKey,
+                echoReleases = result.getOrNull()?.let { current.echoReleases + (entryKey to it) } ?: current.echoReleases,
                 echoReleaseErrors = result.exceptionOrNull()?.let {
-                    current.echoReleaseErrors + (entry.identifier to (it.message ?: "Could not resolve release metadata."))
+                    current.echoReleaseErrors + (entryKey to (it.message ?: "Could not resolve release metadata."))
                 } ?: current.echoReleaseErrors
             )
         }
