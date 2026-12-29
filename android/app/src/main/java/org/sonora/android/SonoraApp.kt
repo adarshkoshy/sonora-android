@@ -448,7 +448,7 @@ private fun SonoraHome(
     var visibleSections by remember {
         mutableStateOf(homePreferences.getStringSet("visible_sections", null)?.toSet() ?: defaultSections)
     }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val recent = remember(recentlyPlayed, selected) {
         (listOfNotNull(selected) + recentlyPlayed).distinctBy { it.id }
     }
