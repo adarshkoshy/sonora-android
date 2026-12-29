@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -99,119 +100,91 @@ internal fun SonoraSettings(
     onOpenMornyeDownloads: () -> Unit = {},
     onOpenEcho: () -> Unit = {},
     onSessions: () -> Unit = {},
+    onClose: () -> Unit = {},
 ) {
+    var search by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    val groups = listOf(
+        listOf("Appearance", Icons.Rounded.Palette, "Theme, colors and layout", null),
+        listOf("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onSessions),
+        listOf("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization", null),
+        listOf("Podcasts and audiobooks", Icons.Rounded.Podcasts, "Spoken audio preferences", null),
+        listOf("Local Library", Icons.Rounded.MusicNote, if (hasPermission) "$trackCount tracks on this device" else "Audio access is not granted", null),
+        listOf("Network storage", Icons.Rounded.Dns, "Connect remote music libraries", null),
+        listOf("Mornye on other devices", Icons.Rounded.DesktopWindows, "Manage connected devices · Beta", onSessions),
+        listOf("Download", Icons.Rounded.Download, "Manage provider downloads", onOpenMornyeDownloads),
+        listOf("Extensions", Icons.Rounded.Extension, "Browse music extensions", onOpenEcho),
+        listOf("Files & Folders", Icons.Rounded.FolderOpen, "Choose folders and file access", null),
+        listOf("Metadata", Icons.Rounded.Sell, "Tags, artwork and track information", null),
+        listOf("App", Icons.Rounded.Tune, "Application preferences", null),
+        listOf("Notifications and widgets", Icons.Rounded.Notifications, "Playback notifications and widgets", null),
+        listOf("Lock screen", Icons.Rounded.Lock, "Lock-screen playback controls", null),
+        listOf("Storage & Cache", Icons.Rounded.Storage, "Manage cached data", null),
+        listOf("Backup & Restore", Icons.Rounded.History, "Back up and restore settings", null),
+        listOf("Logs", Icons.Rounded.Description, "Diagnostics and application logs", null),
+        listOf("Support Development", Icons.Rounded.FavoriteBorder, "Support the project", null),
+        listOf("About", Icons.Rounded.Info, "Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", null)
+    )
+    val visible = groups.filter { (title, _, detail, _) ->
+        search.isBlank() || title.toString().contains(search, true) || detail.toString().contains(search, true)
+    }
     Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        SonoraPageHeader("Make it yours", "Settings", uppercaseEyebrow = false)
-        SettingsSectionTitle("LIBRARY & SOURCES")
-        SettingsGroup {
-            SettingsInfoRow(
-                Icons.Rounded.FolderOpen,
-                "Local files",
-                if (hasPermission) "$trackCount tracks indexed on this device" else "Grant audio access to scan this device",
-                if (hasPermission) "AVAILABLE" else "PERMISSION"
-            )
-            SettingsDivider()
-            SettingsInfoRow(
-                Icons.Rounded.Extension,
-                "Echo extensions",
-                "Browse installed music extensions",
-                "OPEN",
-                onClick = onOpenEcho,
-            )
-            SettingsDivider()
-            SettingsInfoRow(
-                Icons.Rounded.CloudDownload,
-                "Mornye downloads",
-                "Install providers and manage downloads",
-                "OPEN",
-                onClick = onOpenMornyeDownloads,
-            )
-        }
-
-        SettingsSectionTitle("PLAYBACK & AUDIO")
-        SettingsGroup {
-            SettingsInfoRow(Icons.Rounded.Groups, "Sessions", "Shared listening", "OPEN", onClick = onSessions)
-            SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.GraphicEq, "Equalizer", "Android equalizer integration is not implemented", "UNAVAILABLE")
-            SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.HighQuality, "Audio quality", "Local files use their encoded source quality", "AUTOMATIC")
-            SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.Speaker, "Audio output", "Choose an output using Android system media controls", "SYSTEM")
-            SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.Timer, "Sleep timer", "Service command integration is not present in this build", "UNAVAILABLE")
-        }
-
-        SettingsSectionTitle("APPEARANCE")
-        SettingsGroup {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.size(38.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Settings, null, tint = MaterialTheme.colorScheme.onPrimary)
-                }
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Accent color", fontWeight = FontWeight.Medium, fontSize = 14.sp)
-                    Text(
-                        "Uses your wallpaper on Android 12 and newer",
-                        color = SonoraColors.Muted,
-                        fontSize = 11.sp
-                    )
-                }
-                Text("SYSTEM", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Settings", Modifier.weight(1f), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, "Close settings")
             }
-            SettingsDivider()
-            SettingsInfoRow(
-                Icons.Rounded.Info,
-                "Liquid Glass",
-                "Frosted navigation and playback surfaces adapt to your system accent",
-                "ON"
-            )
         }
-
-        SettingsSectionTitle("ABOUT")
-        SettingsGroup {
-            SettingsInfoRow(Icons.Rounded.MusicNote, "Sonora for Android", "A local-first music player", "PREVIEW")
-            SettingsDivider()
-            SettingsInfoRow(Icons.Rounded.Info, "Version", "${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", "BUILD")
+        androidx.compose.material3.OutlinedTextField(
+            value = search, onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search settings") },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp)
+        )
+        Row(
+            Modifier.fillMaxWidth().background(SonoraColors.Raised, RoundedCornerShape(24.dp))
+                .clickable(onClick = onSessions).padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(54.dp).background(SonoraColors.Canvas, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Person, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text("Set up your profile", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Eclectic · Night owl", color = SonoraColors.Muted, fontSize = 13.sp)
+            }
+            Icon(Icons.Rounded.ChevronRight, null, tint = SonoraColors.Muted)
+        }
+        visible.chunked(4).forEach { entries ->
+            SettingsGroup {
+                entries.forEachIndexed { index, entry ->
+                    val title = entry[0] as String
+                    val icon = entry[1] as ImageVector
+                    val detail = entry[2] as String
+                    @Suppress("UNCHECKED_CAST")
+                    val action = entry[3] as (() -> Unit)?
+                    SettingsInfoRow(icon, title, detail, "", onClick = action)
+                    if (index != entries.lastIndex) SettingsDivider()
+                }
+            }
         }
         Text(
-            "Unavailable items are informational only. They will become interactive when their Android services are integrated.",
-            color = SonoraColors.Muted,
-            fontSize = 11.sp,
+            "Local library: " + if (hasPermission) "audio access available" else "audio access required",
+            color = SonoraColors.Muted, fontSize = 11.sp,
             modifier = Modifier.padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer)
         )
     }
 }
 
 @Composable
-private fun SettingsSectionTitle(title: String) {
-    Text(
-        title,
-        color = SonoraColors.Muted,
-        fontSize = 10.sp,
-        letterSpacing = 1.5.sp,
-        fontWeight = FontWeight.SemiBold
-    )
-}
-
-@Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Box(Modifier.sonoraInsetPanel()) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            content()
-        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) { content() }
     }
 }
 
@@ -229,34 +202,37 @@ private fun SettingsInfoRow(
     onClick: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(38.dp).background(
-                if (onClick != null) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else SonoraColors.Raised,
-                RoundedCornerShape(SonoraCorners.Standard)
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, null, tint = if (onClick != null) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
-                modifier = Modifier.size(20.dp))
+        val tint = when (title) {
+            "Appearance" -> Color(0xffc77bd6)
+            "Playback" -> Color(0xff9292e8)
+            "Lyrics" -> Color(0xff65c7d0)
+            "Podcasts and audiobooks" -> Color(0xffe28b73)
+            "Local Library" -> Color(0xff69b8e7)
+            "Network storage" -> Color(0xff91a6aa)
+            "Mornye on other devices" -> Color(0xffad83d5)
+            "Download" -> Color(0xff7acb91)
+            "Extensions" -> Color(0xff65c7b0)
+            "Files & Folders" -> Color(0xffe2b36e)
+            "Metadata" -> Color(0xffe3c15e)
+            "Notifications and widgets" -> Color(0xffd97988)
+            "Lock screen" -> Color(0xff9292e8)
+            "Storage & Cache" -> Color(0xff9292e8)
+            "Backup & Restore" -> Color(0xff65c7b0)
+            "Support Development" -> Color(0xffd979aa)
+            else -> SonoraColors.Muted
         }
-        Column(
-            Modifier.weight(1f).padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(title, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = SonoraColors.Ink)
-            Text(detail, color = SonoraColors.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = SonoraColors.Ink)
+            if (detail.isNotBlank()) Text(detail, color = SonoraColors.Muted, fontSize = 11.sp, maxLines = 1)
         }
-        Text(
-            status,
-            color = if (onClick != null) MaterialTheme.colorScheme.primary else SonoraColors.Muted,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.45.sp
-        )
+        if (status.isNotBlank()) Text(status, color = SonoraColors.Muted, fontSize = 10.sp)
+        Icon(Icons.Rounded.ChevronRight, null, tint = SonoraColors.Muted)
     }
 }
 
