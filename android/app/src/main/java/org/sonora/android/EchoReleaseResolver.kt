@@ -1,0 +1,53 @@
+package org.sonora.android
+
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONObject
+
+/**
+ * A release candidate is only a preview until the separate Echo package verifier
+ * checks the downloaded bytes and package structure. This resolver never installs.
+ */
+internal data class EchoReleaseAsset(
+    val tag: String,
+    val name: String,
+    val downloadUrl: String,
+    val sizeBytes: Long,
+    val sha256: String
+) {
+    val isDigestPinned: Boolean get() = sha256.matches(Regex("[0-9a-f]{64}"))
+}
+
+internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
+    val url = value.toHttpUrlOrNull() ?: return false
+    return url.isHttps && url.host == "api.github.com" &&
+        url.username.isEmpty() && url.password.isEmpty() &&
+        url.encodedPath.matches(Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/latest"))
+}
+
+/**
+ * Parses GitHub's latest-release response. Only bounded, HTTPS GitHub release
+ * assets with an explicit SHA-256 digest are returned. Source archives and
+ * checksum-less binaries remain unavailable for installation.
+ */
+internal fun parseEchoReleaseAssets(json: String): List<EchoReleaseAsset> {
+    val release = JSONObject(json)
+    val tag = release.optString("tag_name").trim()
+    if (tag.isBlank()) return emptyList()
+    val assets = release.optJSONArray("assets") ?: return emptyList()
+    return (0 until assets.length()).mapNotNull { index ->
+        val asset = assets.optJSONObject(index) ?: return@mapNotNull null
+        val name = asset.optString("name").trim()
+        if (!name.endsWith(".eapk", true) && !name.endsWith(".apk", true)) return@mapNotNull null
+        val url = asset.optString("browser_download_url").toHttpUrlOrNull()
+            ?.takeIf {
+                it.isHttps && it.host == "github.com" &&
+                    it.username.isEmpty() && it.password.isEmpty()
+            } ?: return@mapNotNull null
+        val size = asset.optLong("size", -1L)
+        if (size !in 1L..(100L * 1024L * 1024L)) return@mapNotNull null
+        val digest = asset.optString("digest").trim().lowercase()
+            .removePrefix("sha256:")
+        if (!digest.matches(Regex("[0-9a-f]{64}"))) return@mapNotNull null
+        EchoReleaseAsset(tag, name, url.toString(), size, digest)
+    }.distinctBy { it.downloadUrl }
+}
