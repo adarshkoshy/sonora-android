@@ -8,6 +8,7 @@ import dev.brahmkshatriya.echo.common.settings.Settings
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -38,8 +39,26 @@ internal enum class EchoPackage(
         val bytes = file(context).inputStream().use { readPackage(it) }
         require(identify(bytes) == this)
         val dex = ZipInputStream(bytes.inputStream()).use { zip ->
-            while (checkNotNull(zip.nextEntry).name != "classes.dex") zip.closeEntry()
-            zip.readBytes()
+            var found: ByteArray? = null
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory && entry.name == "classes.dex") {
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_DEX_BYTES) { "Echo extension DEX exceeds the size limit" }
+                        output.write(buffer, 0, count)
+                    }
+                    found = output.toByteArray()
+                    break
+                }
+                zip.closeEntry()
+            }
+            requireNotNull(found) { "Echo package does not contain classes.dex" }
         }
         val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), ExtensionClient::class.java.classLoader!!)
         val instance = loader.loadClass("dev.brahmkshatriya.echo.extension.TestExtension")
@@ -49,15 +68,23 @@ internal enum class EchoPackage(
     }
 
     companion object {
+        private const val MAX_PACKAGE_BYTES = 100 * 1024 * 1024
+        private const val MAX_DEX_BYTES = 64 * 1024 * 1024
+
+        /** Read the complete package or reject it; never silently truncate a valid archive. */
         private fun readPackage(input: InputStream): ByteArray {
-            val bytes = ByteArray(512 * 1024)
-            var count = 0
-            while (count < bytes.size) {
-                val read = input.read(bytes, count, bytes.size - count)
-                if (read == -1) return bytes.copyOf(count)
-                count += read
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(32 * 1024)
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                require(total <= MAX_PACKAGE_BYTES) { "Echo package exceeds the 100 MiB limit" }
+                output.write(buffer, 0, read)
             }
-            error("Package too large")
+            require(total > 0) { "Echo package is empty" }
+            return output.toByteArray()
         }
 
         private fun identify(bytes: ByteArray): EchoPackage {
