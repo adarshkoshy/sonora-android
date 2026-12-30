@@ -106,6 +106,19 @@ internal fun SonoraMornyeDownloadsScreen(
         }
     }
 
+    LaunchedEffect(downloads) {
+        if (useLiveServices && downloads.any { item ->
+                item.status == MornyeDownloadStatus.FAILED &&
+                    item.message.contains("verification_required", ignoreCase = true)
+            }
+        ) {
+            catalogViewModel.refresh(
+                context,
+                message = "Account verification is required. Complete the verification step above, then retry the download.",
+            )
+        }
+    }
+
     val selectedProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
     val selectedQuality = selectedProvider?.qualityOptions?.firstOrNull { it.id == selectedQualityId }
 
@@ -393,6 +406,7 @@ internal fun SonoraMornyeDownloadsScreen(
                                     TextButton(onClick = {
                                         trackId = result.id
                                         trackTitle = result.name
+                                        trackArtist = result.artists
                                         catalog.providers.firstOrNull { it.id == result.providerId }?.let { provider ->
                                             selectedProviderId = provider.id
                                             selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
@@ -501,11 +515,13 @@ internal fun SonoraMornyeDownloadsScreen(
                                     priorityOrder = listOf(provider.id) + catalog.providers.filterNot { it.id == provider.id }.map { it.id },
                                     providerId = provider.id,
                                     title = trackTitle.trim(),
+                                    artist = trackArtist.trim(),
                                 )
                                 if (onEnqueueForTest != null) onEnqueueForTest.invoke(request)
                                 else downloadViewModel.enqueue(context, request)
                                 trackId = ""
                                 trackTitle = ""
+                                trackArtist = ""
                             },
                             enabled = trackId.isNotBlank() && selectedProvider != null && selectedQuality != null,
                             modifier = Modifier.fillMaxWidth().testTag("mornye-start-download"),
@@ -514,7 +530,7 @@ internal fun SonoraMornyeDownloadsScreen(
                             Text("Start download", modifier = Modifier.padding(start = 8.dp))
                         }
                         Text(
-                            "The selected source and its advertised quality are preferred. If unavailable, Sonora tries the next eligible provider/quality. Remote search is not connected to this form yet, so enter the source extension's track ID.",
+                            "The selected source and advertised quality are preferred. If unavailable, Sonora tries the next eligible provider/quality. Use online search above to choose a result, or paste a track ID accepted by the selected source extension.",
                             color = SonoraColors.Muted,
                             fontSize = 10.sp,
                         )
