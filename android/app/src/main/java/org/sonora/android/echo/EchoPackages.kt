@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import dalvik.system.InMemoryDexClassLoader
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
 import dev.brahmkshatriya.echo.common.settings.Settings
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -13,6 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 // Software releases are pinned by content, never by the name or manifest supplied by the picker.
@@ -144,6 +146,239 @@ internal enum class EchoPackage(
             }
             return provider
         }
+    }
+}
+
+internal data class EchoInstalledPackage(
+    val id: String,
+    val label: String,
+    val digest: String,
+    val file: File,
+    val installedAt: Long,
+    val pinned: EchoPackage? = null,
+) {
+    fun load(context: Context): ExtensionClient =
+        pinned?.load(context) ?: EchoDynamicPackages.load(context, this)
+}
+
+/**
+ * Verified catalog-installed Echo music packages. A .eapk is an APK archive;
+ * it is never trusted by suffix or catalog name alone. The release digest,
+ * APK manifest identity, supported Echo feature and declared DEX class must
+ * all agree before the extension is loaded.
+ */
+internal object EchoDynamicPackages {
+    private const val MAX_PACKAGE_BYTES = 100 * 1024 * 1024
+    private val idPattern = Regex("[A-Za-z0-9_.-]{1,128}")
+    private val classPattern = Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")
+
+    fun installFromRelease(
+        context: Context,
+        asset: org.sonora.android.EchoReleaseAsset,
+        expectedId: String,
+        label: String,
+    ): EchoInstalledPackage {
+        require(asset.isDigestPinned) { "Echo release has no published SHA-256 digest" }
+        require(asset.sizeBytes in 1L..MAX_PACKAGE_BYTES.toLong()) { "Echo package size is invalid" }
+        val initial = asset.downloadUrl.toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("Echo release URL is invalid")
+        require(initial.isHttps && initial.host == "github.com" &&
+            initial.username.isEmpty() && initial.password.isEmpty() && initial.port == 443 &&
+            initial.query == null && initial.fragment == null) {
+            "Echo release must come from a HTTPS GitHub release asset"
+        }
+
+        val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        var url = initial
+        repeat(4) { hop ->
+            val request = Request.Builder().url(url).header("Accept", "application/octet-stream").build()
+            client.newCall(request).execute().use { response ->
+                if (response.code in 300..399) {
+                    require(hop < 3) { "Echo release redirected too many times" }
+                    val location = response.header("Location")
+                        ?: throw IllegalArgumentException("Echo release redirect has no location")
+                    val redirected = url.resolve(location)
+                        ?: throw IllegalArgumentException("Echo release redirect URL is invalid")
+                    require(redirected.isHttps && redirected.username.isEmpty() &&
+                        redirected.password.isEmpty() && redirected.port == 443 &&
+                        redirected.host in setOf(
+                            "github.com",
+                            "release-assets.githubusercontent.com",
+                            "objects.githubusercontent.com",
+                        )) { "Echo release redirected to an untrusted host" }
+                    url = redirected
+                    return@repeat
+                }
+                require(response.isSuccessful) { "Echo package download failed (HTTP ${response.code})" }
+                val body = response.body ?: throw IllegalArgumentException("Echo release has an empty body")
+                return install(context, body.byteStream(), expectedId, label, asset.sha256, asset.sizeBytes)
+            }
+        }
+        throw IllegalArgumentException("Echo package download did not complete")
+    }
+
+    fun install(
+        context: Context,
+        input: InputStream,
+        expectedId: String,
+        label: String,
+        expectedSha256: String,
+        expectedSize: Long,
+    ): EchoInstalledPackage {
+        require(expectedId.matches(idPattern)) { "Echo catalog extension ID is invalid" }
+        require(label.isNotBlank() && label.length <= 160) { "Echo extension label is invalid" }
+        val digestExpected = expectedSha256.lowercase().removePrefix("sha256:")
+        require(digestExpected.matches(Regex("[0-9a-f]{64}"))) {
+            "Echo release is missing a valid SHA-256 digest"
+        }
+        require(expectedSize in 1L..MAX_PACKAGE_BYTES.toLong()) { "Echo package size is invalid" }
+
+        val root = File(context.noBackupFilesDir, "echo/catalog").apply {
+            check(exists() || mkdirs()) { "Cannot create Echo package directory" }
+        }
+        val staging = File(root, ".staging-${UUID.randomUUID()}").apply {
+            check(mkdirs()) { "Cannot create Echo package staging directory" }
+        }
+        try {
+            val apk = File(staging, "extension.apk")
+            val md = MessageDigest.getInstance("SHA-256")
+            var total = 0L
+            input.use { source ->
+                apk.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_PACKAGE_BYTES) { "Echo package exceeds the 100 MiB limit" }
+                        md.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                    output.flush()
+                }
+            }
+            require(total == expectedSize) { "Echo package size does not match release metadata" }
+            val digest = md.digest().joinToString("") { "%02x".format(it) }
+            require(digest == digestExpected) { "Echo package SHA-256 checksum mismatch" }
+            val manifest = readManifest(context, apk)
+            require(manifest.id == expectedId) { "Echo APK manifest ID does not match the selected catalog entry" }
+            require(manifest.music) { "Echo package does not declare the music extension feature" }
+
+            val installedAt = System.currentTimeMillis()
+            val metadata = org.json.JSONObject()
+                .put("id", expectedId)
+                .put("label", label)
+                .put("digest", digest)
+                .put("installed_at", installedAt)
+            File(staging, "metadata.json").writeText(metadata.toString(), Charsets.UTF_8)
+
+            val target = File(root, expectedId)
+            val backup = File(root, ".backup-${expectedId}-${UUID.randomUUID()}")
+            if (target.exists()) {
+                check(target.renameTo(backup)) { "Could not stage previous Echo extension version" }
+            }
+            if (!staging.renameTo(target)) {
+                if (backup.exists()) backup.renameTo(target)
+                throw IllegalStateException("Could not publish verified Echo extension")
+            }
+            backup.deleteRecursively()
+            return EchoInstalledPackage(
+                expectedId,
+                label,
+                digest,
+                File(target, "extension.apk"),
+                installedAt,
+            )
+        } catch (error: Exception) {
+            staging.deleteRecursively()
+            throw error
+        }
+    }
+
+    fun installed(context: Context): List<EchoInstalledPackage> {
+        val root = File(context.noBackupFilesDir, "echo/catalog")
+        val entries = root.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") }
+            .mapNotNull { directory ->
+                runCatching {
+                    val metadataFile = File(directory, "metadata.json")
+                    val metadata = org.json.JSONObject(metadataFile.readText(Charsets.UTF_8))
+                    val id = metadata.getString("id")
+                    val label = metadata.getString("label")
+                    val digest = metadata.getString("digest").lowercase()
+                    val installedAt = metadata.optLong("installed_at")
+                    val apk = File(directory, "extension.apk")
+                    require(id.matches(idPattern) && id == directory.name)
+                    require(digest.matches(Regex("[0-9a-f]{64}")) && apk.isFile)
+                    EchoInstalledPackage(id, label, digest, apk, installedAt)
+                }.getOrNull()
+            }
+            .sortedByDescending { it.installedAt }
+        return entries.distinctBy { it.id }
+    }
+
+    fun load(context: Context, pkg: EchoInstalledPackage): ExtensionClient {
+        val bytesDigest = pkg.file.inputStream().use { input ->
+            val md = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(32 * 1024)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_PACKAGE_BYTES) { "Echo package exceeds the 100 MiB limit" }
+                md.update(buffer, 0, count)
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
+        }
+        require(bytesDigest == pkg.digest) { "Installed Echo package checksum mismatch" }
+        val manifest = readManifest(context, pkg.file)
+        require(manifest.id == pkg.id && manifest.music) { "Installed Echo package identity changed" }
+        val optimized = File(context.codeCacheDir, "echo-dex/${pkg.id}").apply {
+            check(exists() || mkdirs()) { "Could not create Echo DEX optimization directory" }
+        }
+        val loader = dalvik.system.DexClassLoader(
+            pkg.file.absolutePath,
+            optimized.absolutePath,
+            null,
+            ExtensionClient::class.java.classLoader,
+        )
+        val type = loader.loadClass(manifest.className)
+            .asSubclass(ExtensionClient::class.java)
+        require(type.classLoader === loader) { "Echo class did not originate from the verified extension APK" }
+        val instance = type.getDeclaredConstructor().newInstance()
+        instance.setSettings(ExtensionSettings(context.getSharedPreferences("echo_${pkg.id}", Context.MODE_PRIVATE)))
+        return instance
+    }
+
+    private data class EchoManifest(val id: String, val className: String, val music: Boolean)
+
+    @Suppress("DEPRECATION")
+    private fun readManifest(context: Context, file: File): EchoManifest {
+        val info = context.packageManager.getPackageArchiveInfo(
+            file.absolutePath,
+            PackageManager.GET_META_DATA,
+        ) ?: throw IllegalArgumentException("Echo package has an invalid Android manifest")
+        val metadata = info.applicationInfo?.metaData
+            ?: throw IllegalArgumentException("Echo manifest is missing application metadata")
+        val id = metadata.getString("id")
+            ?: throw IllegalArgumentException("Echo manifest is missing the id metadata")
+        val className = metadata.getString("class")
+            ?: throw IllegalArgumentException("Echo manifest is missing the class metadata")
+        require(id.matches(idPattern)) { "Echo manifest ID is invalid" }
+        require(className.matches(classPattern)) { "Echo manifest class name is invalid" }
+        require(!className.startsWith("java.") && !className.startsWith("android.") &&
+            !className.startsWith("dev.brahmkshatriya.echo.common.")) {
+            "Echo extension class uses a reserved package"
+        }
+        val features = info.reqFeatures.orEmpty().mapNotNull { it.name }.toSet()
+        require(features.contains("dev.brahmkshatriya.echo.music")) {
+            "Echo package does not declare the music extension feature"
+        }
+        return EchoManifest(id, className, true)
     }
 }
 
