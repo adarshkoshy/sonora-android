@@ -318,7 +318,7 @@ internal fun SonoraMornyeDownloadsScreen(
                                             selectedProviderId = provider.id
                                             selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
                                         }
-                                    }, enabled = useLiveServices) {
+                                    }) {
                                         Text("Use ID")
                                     }
                                 }
