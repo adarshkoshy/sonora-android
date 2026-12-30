@@ -184,8 +184,7 @@ impl MornyeExtensionRuntime {
             providers.push(provider.clone());
             self.manager
                 .set_lyrics_providers_json(
-                    serde_json::to_string(&providers)
-                        .map_err(|error| error.to_string())?,
+                    serde_json::to_string(&providers).map_err(|error| error.to_string())?,
                 )
                 .map_err(|error| error.to_string())?;
         }
@@ -208,7 +207,9 @@ impl MornyeExtensionRuntime {
         match (result, restore) {
             (Ok(value), Ok(())) => Ok(value),
             (Err(error), _) => Err(error),
-            (Ok(_), Err(error)) => Err(format!("lyrics fetched but provider order could not be restored: {error}")),
+            (Ok(_), Err(error)) => Err(format!(
+                "lyrics fetched but provider order could not be restored: {error}"
+            )),
         }
     }
 
