@@ -173,6 +173,14 @@ impl MornyeExtensionRuntime {
             .map_err(|error| error.to_string())
     }
 
+    /// Consumes an OAuth callback state and returns the extension ID that owns it.
+    pub fn consume_extension_callback_state(&self, state: String) -> Result<String, String> {
+        self.manager
+            .environment()
+            .consume_callback_state(state)
+            .map_err(|error| error.to_string())
+    }
+
     /// Resolves a one-time Mornye callback state to its owning extension ID.
     pub fn resolve_extension_callback_state(&self, state: String) -> Result<String, String> {
         self.manager
