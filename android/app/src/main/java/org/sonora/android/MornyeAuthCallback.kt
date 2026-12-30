@@ -30,12 +30,14 @@ internal object MornyeAuthCallbackParser {
 
         return when (uri.host) {
             "session-grant" -> {
-                if (uri.queryParameterNames != setOf("state", "grant")) return null
+                val names = uri.queryParameterNames
+                if (names !in setOf(setOf("state", "grant"), setOf("state", "grant", "cb_version"))) return null
+                if ("cb_version" in names && uri.getQueryParameters("cb_version").singleOrNull() != "v2grant") return null
                 val grant = uri.getQueryParameters("grant").singleOrNull()
                     ?.takeIf { it.isNotBlank() && it.length <= 8192 } ?: return null
                 MornyeAuthCallback.SessionGrant(state, grant)
             }
-            "callback" -> {
+            "callback", "spotify-callback" -> {
                 if (uri.queryParameterNames != setOf("state", "code")) return null
                 val code = uri.getQueryParameters("code").singleOrNull()
                     ?.takeIf { it.isNotBlank() && it.length <= 8192 } ?: return null
