@@ -65,6 +65,40 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyeMetadataSearchResultCanPopulateDownloadQueueForm() {
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(
+                        metadataResults = listOf(
+                            org.sonora.android.mornye.MornyeMetadataSearchResult(
+                                id = "online-track-42",
+                                name = "Online Fixture Song",
+                                artists = "Fixture Artist",
+                                albumName = "Fixture Album",
+                                coverUrl = "",
+                                durationMs = 180_000,
+                                providerId = "fixture-metadata",
+                            ),
+                        ),
+                    ),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
+        compose.onNodeWithText("Fixture Artist · Fixture Album").assertIsDisplayed()
+        compose.onNodeWithText("Use ID").performClick()
+        compose.onNodeWithText("online-track-42").assertIsDisplayed()
+        compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
+    }
+
+    @Test
     fun mornyePopulatedProvidersSelectQualityAndBuildExpectedQueueRequest() {
         val providers = listOf(
             org.sonora.android.mornye.MornyeDownloadProvider(
