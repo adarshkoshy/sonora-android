@@ -120,6 +120,48 @@ mod android {
                 .map_err(MornyeBridgeError::from)
         }
 
+        /// Returns a pending signed-session verification challenge, if any.
+        pub fn pending_extension_auth_json(
+            &self,
+            extension_id: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .pending_extension_auth_json(extension_id)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Resolves a Mornye one-time callback state to its extension ID.
+        pub fn resolve_extension_callback_state(
+            &self,
+            state: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .resolve_extension_callback_state(state)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Stores a signed-session grant and completes the extension's host action.
+        pub fn complete_extension_session_grant(
+            &self,
+            extension_id: String,
+            grant: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .complete_extension_session_grant(extension_id, grant)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Supplies an OAuth authorization code to the extension auth host.
+        pub fn set_extension_auth_code(
+            &self,
+            extension_id: String,
+            code: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .set_extension_auth_code(extension_id, code)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Returns a full snapshot of Mornye's native download progress registry.
         pub fn download_progress_json(&self) -> Result<String, MornyeBridgeError> {
             self.runtime
