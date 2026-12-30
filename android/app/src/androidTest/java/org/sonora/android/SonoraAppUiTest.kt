@@ -65,6 +65,41 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyeLyricsExtensionsAndResultsAreVisible() {
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(
+                        lyricsExtensions = listOf(
+                            org.sonora.android.mornye.MornyeLyricsExtension(
+                                id = "apple-music",
+                                displayName = "Apple Music",
+                            ),
+                        ),
+                        lyricsResult = org.sonora.android.mornye.MornyeLyricsResult(
+                            extensionId = "apple-music",
+                            source = "Apple Music",
+                            syncType = "LINE_SYNCED",
+                            instrumental = false,
+                            lyrics = "[00:01.00]Fixture lyric line",
+                        ),
+                    ),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = {},
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("LYRICS FROM INSTALLED EXTENSIONS").assertIsDisplayed()
+        compose.onNodeWithText("Apple Music").assertIsDisplayed()
+        compose.onNodeWithText("apple-music").assertIsDisplayed()
+        compose.onNodeWithText("Fixture lyric line").assertIsDisplayed()
+    }
+
+    @Test
     fun mornyeMetadataSearchResultCanPopulateDownloadQueueForm() {
         compose.setContent {
             SonoraTheme {
