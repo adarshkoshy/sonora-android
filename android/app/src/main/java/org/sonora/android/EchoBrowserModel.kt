@@ -31,7 +31,8 @@ internal data class EchoState(
     val loading: Boolean = false,
     val error: String? = null,
     val nowPlaying: AudioTrack? = null,
-    val installing: Boolean = false
+    val installing: Boolean = false,
+    val installedExtensions: List<androidx.media3.common.MediaItem> = emptyList()
 )
 
 // Sonora owns the native extension session. No other Android application is required.
@@ -154,6 +155,11 @@ internal class EchoBrowserModel(
         else mutable.value = state.value.copy(error = "Could not remove the extension.")
     }
 
+    fun selectExtension(id: String, title: String) {
+        val root = state.value.path.firstOrNull() ?: EchoFolder("root", "Echo extensions")
+        browse(listOf(root, EchoFolder("root/$id", title)))
+    }
+
     fun browse(path: List<EchoFolder> = state.value.path) {
         request?.cancel()
         mutable.value = state.value.copy(loading = true, path = path, error = null, items = emptyList())
@@ -171,7 +177,12 @@ internal class EchoBrowserModel(
                         }).build()
                         checkNotNull(client.getChildren(folder.id, 0, 100, params).result().value).toList()
                     }
-                    mutable.value = state.value.copy(path = current, items = items, loading = false)
+                    mutable.value = state.value.copy(
+                        path = current,
+                        items = items,
+                        installedExtensions = if (folder.id == "root") items else state.value.installedExtensions,
+                        loading = false
+                    )
                 }
             } catch (_: TimeoutCancellationException) {
                 mutable.value = state.value.copy(loading = false, error = "Echo took too long to respond.")
