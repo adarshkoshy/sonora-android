@@ -49,6 +49,9 @@ class MornyeRuntimeOwner private constructor(
     suspend fun pendingExtensionAuthJson(extensionId: String): String =
         withContext(Dispatchers.IO) { bridge.pendingExtensionAuthJson(extensionId) }
 
+    suspend fun consumeExtensionCallbackState(state: String): String =
+        withContext(Dispatchers.IO) { bridge.consumeExtensionCallbackState(state) }
+
     suspend fun resolveExtensionCallbackState(state: String): String =
         withContext(Dispatchers.IO) { bridge.resolveExtensionCallbackState(state) }
 
