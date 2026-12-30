@@ -380,12 +380,23 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                 },
                 dismissButton = { TextButton({ catalog.respond(false) }) { Text("Cancel") } })
         }
-        if (switching) EchoChooser(echoState, { switching = false }) { pkg ->
+        if (switching) EchoChooser(echoState, { switching = false }) { extensionId ->
             switching = false
-            if (destination != SonoraDestination.Echo) openSource(SonoraDestination.Echo)
-            echo.browse(if (pkg == null) emptyList() else listOf(
-                EchoFolder("root", "Echo extensions"), EchoFolder("root/" + pkg.id, pkg.label)
-            ))
+            if (extensionId == null) {
+                if (destination != SonoraDestination.Repo) openSource(SonoraDestination.Repo)
+            } else {
+                if (destination != SonoraDestination.Echo) openSource(SonoraDestination.Echo)
+                val label = echoState.items.firstOrNull { it.mediaId == "root/$extensionId" }
+                    ?.mediaMetadata?.title?.toString()
+                    ?: org.sonora.android.echo.EchoPackage.entries.firstOrNull { it.id == extensionId }?.label
+                    ?: org.sonora.android.echo.EchoDynamicPackages.installed(context)
+                        .firstOrNull { it.id == extensionId }?.label
+                    ?: extensionId
+                echo.browse(listOf(
+                    EchoFolder("root", "Echo extensions"),
+                    EchoFolder("root/$extensionId", label)
+                ))
+            }
         }
         if (showPlayer && selected != null) {
             SonoraNowPlaying(
