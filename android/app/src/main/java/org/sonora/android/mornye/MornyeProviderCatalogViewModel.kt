@@ -37,8 +37,7 @@ class MornyeProviderCatalogViewModel : ViewModel() {
             mutableState.value = mutableState.value.copy(loading = true, error = null, message = message)
             var owner: MornyeRuntimeOwner? = null
             try {
-                val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
-                val activeOwner = MornyeRuntimeOwner.create(appContext, version)
+                val activeOwner = MornyeRuntimeOwner.create(appContext)
                 owner = activeOwner
                 val json = activeOwner.downloadProvidersJson(emptyList())
                 val providers = MornyeProviderCatalogParser.parse(json)
@@ -126,8 +125,7 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     mutableState.value = mutableState.value.copy(installing = false, message = "Installation cancelled")
                     return@launch
                 }
-                val version = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName ?: "0"
-                val activeOwner = MornyeRuntimeOwner.create(appContext, version)
+                val activeOwner = MornyeRuntimeOwner.create(appContext)
                 owner = activeOwner
                 val info = org.json.JSONObject(activeOwner.installPackage(packageFile.absolutePath))
                 val installedId = info.getString("id")
