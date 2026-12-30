@@ -867,7 +867,7 @@ private fun SonoraSearch(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SonoraArtwork(
-                            model = result.coverUrl.takeIf { it.isNotBlank() }?.let(android.net.Uri::parse),
+                            model = result.coverUrl.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) },
                             contentDescription = null,
                             modifier = Modifier.size(46.dp),
                             cornerRadius = 7.dp
