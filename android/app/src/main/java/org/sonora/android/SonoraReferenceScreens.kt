@@ -35,6 +35,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,6 +95,13 @@ private fun SessionStatusRow(title: String, status: String) {
     }
 }
 
+private data class SonoraSettingItem(
+    val title: String,
+    val icon: ImageVector,
+    val detail: String,
+    val action: (() -> Unit)? = null
+)
+
 @Composable
 internal fun SonoraSettings(
     hasPermission: Boolean,
@@ -104,28 +113,28 @@ internal fun SonoraSettings(
 ) {
     var search by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val groups = listOf(
-        listOf("Appearance", Icons.Rounded.Palette, "Theme, colors and layout", null),
-        listOf("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onSessions),
-        listOf("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization", null),
-        listOf("Podcasts and audiobooks", Icons.Rounded.Podcasts, "Spoken audio preferences", null),
-        listOf("Local Library", Icons.Rounded.MusicNote, if (hasPermission) "$trackCount tracks on this device" else "Audio access is not granted", null),
-        listOf("Network storage", Icons.Rounded.Dns, "Connect remote music libraries", null),
-        listOf("Mornye on other devices", Icons.Rounded.DesktopWindows, "Manage connected devices · Beta", onSessions),
-        listOf("Download", Icons.Rounded.Download, "Manage provider downloads", onOpenMornyeDownloads),
-        listOf("Extensions", Icons.Rounded.Extension, "Browse music extensions", onOpenEcho),
-        listOf("Files & Folders", Icons.Rounded.FolderOpen, "Choose folders and file access", null),
-        listOf("Metadata", Icons.Rounded.Sell, "Tags, artwork and track information", null),
-        listOf("App", Icons.Rounded.Tune, "Application preferences", null),
-        listOf("Notifications and widgets", Icons.Rounded.Notifications, "Playback notifications and widgets", null),
-        listOf("Lock screen", Icons.Rounded.Lock, "Lock-screen playback controls", null),
-        listOf("Storage & Cache", Icons.Rounded.Storage, "Manage cached data", null),
-        listOf("Backup & Restore", Icons.Rounded.History, "Back up and restore settings", null),
-        listOf("Logs", Icons.Rounded.Description, "Diagnostics and application logs", null),
-        listOf("Support Development", Icons.Rounded.FavoriteBorder, "Support the project", null),
-        listOf("About", Icons.Rounded.Info, "Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}", null)
+        SonoraSettingItem("Appearance", Icons.Rounded.Palette, "Theme, colors and layout"),
+        SonoraSettingItem("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onSessions),
+        SonoraSettingItem("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization"),
+        SonoraSettingItem("Podcasts and audiobooks", Icons.Rounded.Podcasts, "Spoken audio preferences"),
+        SonoraSettingItem("Local Library", Icons.Rounded.MusicNote, if (hasPermission) "$trackCount tracks on this device" else "Audio access is not granted"),
+        SonoraSettingItem("Network storage", Icons.Rounded.Dns, "Connect remote music libraries"),
+        SonoraSettingItem("Mornye on other devices", Icons.Rounded.DesktopWindows, "Manage connected devices · Beta", onSessions),
+        SonoraSettingItem("Download", Icons.Rounded.Download, "Manage provider downloads", onOpenMornyeDownloads),
+        SonoraSettingItem("Extensions", Icons.Rounded.Extension, "Browse music extensions", onOpenEcho),
+        SonoraSettingItem("Files & Folders", Icons.Rounded.FolderOpen, "Choose folders and file access"),
+        SonoraSettingItem("Metadata", Icons.Rounded.Sell, "Tags, artwork and track information"),
+        SonoraSettingItem("App", Icons.Rounded.Tune, "Application preferences"),
+        SonoraSettingItem("Notifications and widgets", Icons.Rounded.Notifications, "Playback notifications and widgets"),
+        SonoraSettingItem("Lock screen", Icons.Rounded.Lock, "Lock-screen playback controls"),
+        SonoraSettingItem("Storage & Cache", Icons.Rounded.Storage, "Manage cached data"),
+        SonoraSettingItem("Backup & Restore", Icons.Rounded.History, "Back up and restore settings"),
+        SonoraSettingItem("Logs", Icons.Rounded.Description, "Diagnostics and application logs"),
+        SonoraSettingItem("Support Development", Icons.Rounded.FavoriteBorder, "Support the project"),
+        SonoraSettingItem("About", Icons.Rounded.Info, "Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}")
     )
-    val visible = groups.filter { (title, _, detail, _) ->
-        search.isBlank() || title.toString().contains(search, true) || detail.toString().contains(search, true)
+    val visible = groups.filter {
+        search.isBlank() || it.title.contains(search, true) || it.detail.contains(search, true)
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -163,12 +172,7 @@ internal fun SonoraSettings(
         visible.chunked(4).forEach { entries ->
             SettingsGroup {
                 entries.forEachIndexed { index, entry ->
-                    val title = entry[0] as String
-                    val icon = entry[1] as ImageVector
-                    val detail = entry[2] as String
-                    @Suppress("UNCHECKED_CAST")
-                    val action = entry[3] as (() -> Unit)?
-                    SettingsInfoRow(icon, title, detail, "", onClick = action)
+                    SettingsInfoRow(entry.icon, entry.title, entry.detail, "", onClick = entry.action)
                     if (index != entries.lastIndex) SettingsDivider()
                 }
             }
