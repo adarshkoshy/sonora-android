@@ -1085,7 +1085,38 @@ private fun SonoraNowPlaying(
     val white = Color.White
     val soft = white.copy(.72f)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff242434))) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .background(Color(0xff242434))
+                .pointerInput(onClose) {
+                    var dragEligible = false
+                    var downwardDrag = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { offset ->
+                            // The artwork/header region is a generous swipe target. Keep
+                            // transport controls and the seek/volume sliders interactive.
+                            dragEligible = offset.y <= size.height * .68f
+                            downwardDrag = 0f
+                        },
+                        onVerticalDrag = { change, amount ->
+                            if (dragEligible && amount > 0f) {
+                                downwardDrag += amount
+                                change.consume()
+                            }
+                        },
+                        onDragEnd = {
+                            if (dragEligible && downwardDrag >= 80.dp.toPx()) onClose()
+                            dragEligible = false
+                            downwardDrag = 0f
+                        },
+                        onDragCancel = {
+                            dragEligible = false
+                            downwardDrag = 0f
+                        }
+                    )
+                }
+                .semantics { contentDescription = "Now playing surface" }
+        ) {
             val height = maxHeight
             val art = track.artworkUri
             val wash = androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -1208,23 +1239,7 @@ private fun SonoraNowPlaying(
                     else -> "Playing on " + android.os.Build.MODEL
                 }, color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
-            var downwardDrag by remember { mutableFloatStateOf(0f) }
             IconButton(onClose, Modifier.align(Alignment.TopCenter).statusBarsPadding().width(72.dp)
-                .pointerInput(onClose) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, amount ->
-                            if (amount > 0f) {
-                                downwardDrag += amount
-                                change.consume()
-                            }
-                        },
-                        onDragEnd = {
-                            if (downwardDrag >= 80.dp.toPx()) onClose()
-                            downwardDrag = 0f
-                        },
-                        onDragCancel = { downwardDrag = 0f }
-                    )
-                }
                 .semantics { contentDescription = "Close now playing; swipe down to minimize" }) {
                 Box(Modifier.size(36.dp, 5.dp).background(soft, CircleShape))
             }
