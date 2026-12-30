@@ -43,21 +43,55 @@ internal fun EchoSwitch(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun EchoChooser(state: EchoState, dismiss: () -> Unit, choose: (EchoPackage?) -> Unit) {
+internal fun EchoChooser(state: EchoState, dismiss: () -> Unit, choose: (String?) -> Unit) {
     val context = LocalContext.current
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Switch Echo extension") }, text = {
-        Column {
-            EchoPackage.entries.forEach { pkg ->
-                val installed = pkg.file(context).isFile
-                TextButton({ choose(pkg) }, Modifier.fillMaxWidth(), enabled = installed && !state.installing) {
-                    Text(pkg.label, Modifier.weight(1f))
-                    if (!installed) Text("Not installed")
-                    else if (state.path.getOrNull(1)?.id == "root/" + pkg.id) Icon(Icons.Rounded.Check, "Selected")
+    val installed = remember(context) {
+        EchoPackage.entries.filter { it.file(context).isFile }.map { it.id to it.label } +
+            org.sonora.android.echo.EchoDynamicPackages.installed(context).map { it.id to it.label }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Music Extensions")
+                Text("Choose the service Sonora should browse.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                installed.forEach { (id, label) ->
+                    val selected = state.path.getOrNull(1)?.id == "root/$id"
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .12f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+                            .clickable(enabled = !state.installing) { choose(id) }
+                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Extension, null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(label, Modifier.weight(1f).padding(start = 12.dp),
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        if (selected) Icon(Icons.Rounded.CheckCircle, "Active extension",
+                            tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (installed.isEmpty()) {
+                    Text("No Echo extensions are installed. Add one from Extension Repo.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-    }, confirmButton = { TextButton({ choose(null) }, enabled = !state.installing) { Text("Manage extensions") } },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+        },
+        confirmButton = {
+            TextButton(onClick = { choose(null) }, enabled = !state.installing) {
+                Text("Manage extensions")
+            }
+        },
+        dismissButton = { TextButton(dismiss) { Text("Close") } }
+    )
 }
 
 @Composable
