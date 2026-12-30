@@ -134,6 +134,38 @@ impl MornyeExtensionRuntime {
             .map_err(|error| format!("Mornye returned invalid installed-extension data: {error}"))
     }
 
+    /// Lists every installed Mornye extension, including metadata, lyrics and download providers.
+    pub fn installed_extensions_json(&self) -> Result<String, String> {
+        self.manager.installed().map_err(|error| error.to_string())
+    }
+
+    /// Runs Mornye's native multi-provider metadata search.
+    pub fn search_metadata_providers_json(
+        &self,
+        query: String,
+        limit: i64,
+        include_extensions: bool,
+        item_id: String,
+        timeout_ms: u64,
+    ) -> Result<String, String> {
+        self.manager
+            .search_metadata_providers(query, limit, include_extensions, item_id, timeout_ms)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Invokes one typed Mornye metadata, lyrics, search or URL-handler operation.
+    pub fn provider_call_json(
+        &self,
+        extension_id: String,
+        method: String,
+        arguments_json: String,
+        timeout_ms: u64,
+    ) -> Result<String, String> {
+        self.manager
+            .provider_call(extension_id, method, arguments_json, None, timeout_ms)
+            .map_err(|error| error.to_string())
+    }
+
     /// Returns the current native download progress snapshot as JSON.
     pub fn download_progress_json(&self) -> Result<String, String> {
         self.manager
