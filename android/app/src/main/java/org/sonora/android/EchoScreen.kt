@@ -42,7 +42,10 @@ internal fun EchoScreen(
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
     }
     BackHandler { back() }
-    LaunchedEffect(Unit) { if (!state.installing && (model.browser == null || state.path.size <= 1)) model.browse() }
+    LaunchedEffect(Unit) {
+        // Each entry from Settings opens the Echo catalog root, not the last nested folder.
+        if (!state.installing) model.browse(emptyList())
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::back) {
