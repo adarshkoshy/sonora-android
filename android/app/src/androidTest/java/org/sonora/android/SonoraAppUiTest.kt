@@ -318,11 +318,11 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Repository URL").performTextInput("http://invalid")
         compose.onNodeWithText("Add Repository").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(5000) {
-            compose.onAllNodesWithText("Couldn’t load repository", substring = true).assertCountEquals(1)
+            compose.onAllNodesWithText("Couldn’t load repository", substring = true).fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithText("Open Echo").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodesWithText("Music from Echo").assertCountEquals(1)
+            compose.onAllNodesWithText("Music from Echo").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
@@ -340,7 +340,7 @@ class SonoraAppUiTest {
             compose.onNodeWithContentDescription("Switch Echo extension").performClick()
             compose.onNodeWithText(pkg.label).performClick()
             compose.waitUntil(10000) {
-                compose.onAllNodesWithText("Search").assertCountEquals(2)
+                compose.onAllNodesWithText("Search").fetchSemanticsNodes().size == 2
             }
             compose.onNodeWithText(pkg.label).assertIsDisplayed()
             compose.onNodeWithText("Repo").performClick()
@@ -387,7 +387,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Settings").assertCountEquals(1)
+            compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithTag("settings-screen-title").assertIsDisplayed()
     }
@@ -399,7 +399,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Download").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Mornye downloads").assertCountEquals(1)
+            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
         compose.onNodeWithTag("mornye-download-queue-heading").assertExists()
@@ -412,7 +412,7 @@ class SonoraAppUiTest {
         // The Settings page header is the stable navigation landmark; the section title
         // is farther down the scrollable content and should be queried after restoration.
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Settings").assertCountEquals(1)
+            compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithTag("settings-screen-title").assertIsDisplayed()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
@@ -678,7 +678,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Download").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodesWithText("Mornye downloads").assertCountEquals(1)
+            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().size == 1
         }
         compose.onNodeWithTag("mornye-queue-download-heading").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
