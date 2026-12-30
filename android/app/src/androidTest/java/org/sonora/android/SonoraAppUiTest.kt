@@ -295,7 +295,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("About").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Playback speed").assertIsDisplayed()
-        compose.onNodeWithText("1.00x").assertIsDisplayed()
+        compose.onAllNodesWithText("1.00x").assertCountEquals(2)
         compose.onNodeWithText("1.50x").performClick()
         compose.onNodeWithText("1.50x").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to settings").performClick()
@@ -313,7 +313,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Extensions").performScrollTo().performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
-        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runCatching { compose.onNodeWithText("Settings").assertIsDisplayed() }.isSuccess
+        }
     }
 
     @Test
@@ -322,6 +324,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Download").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
         compose.onNodeWithText("DOWNLOAD QUEUE").assertExists()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
@@ -354,7 +359,7 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = true, tracksForTest = emptyList()) }
 
         compose.onAllNodesWithText("Home", substring = false)[0].assertIsDisplayed()
-        compose.onNodeWithText("Edit Home").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Edit Home").performClick()
         compose.onNodeWithText("Top Picks for You").assertIsDisplayed()
         compose.onNodeWithText("Recently Played").assertIsDisplayed()
         compose.onNodeWithText("Quick play").assertIsDisplayed()
@@ -581,6 +586,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Download").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertIsDisplayed()
         // The empty-state text can exist in a retained navigation composition while
         // provider discovery is still loading. Require the refresh action to return
