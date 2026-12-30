@@ -148,6 +148,7 @@ internal fun RepoPage(
     val context = LocalContext.current
     var url by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<RepoEntry?>(null) }
+    var pendingEcho by remember { mutableStateOf<Pair<RepoEntry, EchoReleaseAsset>?>(null) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val busy = catalog.installing || echoState.installing || state.loading
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp).imePadding()) {
@@ -245,7 +246,7 @@ internal fun RepoPage(
                         if (entry.sourceKind == "echo") {
                             val releaseKey = entry.identifier.ifBlank { entry.releaseMetadataUrl }
                             val releaseAssets = state.echoReleases[releaseKey].orEmpty()
-                            Text("Release metadata only — package verification is not yet available.",
+                            Text("Release assets are downloaded only with published SHA-256 checksums and are installed only when the APK manifest matches the selected catalog ID and declares Echo music support.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                             state.echoReleaseErrors[releaseKey]?.let {
                                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
@@ -255,9 +256,25 @@ internal fun RepoPage(
                                     Text(asset.name, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                     Text("Release ${asset.tag} · ${asset.sizeBytes / 1024} KiB",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
-                                    Text(if (asset.isDigestPinned) "SHA-256 published · install verification pending"
-                                        else "No SHA-256 digest · not installable",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text(
+                                            if (asset.isDigestPinned) "SHA-256 published · manifest verification required"
+                                            else "No SHA-256 digest · not installable",
+                                            Modifier.weight(1f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 10.sp,
+                                        )
+                                        if (asset.isDigestPinned && entry.identifier.isNotBlank()) {
+                                            OutlinedButton(
+                                                onClick = { pendingEcho = entry to asset },
+                                                enabled = !busy && !echoState.installing,
+                                            ) { Text("Install Echo") }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -275,5 +292,25 @@ internal fun RepoPage(
                 if (entry.echo != null) echo.install(entry.echo)
                 else mornye.installPackage(context, Uri.parse(entry.packageUrl.ifBlank { entry.url }), entry.digest, entry.identifier)
             }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
+    }
+}
+    pendingEcho?.let { (entry, asset) ->
+        AlertDialog(
+            onDismissRequest = { pendingEcho = null },
+            title = { Text("Install ${entry.name}?") },
+            text = {
+                Text(
+                    "Sonora will verify the release SHA-256 digest, APK manifest extension ID, declared Echo music feature and implementation class before loading this package. Extensions run with Sonora's permissions. Install only from developers you trust.\n\n" +
+                        asset.name + "\nRelease ${asset.tag}\nSHA-256: ${asset.sha256}"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingEcho = null
+                    echo.installRelease(asset, entry.identifier, entry.name)
+                }) { Text("Install verified package") }
+            },
+            dismissButton = { TextButton(onClick = { pendingEcho = null }) { Text("Cancel") } },
+        )
     }
 }
