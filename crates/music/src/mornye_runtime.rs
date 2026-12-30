@@ -195,7 +195,8 @@ impl MornyeExtensionRuntime {
         extension_id: String,
         action: String,
     ) -> Result<(), String> {
-        let response = self.manager
+        let response = self
+            .manager
             .invoke_action(extension_id.clone(), action.clone())
             .map_err(|error| error.to_string())?;
         let result: serde_json::Value = serde_json::from_str(&response)
@@ -203,10 +204,14 @@ impl MornyeExtensionRuntime {
         if result.get("success").and_then(serde_json::Value::as_bool) == Some(true) {
             return Ok(());
         }
-        let detail = result.get("error").and_then(serde_json::Value::as_str)
+        let detail = result
+            .get("error")
+            .and_then(serde_json::Value::as_str)
             .or_else(|| result.get("message").and_then(serde_json::Value::as_str))
             .unwrap_or("extension did not report success");
-        Err(format!("extension action '{action}' failed for '{extension_id}': {detail}"))
+        Err(format!(
+            "extension action '{action}' failed for '{extension_id}': {detail}"
+        ))
     }
 
     /// Completes a device verification grant through Mornye's host-managed session flow.
