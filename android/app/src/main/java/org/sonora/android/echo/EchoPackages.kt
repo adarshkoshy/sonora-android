@@ -1,6 +1,7 @@
 package org.sonora.android.echo
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import dalvik.system.InMemoryDexClassLoader
 import dev.brahmkshatriya.echo.common.clients.ExtensionClient
@@ -60,8 +61,13 @@ internal enum class EchoPackage(
             }
             requireNotNull(found) { "Echo package does not contain classes.dex" }
         }
+        // Echo's contract stores the implementation class, stable extension ID and type
+        // in the APK manifest. Never assume every third-party extension uses TestExtension.
+        val manifest = readManifest(context, bytes)
+        require(manifest.id == id) { "Echo manifest ID does not match the selected extension" }
+        require(manifest.music) { "Echo package does not declare the music extension feature" }
         val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), ExtensionClient::class.java.classLoader!!)
-        val instance = loader.loadClass("dev.brahmkshatriya.echo.extension.TestExtension")
+        val instance = loader.loadClass(manifest.className)
             .asSubclass(ExtensionClient::class.java).getDeclaredConstructor().newInstance()
         instance.setSettings(ExtensionSettings(context.getSharedPreferences("echo_$id", Context.MODE_PRIVATE)))
         return instance
@@ -85,6 +91,37 @@ internal enum class EchoPackage(
             }
             require(total > 0) { "Echo package is empty" }
             return output.toByteArray()
+        }
+
+        private data class EchoManifest(val id: String, val className: String, val music: Boolean)
+
+        /** Parse Android's binary APK manifest through PackageManager; the .eapk suffix is irrelevant. */
+        @Suppress("DEPRECATION")
+        private fun readManifest(context: Context, bytes: ByteArray): EchoManifest {
+            val directory = File(context.cacheDir, "echo-manifest")
+            check(directory.exists() || directory.mkdirs()) { "Cannot create Echo manifest staging directory" }
+            val apk = File.createTempFile("extension-", ".apk", directory)
+            try {
+                apk.writeBytes(bytes)
+                val info = context.packageManager.getPackageArchiveInfo(
+                    apk.absolutePath,
+                    PackageManager.GET_META_DATA
+                ) ?: throw IllegalArgumentException("Echo package has an invalid Android manifest")
+                val metadata = info.applicationInfo?.metaData
+                    ?: throw IllegalArgumentException("Echo manifest is missing application metadata")
+                val id = metadata.getString("id")
+                    ?: throw IllegalArgumentException("Echo manifest is missing the id metadata")
+                val className = metadata.getString("class")
+                    ?: throw IllegalArgumentException("Echo manifest is missing the class metadata")
+                require(id.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) { "Echo manifest ID is invalid" }
+                require(className.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+"))) {
+                    "Echo manifest class name is invalid"
+                }
+                val music = info.reqFeatures.orEmpty().any { it.name == "dev.brahmkshatriya.echo.music" }
+                return EchoManifest(id, className, music)
+            } finally {
+                apk.delete()
+            }
         }
 
         private fun identify(bytes: ByteArray): EchoPackage {
