@@ -25,15 +25,25 @@ import java.util.UUID
 
 /** Extension objects stay on the service side. Only opaque IDs and display metadata cross Binder. */
 internal class EchoCatalog(private val context: Context) {
-    private val clients = mutableMapOf<EchoPackage, ExtensionClient>()
+    private val clients = mutableMapOf<String, ExtensionClient>()
     private val lock = Mutex()
-    private val nodes = android.util.LruCache<String, Pair<EchoPackage, Any>>(3500)
+    private val nodes = android.util.LruCache<String, Pair<EchoInstalledPackage, Any>>(3500)
 
-    private suspend fun client(pkg: EchoPackage) = lock.withLock {
-        clients[pkg] ?: pkg.load(context).also {
+    private fun installedPackages(): List<EchoInstalledPackage> {
+        val pinned = EchoPackage.entries.mapNotNull { pkg ->
+            pkg.file(context).takeIf { it.isFile }?.let { file ->
+                EchoInstalledPackage(pkg.id, pkg.label, pkg.digest, file, 0L, pkg)
+            }
+        }
+        return (pinned + EchoDynamicPackages.installed(context)).distinctBy { it.id }
+    }
+
+    private suspend fun client(pkg: EchoInstalledPackage) = lock.withLock {
+        val key = "${pkg.id}:${pkg.digest}"
+        clients[key] ?: pkg.load(context).also {
             it.onInitialize()
             it.onExtensionSelected()
-            clients[pkg] = it
+            clients[key] = it
         }
     }
 
@@ -54,9 +64,9 @@ internal class EchoCatalog(private val context: Context) {
     fun root() = item("root", "Echo extensions")
 
     suspend fun children(id: String, query: String): List<MediaItem> {
-        if (id == "root") return EchoPackage.entries.filter { it.file(context).isFile }
+        if (id == "root") return installedPackages()
             .map { item("root/${it.id}", it.label) }
-        val pkg = EchoPackage.entries.single { it.id == id.split('/')[1] && it.file(context).isFile }
+        val pkg = installedPackages().single { it.id == id.split('/')[1] && it.file.isFile }
         val extension = client(pkg)
         val base = "root/${pkg.id}"
         return when (id) {
@@ -84,13 +94,13 @@ internal class EchoCatalog(private val context: Context) {
     private data class Section(val feed: Feed<Shelf>, val index: Int)
     private data class More(val list: List<*>)
 
-    private fun remember(pkg: EchoPackage, value: Any, title: String): MediaItem {
+    private fun remember(pkg: EchoInstalledPackage, value: Any, title: String): MediaItem {
         val id = "root/${pkg.id}/${UUID.randomUUID()}"
         nodes.put(id, pkg to value)
         return item(id, title, value as? Track)
     }
 
-    private suspend fun feed(pkg: EchoPackage, feed: Feed<Shelf>, index: Int? = null): List<MediaItem> {
+    private suspend fun feed(pkg: EchoInstalledPackage, feed: Feed<Shelf>, index: Int? = null): List<MediaItem> {
         if (index == null && feed.tabs.isNotEmpty()) return feed.tabs.mapIndexed { i, tab ->
             remember(pkg, Section(feed, i), tab.title)
         }
@@ -98,7 +108,7 @@ internal class EchoCatalog(private val context: Context) {
         return rows(pkg, page.data)
     }
 
-    private fun rows(pkg: EchoPackage, values: List<*>): List<MediaItem> = buildList {
+    private fun rows(pkg: EchoInstalledPackage, values: List<*>): List<MediaItem> = buildList {
         values.take(80).forEach { value ->
             when (val entry = if (value is Shelf.Item) value.media else value) {
                 is Track -> add(remember(pkg, entry, entry.title))
@@ -118,7 +128,7 @@ internal class EchoCatalog(private val context: Context) {
         for (server in track.servers.sortedByDescending { it.quality }) {
             // The OPML catalog still advertises its resolver as HTTP. The same endpoint
             // supports TLS. Keep cleartext disabled for both the resolver and the actual stream.
-            val resolver = if (pkg == EchoPackage.TUNE && server.id.startsWith("http://opml.radiotime.com/")) {
+            val resolver = if (pkg.pinned == EchoPackage.TUNE && server.id.startsWith("http://opml.radiotime.com/")) {
                 server.copy(id = "https://" + server.id.removePrefix("http://"))
             } else server
             val media = extension.loadStreamableMedia(resolver, false) as? Streamable.Media.Server ?: continue
