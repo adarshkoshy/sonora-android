@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 
 @Composable
 internal fun SonoraSessions() {
@@ -144,7 +145,7 @@ internal fun SonoraSettings(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", Modifier.weight(1f), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Settings", Modifier.weight(1f).testTag("settings-screen-title"), fontSize = 27.sp, fontWeight = FontWeight.Bold)
             androidx.compose.material3.IconButton(onClick = onClose) {
                 Icon(Icons.Rounded.Close, "Close settings")
             }
