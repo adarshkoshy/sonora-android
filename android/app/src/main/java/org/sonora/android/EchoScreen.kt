@@ -207,6 +207,7 @@ internal fun EchoScreen(
                     }
                 }
             },
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = glassOpacity),
             confirmButton = { TextButton(onClick = { showExtensions = false }) { Text("Done") } }
         )
     }
@@ -411,6 +412,7 @@ private fun EchoSettingsDialog(
                 }
             }
         },
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = glassOpacity),
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
     )
 }
