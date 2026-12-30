@@ -20,3 +20,17 @@ This document records the package contracts used by Sonora's Mornye and Echo cat
 ## Current implementation boundary
 
 The current catalog parser reads both catalogue shapes. Echo entries remain release-metadata-only, except for the existing explicitly pinned Echo packages. Do not expose a generic Install action for all Echo catalogue entries until the release resolver and package-verification pipeline above are implemented and tested.
+
+### Echo APK manifest contract
+
+The upstream Echo extension contract identifies an extension from the APK's Android manifest, not from its catalogue row or release filename. The manifest declares a type feature (music, lyrics, trackers, or misc) and metadata including the extension implementation class (key `class`) and unique extension ID (key `id`). Echo's documented import flow stores the APK internally, reads the manifest metadata, loads the declared `ExtensionClient` implementation from DEX, and injects settings/providers.
+
+Consequences for Sonora's generic resolver/install path:
+
+- Treat `.eapk` as an APK container format, not as a distinct trusted executable format. The extension suffix is only a discovery hint.
+- Parse the APK manifest before loading any DEX. Require a supported Echo feature declaration, a syntactically valid non-empty implementation class, and a stable non-empty extension ID.
+- Bind the manifest ID and type to the catalogue/release candidate and the user's explicit install choice. Reject identity mismatches rather than trusting the filename or catalogue display name.
+- Load only the manifest-declared class after package bytes and identity have passed verification; do not hard-code a generic class name for arbitrary catalog entries.
+- Keep the existing two hash-pinned packages on their explicit allowlist until their manifests have been inspected and the same validation can be applied without breaking compatibility.
+
+Source contract: https://brahmkshatriya.github.io/echo/ (Echo common documentation, “How does it work?” and “Flow of the app”).
