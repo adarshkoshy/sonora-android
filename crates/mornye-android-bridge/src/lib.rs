@@ -130,6 +130,16 @@ mod android {
                 .map_err(MornyeBridgeError::from)
         }
 
+        /// Consumes an OAuth callback state and returns its extension ID.
+        pub fn consume_extension_callback_state(
+            &self,
+            state: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .consume_extension_callback_state(state)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Resolves a Mornye one-time callback state to its extension ID.
         pub fn resolve_extension_callback_state(
             &self,
