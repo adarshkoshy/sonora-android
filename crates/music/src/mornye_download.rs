@@ -1220,6 +1220,90 @@ mod tests {
         }
     }
 
+    struct VerificationRuntime {
+        calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    #[async_trait::async_trait]
+    impl MornyeDownloadRuntime for VerificationRuntime {
+        async fn quality_available(
+            &self,
+            _provider_id: &str,
+            _track_id: &str,
+            _quality_id: &str,
+        ) -> Result<bool, String> {
+            Ok(true)
+        }
+
+        async fn invoke(
+            &self,
+            _request: ProviderDownloadRequest,
+        ) -> Result<ProviderDownloadResult, String> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(ProviderDownloadResult {
+                success: false,
+                error_type: Some("verification_required".into()),
+                error_message: Some("Complete the Amazon account verification flow".into()),
+                ..Default::default()
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn executor_stops_on_provider_account_verification_instead_of_falling_back() {
+        use std::sync::atomic::Ordering;
+
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let runtime = VerificationRuntime { calls: calls.clone() };
+        let quality = DownloadQualityOption {
+            id: "best".into(),
+            kind: "lossless".into(),
+            label: "Best available".into(),
+            description: String::new(),
+            settings: vec![],
+        };
+        let providers = vec![
+            DownloadProviderCandidate {
+                provider_id: "amazon".into(),
+                provider_name: "Amazon Music".into(),
+                priority: 0,
+                quality_options: vec![quality.clone()],
+            },
+            DownloadProviderCandidate {
+                provider_id: "fallback".into(),
+                provider_name: "Fallback".into(),
+                priority: 1,
+                quality_options: vec![quality],
+            },
+        ];
+        let preference = DownloadSelectionPreference {
+            provider_id: Some("amazon".into()),
+            quality_id: "best".into(),
+        };
+        let staging = tempfile::tempdir().unwrap();
+
+        let error = execute_download_attempts(
+            &runtime,
+            &providers,
+            &preference,
+            "ASIN123456",
+            "verification-test",
+            staging.path(),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            DownloadExecutionError::VerificationRequired {
+                provider_id: "amazon".into(),
+                quality_id: "best".into(),
+                message: "Complete the Amazon account verification flow".into(),
+            }
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
     struct PendingRuntime {
         started: std::sync::Arc<tokio::sync::Notify>,
         cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
