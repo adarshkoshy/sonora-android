@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -179,11 +180,27 @@ class MornyeProviderCatalogViewModel : ViewModel() {
         }
     }
 
+    private var metadataSearchJob: Job? = null
+
+    fun clearMetadataSearch() {
+        metadataSearchJob?.cancel()
+        metadataSearchJob = null
+        mutableState.value = mutableState.value.copy(
+            searchingMetadata = false,
+            metadataResults = emptyList(),
+            metadataError = null,
+        )
+    }
+
     fun searchMetadata(context: Context, query: String) {
         val normalized = query.trim()
-        if (normalized.isBlank() || state.value.searchingMetadata) return
+        if (normalized.isBlank()) {
+            clearMetadataSearch()
+            return
+        }
+        metadataSearchJob?.cancel()
         val appContext = context.applicationContext
-        viewModelScope.launch {
+        metadataSearchJob = viewModelScope.launch {
             mutableState.value = mutableState.value.copy(
                 searchingMetadata = true,
                 metadataResults = emptyList(),
