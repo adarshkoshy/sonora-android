@@ -36,11 +36,28 @@ data class MornyeMetadataSearchResult(
     val providerId: String,
 )
 
+data class MornyeLyricsExtension(
+    val id: String,
+    val displayName: String,
+)
+
+data class MornyeLyricsResult(
+    val extensionId: String,
+    val source: String,
+    val syncType: String,
+    val instrumental: Boolean,
+    val lyrics: String,
+)
+
 data class MornyeProviderCatalogState(
     val loading: Boolean = false,
     val installing: Boolean = false,
     val providers: List<MornyeDownloadProvider> = emptyList(),
     val verificationRequests: List<MornyeVerificationRequest> = emptyList(),
+    val lyricsExtensions: List<MornyeLyricsExtension> = emptyList(),
+    val fetchingLyrics: Boolean = false,
+    val lyricsResult: MornyeLyricsResult? = null,
+    val lyricsError: String? = null,
     val searchingMetadata: Boolean = false,
     val metadataResults: List<MornyeMetadataSearchResult> = emptyList(),
     val metadataError: String? = null,
@@ -62,6 +79,19 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                 owner = activeOwner
                 val json = activeOwner.downloadProvidersJson(emptyList())
                 val providers = MornyeProviderCatalogParser.parse(json)
+                val installed = org.json.JSONArray(activeOwner.installedExtensionsJson())
+                val lyricsExtensions = (0 until installed.length()).mapNotNull { index ->
+                    val item = installed.optJSONObject(index) ?: return@mapNotNull null
+                    val types = item.optJSONArray("types") ?: org.json.JSONArray()
+                    val hasLyrics = (0 until types.length()).any { types.optString(it) == "lyrics_provider" }
+                    if (!hasLyrics || !item.optBoolean("enabled")) return@mapNotNull null
+                    val id = item.optString("id").trim()
+                    if (id.isBlank()) return@mapNotNull null
+                    MornyeLyricsExtension(
+                        id = id,
+                        displayName = item.optString("display_name").ifBlank { item.optString("name").ifBlank { id } },
+                    )
+                }
                 // Ask enabled download providers for pending account challenges. Mornye
                 // performs the signed-session preflight and returns a browser URL only
                 // when a verification step is actually required.
@@ -88,12 +118,60 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     loading = false,
                     providers = providers,
                     verificationRequests = verificationRequests,
+                    lyricsExtensions = lyricsExtensions,
                     error = null,
                 )
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     loading = false,
                     error = error.message ?: "Could not load Mornye providers",
+                )
+            } finally {
+                withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            }
+        }
+    }
+
+    fun fetchLyricsFromExtension(context: Context, extensionId: String, track: String, artist: String) {
+        val normalizedTrack = track.trim()
+        val normalizedArtist = artist.trim()
+        if (normalizedTrack.isBlank() || state.value.fetchingLyrics) return
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(
+                fetchingLyrics = true,
+                lyricsResult = null,
+                lyricsError = null,
+            )
+            var owner: MornyeRuntimeOwner? = null
+            try {
+                val activeOwner = MornyeRuntimeOwner.create(appContext)
+                owner = activeOwner
+                val raw = activeOwner.lyricsFromExtensionJson(
+                    extensionId = extensionId,
+                    spotifyId = "",
+                    track = normalizedTrack,
+                    artist = normalizedArtist,
+                    durationMs = 0L,
+                )
+                val json = org.json.JSONObject(raw)
+                val result = MornyeLyricsResult(
+                    extensionId = extensionId,
+                    source = json.optString("source"),
+                    syncType = json.optString("sync_type"),
+                    instrumental = json.optBoolean("instrumental"),
+                    lyrics = json.optString("lyrics"),
+                )
+                mutableState.value = mutableState.value.copy(
+                    fetchingLyrics = false,
+                    lyricsResult = result,
+                    lyricsError = null,
+                )
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    fetchingLyrics = false,
+                    lyricsResult = null,
+                    lyricsError = error.message ?: "Mornye lyrics lookup failed",
                 )
             } finally {
                 withContext(Dispatchers.IO) { runCatching { owner?.close() } }
