@@ -368,6 +368,11 @@ pub enum DownloadExecutionError {
     InvalidTrackId,
     NoEligibleQuality,
     Cancelled,
+    VerificationRequired {
+        provider_id: String,
+        quality_id: String,
+        message: String,
+    },
     AllProvidersFailed(Vec<DownloadAttemptFailure>),
 }
 
@@ -571,10 +576,34 @@ pub async fn execute_download_attempts_cancellable<R: MornyeDownloadRuntime>(
             }
             Err(error) => {
                 remove_staging_dir(&attempt_root).await;
+                if result
+                    .error_type
+                    .as_deref()
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("verification_required"))
+                {
+                    return Err(DownloadExecutionError::VerificationRequired {
+                        provider_id: selection.provider_id.clone(),
+                        quality_id: selection.quality_id.clone(),
+                        message: result
+                            .error_message
+                            .clone()
+                            .filter(|message| !message.trim().is_empty())
+                            .unwrap_or_else(|| "Provider account verification is required".into()),
+                    });
+                }
+                let reason = match (
+                    result.error_type.as_deref().filter(|kind| !kind.trim().is_empty()),
+                    &error,
+                ) {
+                    (Some(kind), DownloadContractError::ProviderFailed(message)) => {
+                        format!("{kind}: {message}")
+                    }
+                    _ => format!("{error:?}"),
+                };
                 failures.push(DownloadAttemptFailure {
                     provider_id: selection.provider_id.clone(),
                     quality_id: selection.quality_id.clone(),
-                    reason: format!("{error:?}"),
+                    reason,
                 });
             }
         }
@@ -823,6 +852,21 @@ pub enum DownloadContractError {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn preserves_structured_provider_verification_failures() {
+        let failure: ProviderDownloadResult = serde_json::from_value(serde_json::json!({
+            "success": false,
+            "error_type": "verification_required",
+            "error_message": "Complete the Amazon account verification flow"
+        }))
+        .unwrap();
+        assert_eq!(failure.error_type.as_deref(), Some("verification_required"));
+        assert_eq!(
+            failure.error_message.as_deref(),
+            Some("Complete the Amazon account verification flow")
+        );
+    }
 
     #[test]
     fn parses_mornye_download_provider_quality_options() {
