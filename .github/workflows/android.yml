@@ -7,6 +7,8 @@ on:
       - "android/**"
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
+      - "crates/music/Cargo.toml"
+      - "Cargo.toml"
       - "scripts/build_mornye_android_bridge.sh"
       - "scripts/verify_sonora_android_apk.sh"
       - ".github/workflows/android.yml"
@@ -15,6 +17,8 @@ on:
       - "android/**"
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
+      - "crates/music/Cargo.toml"
+      - "Cargo.toml"
       - "scripts/build_mornye_android_bridge.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
