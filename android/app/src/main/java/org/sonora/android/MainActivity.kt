@@ -79,8 +79,13 @@ class MainActivity : ComponentActivity() {
                     "Invalid extension callback owner"
                 }
                 when (callback) {
-                    is MornyeAuthCallback.SessionGrant ->
+                    is MornyeAuthCallback.SessionGrant -> {
                         activeOwner.completeExtensionSessionGrant(extensionId, callback.grant)
+                        // The download request remains in the durable queue while
+                        // the browser challenge is open. Resume it only after Mornye
+                        // has accepted the one-time grant.
+                        org.sonora.android.mornye.MornyeDownloadCommands.resume(this@MainActivity)
+                    }
                     is MornyeAuthCallback.OAuthCode -> {
                         activeOwner.setExtensionAuthCode(extensionId, callback.code)
                         activeOwner.invokeExtensionAction(extensionId, "completeSpotifyLogin")
