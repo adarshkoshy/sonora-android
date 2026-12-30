@@ -254,7 +254,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.onNodeWithText("Downloads").performScrollTo().assertIsDisplayed().performClick()
-        compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
+        compose.onNodeWithTag("mornye-queue-download-heading").assertExists()
     }
 
     @Test
@@ -328,7 +328,7 @@ class SonoraAppUiTest {
             compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
-        compose.onNodeWithText("DOWNLOAD QUEUE").assertExists()
+        compose.onNodeWithTag("mornye-download-queue-heading").assertExists()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
         compose.onNodeWithText("Import extension package").performScrollTo().assertExists()
         // Provider discovery initializes the native Mornye runtime asynchronously.
@@ -589,7 +589,7 @@ class SonoraAppUiTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("QUEUE A DOWNLOAD").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mornye-queue-download-heading").performScrollTo().assertIsDisplayed()
         // The empty-state text can exist in a retained navigation composition while
         // provider discovery is still loading. Require the refresh action to return
         // (it is disabled/replaced by a spinner during loading) before capturing.
