@@ -202,7 +202,7 @@ internal fun SonoraMornyeDownloadsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("QUEUE A DOWNLOAD", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                Text("QUEUE A DOWNLOAD", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.testTag("mornye-queue-download-heading"))
                 Surface(
                     modifier = Modifier.sonoraInsetPanel(SonoraCorners.Standard),
                     color = androidx.compose.ui.graphics.Color.Transparent,
@@ -300,7 +300,7 @@ internal fun SonoraMornyeDownloadsScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("DOWNLOAD QUEUE", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
+                    Text("DOWNLOAD QUEUE", color = SonoraColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f).testTag("mornye-download-queue-heading"))
                     if (downloads.isNotEmpty()) {
                         TextButton(onClick = {
                             if (onClearFinishedForTest != null) onClearFinishedForTest.invoke()
