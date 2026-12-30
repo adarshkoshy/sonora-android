@@ -193,7 +193,7 @@ internal fun Modifier.sonoraGlassSurface(
 
 /** Uses the device wallpaper/system accent on Android 12+, with a neutral fallback. */
 @Composable
-internal fun SonoraTheme(content: @Composable () -> Unit) {
+internal fun SonoraTheme(accentOverride: Color? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         dynamicDarkColorScheme(context).copy(
@@ -208,8 +208,9 @@ internal fun SonoraTheme(content: @Composable () -> Unit) {
     } else {
         SonoraColorScheme
     }
+    val resolvedScheme = accentOverride?.let { accent -> colorScheme.copy(primary = accent, secondary = accent, tertiary = accent) } ?: colorScheme
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = resolvedScheme,
         typography = SonoraTypography,
         content = content
     )
