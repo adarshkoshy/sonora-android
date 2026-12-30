@@ -85,7 +85,7 @@ internal fun EchoScreen(
                 if (state.path.size <= 1) item {
                     Column(Modifier.fillMaxWidth().sonoraInsetPanel().padding(16.dp)) {
                         Text("Music from Echo", style = MaterialTheme.typography.titleMedium)
-                        Text("Install a verified release from m-tki on GitHub, or import the matching file. Extensions run with Sonora's permissions.",
+                        Text("Install the pinned radio providers here, or add a verified music extension from the Extension Repo. Catalog packages are checked against their SHA-256 digest and Echo APK manifest before loading. Extensions run with Sonora's permissions.",
                             color = SonoraColors.Ink.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium)
                         EchoPackage.entries.forEach { pkg ->
                             val installed = state.items.any { it.mediaId == "root/${pkg.id}" }
