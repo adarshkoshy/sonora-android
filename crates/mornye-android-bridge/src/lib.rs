@@ -156,6 +156,17 @@ mod android {
                 .map_err(MornyeBridgeError::from)
         }
 
+        /// Invokes an extension action and requires an explicit successful JSON response.
+        pub fn invoke_extension_action(
+            &self,
+            extension_id: String,
+            action: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .invoke_extension_action(extension_id, action)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Stores a signed-session grant and completes the extension's host action.
         pub fn complete_extension_session_grant(
             &self,
