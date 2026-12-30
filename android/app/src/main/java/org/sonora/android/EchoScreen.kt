@@ -43,6 +43,8 @@ internal fun EchoScreen(
     }
     val folder = state.path.lastOrNull()
     var showSettings by remember { mutableStateOf(false) }
+    var showExtensions by remember { mutableStateOf(false) }
+    val activeExtension = state.path.getOrNull(1)
     fun back() {
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
     }
@@ -56,8 +58,21 @@ internal fun EchoScreen(
             IconButton(onClick = ::back) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back from Echo")
             }
-            Text(folder?.title ?: "Echo extensions", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f)) {
+                TextButton(
+                    onClick = { showExtensions = true },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                    enabled = state.installedExtensions.isNotEmpty()
+                ) {
+                    Text(activeExtension?.title ?: "Music Extensions",
+                        style = MaterialTheme.typography.titleLarge, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Rounded.ExpandMore, "Switch music extension")
+                }
+                if (activeExtension != null) Text("Echo music provider",
+                    Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall)
+            }
             IconButton(onClick = { model.browse() }, enabled = !state.loading) {
                 Icon(Icons.Rounded.Refresh, "Refresh Echo")
             }
@@ -148,6 +163,43 @@ internal fun EchoScreen(
                 }
             }
         }
+
+    if (showExtensions) {
+        AlertDialog(
+            onDismissRequest = { showExtensions = false },
+            title = { Text("Music Extensions") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    state.installedExtensions.forEach { extension ->
+                        val id = extension.mediaId.removePrefix("root/")
+                        val name = extension.mediaMetadata.title?.toString() ?: id
+                        val selected = activeExtension?.id == extension.mediaId
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f))
+                                .clickable {
+                                    showExtensions = false
+                                    model.selectExtension(id, name)
+                                }.padding(horizontal = 12.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.MusicNote, null,
+                                tint = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(name, Modifier.weight(1f), fontWeight = if (selected)
+                                FontWeight.Bold else FontWeight.Medium)
+                            if (selected) Icon(Icons.Rounded.Check, "Active extension",
+                                tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showExtensions = false }) { Text("Done") } }
+        )
+    }
 
     if (showSettings) {
         EchoSettingsDialog(
