@@ -63,9 +63,12 @@ class MornyeRuntimeOwner private constructor(
     }
 
     companion object {
+        // Compatibility contract version of the embedded Mornye runtime, not Sonora's app version.
+        // Keep this aligned with the Mornye dependency revision and its supported runtime features.
+        const val COMPATIBILITY_VERSION = "5.6.1"
+
         suspend fun create(
             context: Context,
-            appVersion: String,
             masterKeyProvider: MornyeMasterKeyProvider = AndroidKeystoreMornyeMasterKeyProvider(context),
             resolutionTimeoutMs: ULong = 30_000u,
         ): MornyeRuntimeOwner {
@@ -83,7 +86,7 @@ class MornyeRuntimeOwner private constructor(
                         sourceDirectory.absolutePath,
                         dataDirectory.absolutePath,
                         masterKey,
-                        appVersion,
+                        COMPATIBILITY_VERSION,
                         resolutionTimeoutMs,
                     ),
                 )
