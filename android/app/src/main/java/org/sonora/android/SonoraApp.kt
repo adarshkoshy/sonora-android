@@ -67,7 +67,7 @@ private val SonoraLine = SonoraColors.Line
 private val SonoraInk = SonoraColors.Ink
 private val SonoraMuted = SonoraColors.Muted
 
-private enum class SonoraDestination { Home, Search, Library, Radio, Repo, Sessions, Settings, Downloads, Echo }
+private enum class SonoraDestination { Home, Search, Library, Radio, Repo, Sessions, Settings, Appearance, Playback, Downloads, Echo }
 internal enum class SonoraLibrarySection { Index, Songs, Albums, Artists, Favorites, Playlists, Genres, Folders }
 
 @Composable
@@ -80,12 +80,16 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
         sourceParent = destination
         destination = target
     }
+    BackHandler(enabled = destination == SonoraDestination.Appearance || destination == SonoraDestination.Playback) { destination = SonoraDestination.Settings }
     BackHandler(enabled = destination == SonoraDestination.Downloads || destination == SonoraDestination.Sessions) {
         destination = sourceParent
     }
     BackHandler(destination == SonoraDestination.Settings) { destination = SonoraDestination.Repo }
     var switching by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
+    var appearanceAccent by remember { mutableStateOf(preferences.getString("appearance_accent", "system") ?: "system") }
+    var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f).coerceIn(0.5f, 2f)) }
+    LaunchedEffect(controller, playbackSpeed) { controller?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(playbackSpeed, 1f)) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var recentlyPlayedIds by remember { mutableStateOf(preferences.getString("recently_played_ids", "").orEmpty().split(",").filter { it.isNotBlank() }) }
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraLibrarySection.Index) }
@@ -212,7 +216,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     }
 
     val hazeState = rememberHazeState()
-    SonoraTheme {
+    SonoraTheme(accentOverride = if (appearanceAccent == "neutral") SonoraColors.Accent else null) {
         Scaffold(containerColor = SonoraCanvas) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
                 AnimatedContent(
@@ -297,10 +301,22 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         SonoraDestination.Settings -> SonoraSettings(
                             hasPermission = hasPermission,
                             trackCount = tracks.size,
+                            onAppearance = { destination = SonoraDestination.Appearance },
+                            onPlayback = { destination = SonoraDestination.Playback },
                             onSessions = { openSource(SonoraDestination.Sessions) },
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
                             onOpenEcho = { openSource(SonoraDestination.Echo) },
                             onClose = { destination = SonoraDestination.Repo },
+                        )
+                        SonoraDestination.Appearance -> SonoraAppearanceSettings(
+                            selectedAccent = appearanceAccent,
+                            onAccentChanged = { value -> appearanceAccent = value; preferences.edit().putString("appearance_accent", value).apply() },
+                            onBack = { destination = SonoraDestination.Settings }
+                        )
+                        SonoraDestination.Playback -> SonoraPlaybackSettings(
+                            playbackSpeed = playbackSpeed,
+                            onPlaybackSpeedChanged = { value -> playbackSpeed = value; preferences.edit().putFloat("playback_speed", value).apply() },
+                            onBack = { destination = SonoraDestination.Settings }
                         )
                         SonoraDestination.Echo -> EchoScreen(
                             echo, echoState, controller, selected != null, onSwitch = { switching = true },
