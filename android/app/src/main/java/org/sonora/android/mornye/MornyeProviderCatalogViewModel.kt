@@ -19,10 +19,18 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
 
+data class MornyeVerificationRequest(
+    val extensionId: String,
+    val displayName: String,
+    val verificationOwner: String,
+    val authUrl: String,
+)
+
 data class MornyeProviderCatalogState(
     val loading: Boolean = false,
     val installing: Boolean = false,
     val providers: List<MornyeDownloadProvider> = emptyList(),
+    val verificationRequests: List<MornyeVerificationRequest> = emptyList(),
     val error: String? = null,
     val message: String? = null,
 )
@@ -41,9 +49,32 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                 owner = activeOwner
                 val json = activeOwner.downloadProvidersJson(emptyList())
                 val providers = MornyeProviderCatalogParser.parse(json)
+                // Ask enabled download providers for pending account challenges. Mornye
+                // performs the signed-session preflight and returns a browser URL only
+                // when a verification step is actually required.
+                val verificationRequests = providers.mapNotNull { provider ->
+                    runCatching {
+                        val raw = activeOwner.pendingExtensionAuthJson(provider.id)
+                        if (raw.isBlank()) return@runCatching null
+                        val challenge = org.json.JSONObject(raw)
+                        if (challenge.optBoolean("authenticated")) return@runCatching null
+                        val authUrl = challenge.optString("auth_url")
+                        val parsed = Uri.parse(authUrl)
+                        if (parsed.scheme != "https" || parsed.host.isNullOrBlank() ||
+                            parsed.userInfo != null || parsed.port !in listOf(-1, 443) ||
+                            authUrl.length > 4096) return@runCatching null
+                        MornyeVerificationRequest(
+                            extensionId = provider.id,
+                            displayName = provider.name,
+                            verificationOwner = challenge.optString("verification_owner").ifBlank { provider.id },
+                            authUrl = authUrl,
+                        )
+                    }.getOrNull()
+                }
                 mutableState.value = mutableState.value.copy(
                     loading = false,
                     providers = providers,
+                    verificationRequests = verificationRequests,
                     error = null,
                 )
             } catch (error: Exception) {
