@@ -44,6 +44,15 @@ internal fun EchoScreen(
     val folder = state.path.lastOrNull()
     var showSettings by remember { mutableStateOf(false) }
     var showExtensions by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val glassPrefs = remember {
+        context.getSharedPreferences("sonora_glass_material", android.content.Context.MODE_PRIVATE)
+    }
+    var glassOpacity by remember {
+        mutableFloatStateOf(glassPrefs.getFloat("opacity", 0.76f).coerceIn(0.48f, 0.96f))
+    }
+    var glassReflections by remember { mutableStateOf(glassPrefs.getBoolean("reflections", true)) }
+    var glassRefraction by remember { mutableStateOf(glassPrefs.getBoolean("refraction", true)) }
     val activeExtension = state.path.getOrNull(1)
     fun back() {
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
@@ -106,7 +115,7 @@ internal fun EchoScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (state.path.size <= 1) item {
-                    Column(Modifier.fillMaxWidth().sonoraInsetPanel().padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().sonoraLiquidGlass(glassOpacity, glassReflections, glassRefraction).padding(16.dp)) {
                         Text("Music from Echo", style = MaterialTheme.typography.titleMedium)
                         Text("Install the pinned radio providers here, or add a verified music extension from the Extension Repo. Catalog packages are checked against their SHA-256 digest and Echo APK manifest before loading. Extensions run with Sonora's permissions.",
                             color = SonoraColors.Ink.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium)
@@ -142,7 +151,8 @@ internal fun EchoScreen(
                     val enabled = playable || meta.isBrowsable == true
                     val title = meta.title?.toString().orEmpty().ifBlank { "Untitled" }
                     Row(
-                        Modifier.fillMaxWidth().sonoraInsetPanel().clickable(enabled = enabled) {
+                        Modifier.fillMaxWidth().sonoraLiquidGlass(glassOpacity, glassReflections, glassRefraction)
+                            .clickable(enabled = enabled) {
                             if (playable) model.play(item, local)
                             else model.browse(state.path + EchoFolder(item.mediaId, title))
                         }.padding(12.dp),
@@ -209,6 +219,21 @@ internal fun EchoScreen(
             onManageExtensions = {
                 showSettings = false
                 onSwitch()
+            },
+            glassOpacity = glassOpacity,
+            glassReflections = glassReflections,
+            glassRefraction = glassRefraction,
+            onGlassOpacityChange = {
+                glassOpacity = it
+                glassPrefs.edit().putFloat("opacity", it).apply()
+            },
+            onGlassReflectionsChange = {
+                glassReflections = it
+                glassPrefs.edit().putBoolean("reflections", it).apply()
+            },
+            onGlassRefractionChange = {
+                glassRefraction = it
+                glassPrefs.edit().putBoolean("refraction", it).apply()
             }
         )
     }
@@ -219,7 +244,13 @@ private fun EchoSettingsDialog(
     extensionId: String,
     extensionName: String,
     onDismiss: () -> Unit,
-    onManageExtensions: () -> Unit
+    onManageExtensions: () -> Unit,
+    glassOpacity: Float,
+    glassReflections: Boolean,
+    glassRefraction: Boolean,
+    onGlassOpacityChange: (Float) -> Unit,
+    onGlassReflectionsChange: (Boolean) -> Unit,
+    onGlassRefractionChange: (Boolean) -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember(extensionId) {
@@ -307,6 +338,41 @@ private fun EchoSettingsDialog(
                             }
                         }
                         "Look and Feel" -> {
+                            Text("Glass material", fontWeight = FontWeight.SemiBold)
+                            Text("Adjust surface transparency and light response. Changes apply to Echo panels immediately.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                            Text("Surface opacity · " + (glassOpacity * 100).toInt() + "%",
+                                style = MaterialTheme.typography.labelMedium)
+                            Slider(value = glassOpacity, onValueChange = onGlassOpacityChange,
+                                valueRange = 0.48f..0.96f)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Light reflections", fontWeight = FontWeight.Medium)
+                                    Text("Soft directional sheen across glass surfaces.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(glassReflections, onGlassReflectionsChange)
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Edge refraction", fontWeight = FontWeight.Medium)
+                                    Text("Subtle refractive rim highlights.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(glassRefraction, onGlassRefractionChange)
+                            }
+                            Column(Modifier.fillMaxWidth().sonoraLiquidGlass(
+                                glassOpacity, glassReflections, glassRefraction
+                            ).padding(14.dp)) {
+                                Text("Material preview", fontWeight = FontWeight.SemiBold)
+                                Text("Echo · Now playing · Library",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = .45f))
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Show Canvas", Modifier.weight(1f))
                                 Switch(showCanvas, {
