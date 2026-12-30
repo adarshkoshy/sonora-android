@@ -46,6 +46,28 @@ class MornyeRuntimeOwner private constructor(
         stagingRoot,
     )
 
+    suspend fun installedExtensionsJson(): String =
+        withContext(Dispatchers.IO) { bridge.installedExtensionsJson() }
+
+    suspend fun searchMetadataProvidersJson(
+        query: String,
+        limit: Long = 20,
+        includeExtensions: Boolean = true,
+        itemId: String,
+        timeoutMs: ULong = 30_000u,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.searchMetadataProvidersJson(query, limit, includeExtensions, itemId, timeoutMs)
+    }
+
+    suspend fun providerCallJson(
+        extensionId: String,
+        method: String,
+        argumentsJson: String,
+        timeoutMs: ULong = 30_000u,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.providerCallJson(extensionId, method, argumentsJson, timeoutMs)
+    }
+
     suspend fun downloadProgressJson(): String =
         withContext(Dispatchers.IO) { bridge.downloadProgressJson() }
 
