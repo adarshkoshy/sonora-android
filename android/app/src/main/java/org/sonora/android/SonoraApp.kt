@@ -73,8 +73,13 @@ internal enum class SonoraLibrarySection { Index, Songs, Albums, Artists, Favori
 @Composable
 fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTest: List<AudioTrack>? = null) {
     val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) { MornyeDownloadCommands.resume(context) }
     var destination by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraDestination.Home) }
+    // Persist the launch mode; an empty value means the first-run choice is pending.
+    var sourceMode by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(preferences.getString("source_mode", null) ?: "")
+    }
     var sourceParent by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SonoraDestination.Settings) }
     fun openSource(target: SonoraDestination) {
         sourceParent = destination
@@ -86,7 +91,6 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     }
     BackHandler(destination == SonoraDestination.Settings) { destination = SonoraDestination.Repo }
     var switching by remember { mutableStateOf(false) }
-    val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var appearanceAccent by remember { mutableStateOf(preferences.getString("appearance_accent", "system") ?: "system") }
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f).coerceIn(0.5f, 2f)) }
     LaunchedEffect(controller, playbackSpeed) { controller?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(playbackSpeed, 1f)) }
@@ -339,7 +343,10 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                                 onOpen = { showPlayer = true }
                             )
                         }
-                        val pages = listOf(
+                        val pages = if (sourceMode == "local") listOf(
+                            SonoraDestination.Home, SonoraDestination.Library,
+                            SonoraDestination.Repo, SonoraDestination.Search
+                        ) else listOf(
                             SonoraDestination.Home, SonoraDestination.Library, SonoraDestination.Radio,
                             SonoraDestination.Repo, SonoraDestination.Search
                         )
@@ -379,6 +386,28 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                     if (!blocked) TextButton({ catalog.respond(true) }) { Text("Allow and install") }
                 },
                 dismissButton = { TextButton({ catalog.respond(false) }) { Text("Cancel") } })
+        }
+        if (sourceMode.isBlank()) {
+            AlertDialog(
+                onDismissRequest = { /* A mode is required before entering the app. */ },
+                title = { Text("Choose your music library") },
+                text = {
+                    Text("Choose how Sonora should start. You can change this choice later in Settings.")
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            sourceMode = "local"
+                            preferences.edit().putString("source_mode", "local").apply()
+                        }) { Text("Local") }
+                        Button(onClick = {
+                            sourceMode = "online"
+                            preferences.edit().putString("source_mode", "online").apply()
+                            echo.browse(emptyList())
+                        }) { Text("Online") }
+                    }
+                }
+            )
         }
         if (switching) EchoChooser(echoState, { switching = false }) { pkg ->
             switching = false
