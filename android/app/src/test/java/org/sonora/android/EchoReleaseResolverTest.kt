@@ -131,6 +131,33 @@ class EchoReleaseResolverTest {
     }
 
     @Test
+    fun assetRemainsBoundToTheExactSelectedCatalogEndpointAtInstallTime() {
+        val asset = EchoReleaseAsset(
+            tag = "v1.2.3",
+            name = "deezer.eapk",
+            downloadUrl = "https://github.com/owner/repo/releases/download/v1.2.3/deezer.eapk",
+            sizeBytes = 1024,
+            sha256 = digest,
+        )
+        assertTrue(isEchoReleaseAssetBoundToEndpoint(
+            asset, "https://api.github.com/repos/owner/repo/releases/latest"
+        ))
+        assertFalse(isEchoReleaseAssetBoundToEndpoint(
+            asset, "https://api.github.com/repos/other/repo/releases/latest"
+        ))
+        assertFalse(isEchoReleaseAssetBoundToEndpoint(
+            asset, "https://api.github.com/repos/owner/other/releases/latest"
+        ))
+        assertFalse(isEchoReleaseAssetBoundToEndpoint(
+            asset, "https://api.github.com/repos/owner/repo/releases/latest?token=x"
+        ))
+        assertFalse(isEchoReleaseAssetBoundToEndpoint(
+            asset.copy(downloadUrl = "https://github.com/owner/repo/releases/download/v9.9.9/deezer.eapk"),
+            "https://api.github.com/repos/owner/repo/releases/latest"
+        ))
+    }
+
+    @Test
     fun emptyOrMalformedReleaseDoesNotProduceInstallableAssets() {
         assertTrue(parseEchoReleaseAssets("""{"tag_name":"v1","assets":[]}""", "https://api.github.com/repos/owner/repo/releases/latest").isEmpty())
         assertTrue(parseEchoReleaseAssets("""{"assets":[]}""", "https://api.github.com/repos/owner/repo/releases/latest").isEmpty())
