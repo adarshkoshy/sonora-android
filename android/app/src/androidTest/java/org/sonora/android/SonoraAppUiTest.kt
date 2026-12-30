@@ -314,9 +314,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Make it yours").fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithTag("settings-screen-title").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+        compose.onNodeWithTag("settings-screen-title").assertIsDisplayed()
     }
 
     @Test
@@ -339,10 +339,10 @@ class SonoraAppUiTest {
         // The Settings page header is the stable navigation landmark; the section title
         // is farther down the scrollable content and should be queried after restoration.
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Make it yours")
+            compose.onNodeWithTag("settings-screen-title")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Make it yours").assertIsDisplayed()
+        compose.onNodeWithTag("settings-screen-title").assertIsDisplayed()
         compose.onNodeWithText("PLAYBACK & AUDIO").performScrollTo().assertIsDisplayed()
     }
 
