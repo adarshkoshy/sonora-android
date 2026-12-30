@@ -113,11 +113,14 @@ internal fun SonoraSettings(
     onAppearance: () -> Unit = {},
     onPlayback: () -> Unit = {},
     onClose: () -> Unit = {},
+    sourceMode: String = "online",
+    onSourceMode: () -> Unit = {},
 ) {
     var search by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val groups = listOf(
         SonoraSettingItem("Appearance", Icons.Rounded.Palette, "Theme, colors and layout", onAppearance),
         SonoraSettingItem("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onPlayback),
+        SonoraSettingItem("Music source", Icons.Rounded.SwapHoriz, if (sourceMode == "local") "Local · device library and Mornye" else "Online · Echo, Mornye and Radio", onSourceMode),
         SonoraSettingItem("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization"),
         SonoraSettingItem("Podcasts and audiobooks", Icons.Rounded.Podcasts, "Spoken audio preferences"),
         SonoraSettingItem("Local Library", Icons.Rounded.MusicNote, if (hasPermission) "$trackCount tracks on this device" else "Audio access is not granted"),
