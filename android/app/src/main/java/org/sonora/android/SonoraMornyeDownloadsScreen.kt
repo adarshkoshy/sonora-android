@@ -89,6 +89,7 @@ internal fun SonoraMornyeDownloadsScreen(
     var trackTitle by remember { mutableStateOf("") }
     var providerMenuExpanded by remember { mutableStateOf(false) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
+    var metadataQuery by remember { mutableStateOf("") }
 
     val packagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -234,6 +235,101 @@ internal fun SonoraMornyeDownloadsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("FIND ONLINE MUSIC", color = SonoraColors.Muted, fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                Surface(
+                    modifier = Modifier.sonoraInsetPanel(SonoraCorners.Standard),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    shape = RoundedCornerShape(SonoraCorners.Standard),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = metadataQuery,
+                            onValueChange = { metadataQuery = it },
+                            modifier = Modifier.fillMaxWidth().testTag("mornye-metadata-query"),
+                            singleLine = true,
+                            placeholder = { Text("Search across installed Mornye sources") },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        )
+                        Button(
+                            onClick = { catalogViewModel.searchMetadata(context, metadataQuery) },
+                            enabled = metadataQuery.isNotBlank() && !catalog.searchingMetadata && useLiveServices,
+                            modifier = Modifier.fillMaxWidth().testTag("mornye-metadata-search"),
+                        ) {
+                            if (catalog.searchingMetadata) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Rounded.Search, null, modifier = Modifier.size(17.dp))
+                            }
+                            Text("Search online sources", modifier = Modifier.padding(start = 8.dp))
+                        }
+                        catalog.metadataError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                        if (catalog.searchingMetadata) {
+                            CircularProgressIndicator()
+                        } else if (catalog.metadataResults.isNotEmpty()) {
+                            catalog.metadataResults.forEach { result ->
+                                HorizontalDivider(color = SonoraLine.copy(alpha = 0.5f))
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (result.coverUrl.isNotBlank()) {
+                                        SonoraArtwork(
+                                            uri = Uri.parse(result.coverUrl),
+                                            modifier = Modifier.size(48.dp),
+                                        )
+                                    } else {
+                                        Surface(
+                                            modifier = Modifier.size(48.dp),
+                                            color = SonoraGlassTokens.sonoraGlassFill,
+                                            shape = RoundedCornerShape(9.dp),
+                                        ) { Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.CloudDownload, null, tint = SonoraColors.Muted)
+                                        } }
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(result.name, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            listOf(result.artists, result.albumName).filter { it.isNotBlank() }.joinToString(" · ")
+                                                .ifBlank { "Online extension result" },
+                                            color = SonoraColors.Muted, fontSize = 10.sp,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text("Source: ${result.providerId.ifBlank { "Mornye" }}",
+                                            color = SonoraColors.Muted, fontSize = 9.sp)
+                                    }
+                                    TextButton(onClick = {
+                                        trackId = result.id
+                                        trackTitle = result.name
+                                        catalog.providers.firstOrNull { it.id == result.providerId }?.let { provider ->
+                                            selectedProviderId = provider.id
+                                            selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
+                                        }
+                                    }, enabled = useLiveServices) {
+                                        Text("Use ID")
+                                    }
+                                }
+                            }
+                            Text(
+                                "Use ID fills the download form below. Select a provider that accepts this source's track ID before starting the download.",
+                                color = SonoraColors.Muted, fontSize = 10.sp,
+                            )
+                        } else if (metadataQuery.isNotBlank() && !catalog.loading) {
+                            Text("No online results yet. Search will query enabled metadata-provider extensions.",
+                                color = SonoraColors.Muted, fontSize = 11.sp)
+                        } else {
+                            Text("Search enabled Mornye metadata-provider extensions. Results can be passed into the download queue below.",
+                                color = SonoraColors.Muted, fontSize = 11.sp)
                         }
                     }
                 }
