@@ -274,7 +274,7 @@ class MornyeDownloadService : Service() {
             MornyeDownloadStateRepository.update(request.itemId) {
                 it.copy(
                     status = if (wasCancelling) MornyeDownloadStatus.CANCELLED else MornyeDownloadStatus.FAILED,
-                    message = if (wasCancelling) "Download cancelled" else (error.message?.take(120) ?: "Download failed"),
+                    message = if (wasCancelling) "Download cancelled" else (error.message?.take(600) ?: "Download failed"),
                 )
             }
             updateNotification(error.message?.take(120) ?: "Download failed")
