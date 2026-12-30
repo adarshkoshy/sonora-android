@@ -117,7 +117,7 @@ internal class ExtensionRepos(app: Application) : AndroidViewModel(app) {
     /** Resolve only GitHub latest-release metadata. This previews candidates; it never downloads or installs. */
     fun resolveEchoRelease(entry: RepoEntry) {
         val endpoint = entry.releaseMetadataUrl
-        val entryKey = entry.identifier.ifBlank { endpoint }
+        val entryKey = endpoint
         if (entry.sourceKind != "echo" || !isSupportedEchoReleaseEndpoint(endpoint)) {
             mutable.value = state.value.copy(
                 echoReleaseErrors = state.value.echoReleaseErrors + (entryKey to "Unsupported release metadata URL.")
