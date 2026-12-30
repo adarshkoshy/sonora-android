@@ -26,11 +26,24 @@ data class MornyeVerificationRequest(
     val authUrl: String,
 )
 
+data class MornyeMetadataSearchResult(
+    val id: String,
+    val name: String,
+    val artists: String,
+    val albumName: String,
+    val coverUrl: String,
+    val durationMs: Long,
+    val providerId: String,
+)
+
 data class MornyeProviderCatalogState(
     val loading: Boolean = false,
     val installing: Boolean = false,
     val providers: List<MornyeDownloadProvider> = emptyList(),
     val verificationRequests: List<MornyeVerificationRequest> = emptyList(),
+    val searchingMetadata: Boolean = false,
+    val metadataResults: List<MornyeMetadataSearchResult> = emptyList(),
+    val metadataError: String? = null,
     val error: String? = null,
     val message: String? = null,
 )
@@ -81,6 +94,66 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                 mutableState.value = mutableState.value.copy(
                     loading = false,
                     error = error.message ?: "Could not load Mornye providers",
+                )
+            } finally {
+                withContext(Dispatchers.IO) { runCatching { owner?.close() } }
+            }
+        }
+    }
+
+    fun searchMetadata(context: Context, query: String) {
+        val normalized = query.trim()
+        if (normalized.isBlank() || state.value.searchingMetadata) return
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(
+                searchingMetadata = true,
+                metadataResults = emptyList(),
+                metadataError = null,
+            )
+            var owner: MornyeRuntimeOwner? = null
+            try {
+                val activeOwner = MornyeRuntimeOwner.create(appContext)
+                owner = activeOwner
+                val itemId = "metadata-search-${UUID.randomUUID()}"
+                val json = activeOwner.searchMetadataProvidersJson(
+                    query = normalized,
+                    limit = 25,
+                    includeExtensions = true,
+                    itemId = itemId,
+                    timeoutMs = 30_000u,
+                )
+                val array = org.json.JSONArray(json)
+                val results = (0 until array.length()).mapNotNull { index ->
+                    val value = array.optJSONObject(index) ?: return@mapNotNull null
+                    val id = value.optString("id").trim()
+                    val name = value.optString("name").trim()
+                    if (id.isBlank() || name.isBlank()) return@mapNotNull null
+                    val rawCover = value.optString("cover_url").ifBlank { value.optString("images") }
+                    val cover = Uri.parse(rawCover).takeIf {
+                        it.scheme == "https" && !it.host.isNullOrBlank() &&
+                            it.userInfo == null && it.port in listOf(-1, 443)
+                    }?.toString().orEmpty()
+                    MornyeMetadataSearchResult(
+                        id = id,
+                        name = name,
+                        artists = value.optString("artists"),
+                        albumName = value.optString("album_name"),
+                        coverUrl = cover,
+                        durationMs = value.optLong("duration_ms").coerceAtLeast(0L),
+                        providerId = value.optString("provider_id"),
+                    )
+                }.distinctBy { "${it.providerId}:${it.id}" }
+                mutableState.value = mutableState.value.copy(
+                    searchingMetadata = false,
+                    metadataResults = results,
+                    metadataError = null,
+                )
+            } catch (error: Exception) {
+                mutableState.value = mutableState.value.copy(
+                    searchingMetadata = false,
+                    metadataResults = emptyList(),
+                    metadataError = error.message ?: "Online extension search failed",
                 )
             } finally {
                 withContext(Dispatchers.IO) { runCatching { owner?.close() } }
