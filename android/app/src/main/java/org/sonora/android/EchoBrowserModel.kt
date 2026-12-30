@@ -2,6 +2,7 @@ package org.sonora.android
 
 import android.app.Application
 import org.sonora.android.echo.EchoPackage
+import org.sonora.android.echo.EchoDynamicPackages
 import org.sonora.android.echo.NativeEchoService
 import android.content.ComponentName
 import android.net.Uri
@@ -119,6 +120,27 @@ internal class EchoBrowserModel(
                 mutable.value = state.value.copy(installing = false, error = if (uri != null)
                     "Unrecognized file. Choose a listed .eapk version with its original checksum."
                 else "Download failed. Check your connection or import the listed release from a file.")
+            }
+        }
+    }
+
+    fun installRelease(asset: EchoReleaseAsset, expectedId: String, label: String) {
+        if (state.value.installing) return
+        mutable.value = state.value.copy(installing = true, error = null)
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    EchoDynamicPackages.installFromRelease(app, asset, expectedId, label)
+                }
+                mutable.value = state.value.copy(installing = false)
+                browse(emptyList())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                mutable.value = state.value.copy(
+                    installing = false,
+                    error = error.message ?: "Echo extension could not be verified or installed.",
+                )
             }
         }
     }
