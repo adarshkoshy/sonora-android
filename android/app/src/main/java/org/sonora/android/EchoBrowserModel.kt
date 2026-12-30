@@ -124,13 +124,13 @@ internal class EchoBrowserModel(
         }
     }
 
-    fun installRelease(asset: EchoReleaseAsset, expectedId: String, label: String) {
+    fun installRelease(asset: EchoReleaseAsset, expectedId: String, label: String, releaseEndpoint: String) {
         if (state.value.installing) return
         mutable.value = state.value.copy(installing = true, error = null)
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    EchoDynamicPackages.installFromRelease(app, asset, expectedId, label)
+                    EchoDynamicPackages.installFromRelease(app, asset, expectedId, label, releaseEndpoint)
                 }
                 mutable.value = state.value.copy(installing = false)
                 browse(emptyList())
