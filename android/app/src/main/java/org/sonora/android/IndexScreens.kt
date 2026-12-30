@@ -220,7 +220,7 @@ internal fun RepoPage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(entry.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                             if (entry.sourceKind == "echo") {
-                                val releaseKey = entry.identifier.ifBlank { entry.releaseMetadataUrl }
+                                val releaseKey = entry.releaseMetadataUrl
                                 val releaseAssets = state.echoReleases[releaseKey].orEmpty()
                                 TextButton(
                                     onClick = { repos.resolveEchoRelease(entry) },
@@ -244,7 +244,7 @@ internal fun RepoPage(
                         if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         if (entry.sourceKind == "echo") {
-                            val releaseKey = entry.identifier.ifBlank { entry.releaseMetadataUrl }
+                            val releaseKey = entry.releaseMetadataUrl
                             val releaseAssets = state.echoReleases[releaseKey].orEmpty()
                             Text("Release assets are downloaded only with published SHA-256 checksums and are installed only when the APK manifest matches the selected catalog ID and declares Echo music support.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
@@ -306,7 +306,7 @@ internal fun RepoPage(
             confirmButton = {
                 TextButton(onClick = {
                     pendingEcho = null
-                    echo.installRelease(asset, entry.identifier, entry.name)
+                    echo.installRelease(asset, entry.identifier, entry.name, entry.releaseMetadataUrl)
                 }) { Text("Install verified package") }
             },
             dismissButton = { TextButton(onClick = { pendingEcho = null }) { Text("Cancel") } },
