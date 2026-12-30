@@ -63,41 +63,26 @@ class MainActivity : ComponentActivity() {
      * Never log the URI or query values; Mornye validates the one-time state natively.
      */
     private fun handleMornyeAuthCallback(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (intent.action != Intent.ACTION_VIEW || uri.scheme != "mornye") return
-        val host = uri.host ?: return
-        if (host != "session-grant" && host != "callback") return
-        if (uri.userInfo != null || uri.port != -1 || uri.fragment != null ||
-            (uri.path.isNotEmpty() && uri.path != "/")) return
-
-        val state = uri.getQueryParameters("state").singleOrNull()
-            ?.takeIf { it.isNotBlank() && it.length <= 512 } ?: return
-        val grant = if (host == "session-grant") {
-            uri.getQueryParameters("grant").singleOrNull()
-                ?.takeIf { it.isNotBlank() && it.length <= 8192 } ?: return
-        } else null
-        val code = if (host == "callback") {
-            uri.getQueryParameters("code").singleOrNull()
-                ?.takeIf { it.isNotBlank() && it.length <= 8192 } ?: return
-        } else null
-
+        val callback = MornyeAuthCallbackParser.parse(intent) ?: return
         lifecycleScope.launch {
             var owner: MornyeRuntimeOwner? = null
             try {
                 val activeOwner = MornyeRuntimeOwner.create(this@MainActivity)
                 owner = activeOwner
-                val extensionId = if (host == "session-grant") {
-                    activeOwner.resolveExtensionCallbackState(state)
-                } else {
-                    activeOwner.consumeExtensionCallbackState(state)
+                val extensionId = when (callback) {
+                    is MornyeAuthCallback.SessionGrant ->
+                        activeOwner.resolveExtensionCallbackState(callback.state)
+                    is MornyeAuthCallback.OAuthCode ->
+                        activeOwner.consumeExtensionCallbackState(callback.state)
                 }
                 require(extensionId.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) {
                     "Invalid extension callback owner"
                 }
-                if (grant != null) {
-                    activeOwner.completeExtensionSessionGrant(extensionId, grant)
-                } else {
-                    activeOwner.setExtensionAuthCode(extensionId, requireNotNull(code))
+                when (callback) {
+                    is MornyeAuthCallback.SessionGrant ->
+                        activeOwner.completeExtensionSessionGrant(extensionId, callback.grant)
+                    is MornyeAuthCallback.OAuthCode ->
+                        activeOwner.setExtensionAuthCode(extensionId, callback.code)
                 }
                 Toast.makeText(
                     this@MainActivity,
