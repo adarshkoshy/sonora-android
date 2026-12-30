@@ -2,6 +2,7 @@ name: Android build and UI verification
 
 on:
   push:
+    branches: [main]
     paths:
       - "android/**"
       - "crates/mornye-android-bridge/**"
