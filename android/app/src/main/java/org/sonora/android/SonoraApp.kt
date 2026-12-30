@@ -774,6 +774,18 @@ private fun SonoraSearch(
     onAddToPlaylist: (AudioTrack) -> Unit
 ) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val context = LocalContext.current
+    val catalog: org.sonora.android.mornye.MornyeProviderCatalogViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel()
+    val catalogState by catalog.state.collectAsStateWithLifecycle()
+    LaunchedEffect(query) {
+        if (query.isBlank()) {
+            catalog.clearMetadataSearch()
+        } else {
+            delay(450)
+            catalog.searchMetadata(context, query)
+        }
+    }
     val results = remember(tracks, query) {
         if (query.isBlank()) emptyList() else tracks.filter {
             it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
@@ -808,19 +820,75 @@ private fun SonoraSearch(
                 "Find songs, artists and albums stored on this device.",
                 Icons.Rounded.Search
             )
-        } else if (results.isEmpty()) {
-            SonoraEmptyState("No matches", "Try a different song, artist or album.", Icons.Rounded.SearchOff, actionLabel = "Clear search", onAction = { onQuery("") })
         } else {
-            Text(if (results.size == 1) "1 result" else "${results.size} results", color = SonoraMuted, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(results, key = { it.id }) { track ->
-                    SonoraTrackRow(
-                        track, selected?.id == track.id, track.id.toString() in favorites,
-                        onClick = { focus.clearFocus(); onPlay(track) },
-                        onFavorite = { onToggleFavorite(track) },
-                        onPlaylist = { onAddToPlaylist(track) }
-                    )
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (results.isNotEmpty()) {
+                    item {
+                        Text("On this device · ${results.size}", color = SonoraMuted, fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 6.dp))
+                    }
+                    items(results, key = { "local-${it.id}" }) { track ->
+                        SonoraTrackRow(
+                            track, selected?.id == track.id, track.id.toString() in favorites,
+                            onClick = { focus.clearFocus(); onPlay(track) },
+                            onFavorite = { onToggleFavorite(track) },
+                            onPlaylist = { onAddToPlaylist(track) }
+                        )
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Mornye extensions", color = SonoraMuted, fontSize = 12.sp,
+                            modifier = Modifier.weight(1f))
+                        if (catalogState.searchingMetadata) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+                if (catalogState.metadataError != null) {
+                    item { Text(catalogState.metadataError.orEmpty(), color = SonoraMuted, fontSize = 12.sp) }
+                } else if (!catalogState.searchingMetadata && catalogState.metadataResults.isEmpty()) {
+                    item {
+                        Text(
+                            if (results.isEmpty()) "No local or extension matches yet. Try another artist, album or track."
+                            else "No matching extension catalogue entries.",
+                            color = SonoraMuted, fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
+                items(catalogState.metadataResults, key = { "mornye-${it.providerId}-${it.id}" }) { result ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SonoraArtwork(
+                            model = result.coverUrl.takeIf { it.isNotBlank() }?.let(android.net.Uri::parse),
+                            contentDescription = null,
+                            modifier = Modifier.size(46.dp),
+                            cornerRadius = 7.dp
+                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(result.name, color = SonoraInk, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOf(result.artists, result.albumName, result.providerId)
+                                    .filter { it.isNotBlank() }.joinToString(" · "),
+                                color = SonoraMuted, fontSize = 11.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text("Catalogue", color = SonoraMuted, fontSize = 10.sp)
+                    }
+                }
+                if (results.isEmpty() && !catalogState.searchingMetadata && catalogState.metadataResults.isEmpty()) {
+                    item {
+                        TextButton(onClick = { onQuery("") }) { Text("Clear search") }
+                    }
                 }
             }
         }
