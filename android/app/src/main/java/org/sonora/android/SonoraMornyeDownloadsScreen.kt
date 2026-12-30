@@ -1,5 +1,8 @@
 package org.sonora.android
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -157,6 +160,41 @@ internal fun SonoraMornyeDownloadsScreen(
                     }
                     catalog.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
                     catalog.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                }
+            }
+
+            if (catalog.verificationRequests.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("ACCOUNT VERIFICATION", color = SonoraColors.Muted, fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                    catalog.verificationRequests.forEach { request ->
+                        Surface(
+                            modifier = Modifier.sonoraInsetPanel(SonoraCorners.Standard),
+                            color = androidx.compose.ui.graphics.Color.Transparent,
+                            shape = RoundedCornerShape(SonoraCorners.Standard),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(request.displayName, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold)
+                                    Text("Sign in to complete provider verification",
+                                        color = SonoraColors.Muted, fontSize = 11.sp)
+                                }
+                                Button(onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(request.authUrl)))
+                                    }.onFailure {
+                                        Toast.makeText(context, "Could not open the verification page", Toast.LENGTH_LONG).show()
+                                    }
+                                }, modifier = Modifier.testTag("mornye-verify-${request.extensionId}")) {
+                                    Text("Verify")
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
