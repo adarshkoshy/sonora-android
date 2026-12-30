@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import org.sonora.android.echo.EchoPackage
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.media3.session.MediaController
 
 @Composable
@@ -38,6 +42,7 @@ internal fun EchoScreen(
         if (it != null) model.install(uri = it)
     }
     val folder = state.path.lastOrNull()
+    var showSettings by remember { mutableStateOf(false) }
     fun back() {
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
     }
@@ -55,6 +60,9 @@ internal fun EchoScreen(
                 style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton(onClick = { model.browse() }, enabled = !state.loading) {
                 Icon(Icons.Rounded.Refresh, "Refresh Echo")
+            }
+            IconButton(onClick = { showSettings = true }) {
+                Icon(Icons.Rounded.Settings, "Extension settings")
             }
             EchoSwitch(onSwitch)
         }
@@ -140,5 +148,151 @@ internal fun EchoScreen(
                 }
             }
         }
+
+    if (showSettings) {
+        EchoSettingsDialog(
+            extensionId = state.path.getOrNull(1)?.id?.removePrefix("root/") ?: "offline",
+            extensionName = state.path.getOrNull(1)?.title ?: "Echo",
+            onDismiss = { showSettings = false },
+            onManageExtensions = {
+                showSettings = false
+                onSwitch()
+            }
+        )
     }
+}
+
+@Composable
+private fun EchoSettingsDialog(
+    extensionId: String,
+    extensionName: String,
+    onDismiss: () -> Unit,
+    onManageExtensions: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(extensionId) {
+        context.getSharedPreferences("echo_ui_$extensionId", android.content.Context.MODE_PRIVATE)
+    }
+    var streamQuality by remember(extensionId) {
+        mutableStateOf(prefs.getString("stream_quality", "Auto") ?: "Auto")
+    }
+    var showCanvas by remember(extensionId) {
+        mutableStateOf(prefs.getBoolean("show_canvas", true))
+    }
+    var cropCovers by remember(extensionId) {
+        mutableStateOf(prefs.getBoolean("crop_covers", true))
+    }
+    var enabled by remember(extensionId) {
+        mutableStateOf(prefs.getBoolean("enabled", true))
+    }
+    var section by remember { mutableStateOf("Settings") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(extensionName, fontWeight = FontWeight.Bold)
+                Text("Just a music player", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 440.dp)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (section == "Settings") {
+                    Text("Settings", color = MaterialTheme.colorScheme.primary,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    listOf("Player", "Look and Feel", "Other", "Downloads", "Extensions", "About").forEach { item ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+                                .clickable { section = item }.padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Icon(Icons.Rounded.ChevronRight, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text("Accounts", color = MaterialTheme.colorScheme.primary,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f))
+                            .padding(13.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("Account management", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "This Echo host currently exposes browsing and playback only. Provider sign-in, multiple-account switching and logout need the extension LoginClient bridge before they can be enabled.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { section = "Settings" }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to settings")
+                        }
+                        Text(section, fontWeight = FontWeight.SemiBold)
+                    }
+                    when (section) {
+                        "Player" -> {
+                            Text("Stream quality", fontWeight = FontWeight.SemiBold)
+                            listOf("Auto", "High", "Medium", "Low").forEach { value ->
+                                Row(Modifier.fillMaxWidth().clickable {
+                                    streamQuality = value
+                                    prefs.edit().putString("stream_quality", value).apply()
+                                }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(value, Modifier.weight(1f))
+                                    RadioButton(streamQuality == value, onClick = {
+                                        streamQuality = value
+                                        prefs.edit().putString("stream_quality", value).apply()
+                                    })
+                                }
+                            }
+                        }
+                        "Look and Feel" -> {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Show Canvas", Modifier.weight(1f))
+                                Switch(showCanvas, {
+                                    showCanvas = it
+                                    prefs.edit().putBoolean("show_canvas", it).apply()
+                                })
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Crop Covers", Modifier.weight(1f))
+                                Switch(cropCovers, {
+                                    cropCovers = it
+                                    prefs.edit().putBoolean("crop_covers", it).apply()
+                                })
+                            }
+                        }
+                        "Extensions" -> {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Enabled", fontWeight = FontWeight.SemiBold)
+                                    Text("Controls whether this provider is active in Sonora.",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(enabled, {
+                                    enabled = it
+                                    prefs.edit().putBoolean("enabled", it).apply()
+                                })
+                            }
+                            TextButton(onClick = onManageExtensions) { Text("Manage extensions") }
+                        }
+                        "Downloads" -> Text("Download behavior is controlled by the selected extension.")
+                        "Other" -> Text("No additional host-level options are available for this extension.")
+                        "About" -> Text("$extensionName · Echo music extension")
+                        else -> Unit
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
 }
