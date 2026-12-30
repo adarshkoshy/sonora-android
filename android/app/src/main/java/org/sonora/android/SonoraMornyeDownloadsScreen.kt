@@ -356,7 +356,7 @@ internal fun SonoraMornyeDownloadsScreen(
                             CircularProgressIndicator()
                         } else if (catalog.metadataResults.isNotEmpty()) {
                             catalog.metadataResults.forEach { result ->
-                                HorizontalDivider(color = SonoraLine.copy(alpha = 0.5f))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
