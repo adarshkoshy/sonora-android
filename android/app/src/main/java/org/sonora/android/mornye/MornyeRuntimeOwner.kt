@@ -80,6 +80,19 @@ class MornyeRuntimeOwner private constructor(
         bridge.searchMetadataProvidersJson(query, limit, includeExtensions, itemId, timeoutMs)
     }
 
+    suspend fun enabledLyricsProvidersJson(): String =
+        withContext(Dispatchers.IO) { bridge.enabledLyricsProvidersJson() }
+
+    suspend fun lyricsFromExtensionJson(
+        extensionId: String,
+        spotifyId: String,
+        track: String,
+        artist: String,
+        durationMs: Long,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.lyricsFromExtensionJson(extensionId, spotifyId, track, artist, durationMs)
+    }
+
     suspend fun providerCallJson(
         extensionId: String,
         method: String,
