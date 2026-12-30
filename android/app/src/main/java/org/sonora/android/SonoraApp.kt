@@ -91,6 +91,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     }
     BackHandler(destination == SonoraDestination.Settings) { destination = SonoraDestination.Repo }
     var switching by remember { mutableStateOf(false) }
+    var showSourceModeDialog by remember { mutableStateOf(false) }
     var appearanceAccent by remember { mutableStateOf(preferences.getString("appearance_accent", "system") ?: "system") }
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f).coerceIn(0.5f, 2f)) }
     LaunchedEffect(controller, playbackSpeed) { controller?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(playbackSpeed, 1f)) }
@@ -309,7 +310,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onPlayback = { destination = SonoraDestination.Playback },
                             onSessions = { openSource(SonoraDestination.Sessions) },
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
-                            onOpenEcho = { openSource(SonoraDestination.Echo) },
+                            onOpenEcho = { if (sourceMode == "online") openSource(SonoraDestination.Echo) },
+                            sourceMode = sourceMode,
+                            onSourceMode = { showSourceModeDialog = true },
                             onClose = { destination = SonoraDestination.Repo },
                         )
                         SonoraDestination.Appearance -> SonoraAppearanceSettings(
@@ -386,6 +389,33 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                     if (!blocked) TextButton({ catalog.respond(true) }) { Text("Allow and install") }
                 },
                 dismissButton = { TextButton({ catalog.respond(false) }) { Text("Cancel") } })
+        }
+        if (showSourceModeDialog) {
+            AlertDialog(
+                onDismissRequest = { showSourceModeDialog = false },
+                title = { Text("Music source") },
+                text = { Text("Local uses music on this device and Mornye downloads. Online also enables Echo extensions and Sonora Radio.") },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = {
+                            sourceMode = "local"
+                            preferences.edit().putString("source_mode", "local").apply()
+                            showSourceModeDialog = false
+                            switching = false
+                            if (destination == SonoraDestination.Echo || destination == SonoraDestination.Radio) {
+                                destination = SonoraDestination.Home
+                            }
+                            echo.returnToLocal()
+                        }) { Text("Local") }
+                        Button(onClick = {
+                            sourceMode = "online"
+                            preferences.edit().putString("source_mode", "online").apply()
+                            showSourceModeDialog = false
+                            echo.browse(emptyList())
+                        }) { Text("Online") }
+                    }
+                }
+            )
         }
         if (sourceMode.isBlank()) {
             AlertDialog(
