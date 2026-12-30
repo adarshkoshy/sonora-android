@@ -1,269 +1,260 @@
-<div align="center">
+# Sonora Android
 
-<img src="./.github/readme-icon.svg" alt="" width="60" height="60">
+**An Android-focused fork of [Sonora](https://github.com/sonorahq/sonora), combining a native Kotlin app with Rust extension infrastructure and a JavaScript integration workspace.**
 
-<h1>Sonora</h1>
+[![GitHub Actions](https://img.shields.io/badge/GitHub-Actions-2088FF?logo=githubactions&logoColor=white)](https://github.com/adarshkoshy/sonora-android/actions)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](./COPYING)
 
-<p align="center">
-  <a href="https://sonorahq.org/changelog">Changelog</a>
-  ·
-  <a href="https://sonorahq.org/docs">Docs</a>
-  ·
-  <a href="https://sonorahq.org/faq">FAQ</a>
-</p>
+> **Development status:** Active development. This is an experimental Android fork, not an official upstream Sonora release. Some provider and extension flows still require live-device compatibility testing. Check CI and the release page before installing a build.
 
-[![Build](https://img.shields.io/github/actions/workflow/status/sonorahq/sonora/release.yml?style=flat-square&label=build)](https://github.com/sonorahq/sonora/actions/workflows/release.yml)
-[![License](https://img.shields.io/github/license/sonorahq/sonora?style=flat-square&label=license&cacheSeconds=3600)](./COPYING)
-![Installs](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fsonora-stats.nolight.dev%2Fcount&query=%24.count&label=Installs&color=blue&style=flat-square)
-\
-[![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/a8N8Tx23rV)
-[![Matrix](https://img.shields.io/badge/Matrix-000000?style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#sonora:nolight.dev)
-[![Support us](https://img.shields.io/badge/Support_us-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/R5A72AGYNZ)
+## Overview
 
-### A native, familiar music streaming client
+Sonora Android aims to bring the Sonora music experience to Android with a mobile-first interface, provider and extension discovery, playback integration and a maintainable multi-stack architecture.
 
-Stream from your favorite services and play local files — all in one **native** app.
-</div>
+This repository is based on the open-source [Sonora](https://github.com/sonorahq/sonora) codebase, but focuses on the Android application and its supporting integration layers.
 
-<div align="center">
-    <table>
-      <tr>
-        <td colspan="2">
-          <img width="1660" height="1030" alt="Fullscreen lyrics of The Emptiness Machine" src="./.github/screenshots/now-playing.png" />
-        </td>
-      </tr>
-      <tr>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Eternal Blue album with the queue open" src="./.github/screenshots/album.png" />
-        </td>
-        <td width="50%">
-          <img width="1660" height="1030" alt="The Kinokoteikoku artist page with romanized lyrics" src="./.github/screenshots/artist.png" />
-        </td>
-      </tr>
-    </table>
-</div>
-<div align="center">
-    <sub>
-      Adaptive themes are optional. Everything is (or will be) customizable.
-    </sub>
-</div>
+### Project goals
 
-> [!IMPORTANT]
-> **Sonora is not a piracy tool.**
->
-> Sonora is not a platform for obtaining or sharing copyrighted material. We will not implement any functions that can be used to export decrypted streams, DRM licenses, content keys, or to convert protected streams into media files.
->
-> Sonora is not designed to circumvent subscriptions or other restrictions put in place by music streaming platforms. If the service demands that you have a valid subscription in order to play back their tracks, so will Sonora.
->
-> Features aimed at ripping, downloading, distributing, or gaining access to protected streaming content are out of scope for the project.
+- Build a dedicated Android experience using native Android technologies.
+- Provide coherent Library, Search, Repository, Settings, Queue and Now Playing experiences.
+- Integrate provider ecosystems with explicit metadata, permission and package-validation boundaries.
+- Support shared provider/download contracts across Android-facing code, React and Node.js.
+- Verify changes with automated tests and inspection of the packaged APK—not merely a successful compile.
 
-## Installation
+## Features and implementation status
 
-### macOS
+The following implementation areas are present in the codebase. Their presence in source code does not guarantee that every provider or extension has passed end-to-end testing.
 
-Install with [Brew](https://brew.sh/):
+### Android application
 
-```sh
-brew install --cask nolight132/tap/sonora
-```
+- Kotlin and Jetpack Compose UI with Material 3.
+- AndroidX Media3 playback and media-session dependencies.
+- Library, Search, Repository, Settings, Queue and Now Playing surfaces.
+- Mornye downloads and provider-selection UI.
+- Native Mornye bridge libraries for `arm64-v8a`, `armeabi-v7a` and `x86_64`.
+- Instrumentation fixtures for exercising provider and download UI states.
 
-Or install the [disk image](https://github.com/sonorahq/sonora/releases/latest), which updates itself.
+### Mornye
 
-### Linux
+The Android app integrates the Mornye runtime through a Rust/UniFFI bridge. Integration work includes extension registry parsing, runtime/provider operations, permission-aware access and download-related UI/service flows.
 
-#### Arch
+Mornye registry entries may include a display name, version, category, tags, minimum app version, HTTPS package URL and SHA-256 digest. Registry metadata is not itself a security guarantee: package validation and the existing permission-reviewed installation flow remain important.
 
-Install from the AUR with your AUR helper of choice:
+Live behavior depends on the extension, its permissions, upstream provider APIs and the device. Test individual extensions before treating them as fully supported.
 
-```sh
-yay -S sonora-bin
-```
+### Echo
 
-Or:
+The project includes Echo catalog discovery and handling for Echo extension metadata and packages. An Echo catalog can provide release metadata rather than a direct installable package. Discovery does not prove that a compatible Android asset has been resolved or verified.
 
-```sh
-yay -S sonora
-```
+Installation must account for release-asset selection, provenance and integrity, package/manifest validation and runtime compatibility. Not every catalog entry is necessarily installable on Android.
 
-#### Flatpak
+## Architecture
 
-```sh
-flatpak install --user https://sonorahq.github.io/sonora/sonora.flatpakref
-```
-
-#### Snap
-
-Install from the [Snap Store](https://snapcraft.io/sonora): 
-
-```sh
-sudo snap install sonora
-```
-
-#### AppImage
-
-Download from the [latest release](https://github.com/sonorahq/sonora/releases/latest), make it executable and run
-it:
-
-```sh
-chmod +x sonora-*.AppImage
-./sonora-*.AppImage
-```
-
-#### Other distributions
-
-Some distributions package Sonora themselves. [Repology](https://repology.org/project/sonora/versions) lists them.
-
-[![Packaging status](https://repology.org/badge/vertical-allrepos/sonora.svg)](https://repology.org/project/sonora/versions)
-
-### Nix
-
-Pick a channel with the input's ref and install `inputs.sonora.packages.${system}.default`:
-
-```nix
-inputs.sonora.url = "github:sonorahq/sonora/stable";   # the latest release
-inputs.sonora.url = "github:sonorahq/sonora/nightly";  # the nightly
-inputs.sonora.url = "github:sonorahq/sonora";          # main
-```
-
-Every channel is built for x86_64-linux and aarch64-linux and pushed to a binary cache, and `stable` only moves to a
-release once its build is there. Trust the cache and Nix downloads Sonora instead of compiling it:
-
-```nix
-nix.settings = {
-  extra-substituters = [ "https://sonora.cachix.org" ];
-  extra-trusted-public-keys = [ "sonora.cachix.org-1:qbPeDsvZPbwUWHpQS5Oe0bjz5oHAVscHem+MCzwrc9Q=" ];
-};
-```
-
-Building from source on macOS needs Xcode added to the Nix store, because the shaders compile with Apple's Metal compiler.
-
-Configuration with NixOS or Home Manager is provided by the module under `programs.sonora`.
-
-```nix
-{ inputs, ... }: {
-  imports = [ inputs.sonora.nixosModules.default ]; # NixOS
-  # imports = [ inputs.sonora.homeModules.default ]; # Home Manager
-  programs.sonora = {
-    enable = true;
-    settings = {
-      general.provider = "youtube";
-      playback.gapless = true;
-      appearance.theme = "dark";
-    };
-  };
-}
-```
-
-### Windows
-
-#### WinGet
-
-Install with [WinGet](https://github.com/microsoft/winget-cli), which comes with Windows 10 and 11:
-
-```powershell
-winget install SonoraHQ.Sonora
-```
-
-#### Installer
-
-Download and run the [installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup.exe),
-or the [ARM installer](https://github.com/sonorahq/sonora/releases/latest/download/Sonora-Setup-arm64.exe)
-on Windows on ARM.
-
-#### Portable
-
-Download the latest `windows-msvc.exe` for your architecture from [Releases](https://github.com/sonorahq/sonora/releases/latest).
-
-### Nightly
-
-[Nightly builds](https://github.com/sonorahq/sonora/releases/tag/nightly-build) are available.
-
-```sh
-brew install --cask nolight132/tap/sonora-nightly
-yay -S sonora-nightly-bin
-nix run github:sonorahq/sonora/nightly
-```
-
-## Community
-
-Feel free to join our [Discord](https://discord.gg/a8N8Tx23rV) server and [Matrix](https://matrix.to/#/#sonora:nolight.dev) space.
-Discord is the primary one, but we do have a Matrix bridge.
-
-## Translations
-
-<!-- i18n:start -->
-
-| Language | Translated | Coverage |
+| Layer | Technology | Responsibility |
 | --- | --- | --- |
-| English (`en-US`) | 1715/1715 | 100% |
-| Deutsch (`de`) | 1430/1715 | 83% |
-| Español (`es`) | 1674/1715 | 98% |
-| Català (`ca`) | 1435/1715 | 84% |
-| Français (`fr`) | 1402/1715 | 82% |
-| Italiano (`it`) | 1402/1715 | 82% |
-| Bahasa Indonesia (`id`) | 1688/1715 | 98% |
-| 日本語 (`ja`) | 1402/1715 | 82% |
-| 한국어 (`ko`) | 1715/1715 | 100% |
-| Русский (`ru`) | 1481/1715 | 86% |
-| Українська (`uk`) | 1421/1715 | 83% |
-| Polski (`pl`) | 1402/1715 | 82% |
-| Čeština (`cs`) | 1503/1715 | 88% |
-| Português (Brasil) (`pt-BR`) | 1402/1715 | 82% |
-| Português (Portugal) (`pt-PT`) | 1402/1715 | 82% |
-| 简体中文 (`zh-CN`) | 1402/1715 | 82% |
-| 繁體中文 (`zh-TW`) | 1673/1715 | 98% |
-| Türkçe (`tr`) | 1694/1715 | 99% |
-| Shqip (`sq`) | 1402/1715 | 82% |
-| Tiếng Việt (`vi`) | 1402/1715 | 82% |
-| فارسی (`fa`) | 1688/1715 | 98% |
+| Android app | Kotlin, Jetpack Compose, Material 3 | Mobile UI, navigation, lifecycle and playback integration |
+| Playback | AndroidX Media3 | Android media playback and media-session components |
+| Native extension bridge | Rust, UniFFI, Mornye | Native runtime and Android-facing extension bridge |
+| Shared contracts | JavaScript ES modules | Provider and download-selection contracts |
+| React bridge | React, JavaScript | React client and provider hooks |
+| API service | Node.js | Provider and download-resolution HTTP endpoints |
 
-<!-- i18n:end -->
+The React/Node workspace is an integration foundation. It is not a requirement for the Android app to run a local Node.js server.
 
-## Star History
+## Provider and extension compatibility
 
-<a href="https://www.star-history.com/?repos=sonorahq%2Fsonora&type=date&logscale=&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=sonorahq/sonora&type=date&legend=top-left" />
- </picture>
-</a>
+Providers can differ in authentication, metadata, playback, lyrics, quality options and download-source availability.
 
-## Credits
+- A catalog listing does not guarantee sign-in, playback, metadata retrieval or downloads.
+- Extensions may require credentials, OAuth or provider-specific permissions.
+- Third-party extensions can change independently of Sonora Android.
+- Do not install a package solely because a repository lists it.
+- When reporting a problem, include the extension/repository, app commit or build, device and Android version. Never include passwords, tokens or session cookies.
 
-Sonora is built with the help of some incredible open-source projects, including:
+### Download quality and fallback
 
-- [Zed](https://github.com/zed-industries/zed) — a wonderful editor (~~ab~~)used by all core team members. Conveniently provides `gpui` — their native Rust rendering stack.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — certain YouTube ideas implemented in [ytmusic-rs](https://github.com/sonorahq/ytmusic-rs) :)
+The shared selection logic is designed to select a requested quality when the selected provider advertises it. If the requested option is unavailable, it can fall back to the next suitable advertised source.
 
-## Code signing policy
+Quality labels should reflect the format or quality reported by the selected source. Availability varies by provider, and provider metadata may be incomplete or inaccurate. The app should not promise a format that the selected source does not advertise.
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
+Use download functionality only where provider terms and content rights permit it. This project is not intended to bypass DRM, subscriptions or service restrictions.
 
-The Windows executable and installer are built by GitHub Actions from this repository and signed
-through SignPath. The macOS app and disk image are built the same way, signed with Sonora's
-Developer ID certificate and notarized by Apple.
+## Build the Android app
 
-- Reviewers: members of sonorahq
-- Approvers: [@nolight132](https://github.com/nolight132)
+### Requirements
 
-What Sonora sends over the network, and to whom, is described in the
-[privacy policy](docs/PRIVACY.md).
+- JDK 17.
+- Android SDK and build tools for compile SDK 35.
+- Android NDK **27.2.12479018**.
+- Rust toolchain, Cargo and rustup.
+- Rust Android targets: `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`.
+- Native build tools required by Rust dependencies, including a C/C++ toolchain and CMake.
+
+Set the NDK location before building:
+
+```sh
+export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+```
+
+### Build a debug APK
+
+From the repository root:
+
+```sh
+cd android
+gradle assembleDebug
+```
+
+Output:
+
+```text
+android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The Android Gradle build invokes the Mornye bridge build script and stages generated Kotlin bindings and native libraries in the Android app build directory.
+
+To build the bridge manually from the repository root:
+
+```sh
+bash scripts/build_mornye_android_bridge.sh
+```
+
+The script requires `ANDROID_NDK_HOME` and the Android Rust targets listed above.
+
+## Tests and APK verification
+
+Run Android JVM unit tests:
+
+```sh
+cd android
+gradle testDebugUnitTest
+```
+
+Run instrumentation tests on an attached device or emulator:
+
+```sh
+gradle connectedDebugAndroidTest
+```
+
+After building, verify the expected native and app payload:
+
+```sh
+bash scripts/verify_sonora_android_apk.sh android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+The verification script checks for the Mornye native libraries, expected app components, download service and relevant manifest declarations. Passing this check confirms those items are packaged; it does not prove every extension works against a live provider.
+
+## Node.js and React workspace
+
+The root npm workspace contains:
+
+- `packages/contracts`: shared provider and download-selection contracts.
+- `packages/react-bridge`: React-facing client and provider hooks.
+- `services/sonora-api`: Node.js API service.
+
+Requirements: Node.js 22 or newer and npm.
+
+Install dependencies and run API tests from the repository root:
+
+```sh
+npm install
+npm test
+```
+
+Start the API service:
+
+```sh
+npm run start:api
+```
+
+The API service includes health, provider-catalog and download-resolution endpoints. Shared contracts validate provider and quality-selection data, including fallback when a requested option is not advertised by the selected source. The React bridge is a workspace package and is not currently a separately published npm package.
+
+## Rust workspace
+
+Rust code is managed by the root Cargo workspace. Common checks:
+
+```sh
+cargo test --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+Some crates require platform-specific system libraries and native build dependencies. Android bridge builds additionally require the Android NDK and Android Rust targets.
+
+## CI, APK artifacts and releases
+
+GitHub Actions workflows cover Android, Rust and the Node.js multi-stack workspace. See the [Actions page](https://github.com/adarshkoshy/sonora-android/actions) for current results.
+
+An APK uploaded to an Actions run is a workflow artifact; it is not automatically a GitHub Release. This repository also contains a workflow for publishing a verified Android debug pre-release. That workflow is configured to publish from the `main` branch after its build, test and APK-verification steps complete.
+
+A successful compile or an uploaded artifact alone is not release approval. Before publication, verify the relevant Android tests and inspect the packaged APK to confirm the requested features are present.
+
+- [Actions and artifacts](https://github.com/adarshkoshy/sonora-android/actions)
+- [Pull requests](https://github.com/adarshkoshy/sonora-android/pulls)
+- [GitHub releases](https://github.com/adarshkoshy/sonora-android/releases)
+
+## Security and responsible use
+
+Sonora Android is not a piracy tool.
+
+- Do not use it to circumvent DRM, subscriptions, authentication or provider restrictions.
+- Do not extract or distribute decrypted streams, DRM licences or content keys.
+- Treat extension packages as third-party code. Review their source, permissions and provenance.
+- Treat credentials, OAuth tokens and session cookies as sensitive.
+- Report suspected vulnerabilities privately to the maintainer rather than publishing exploit details.
+
+Third-party providers and extensions remain subject to their own terms, policies and content rights.
+
+## Repository layout
+
+```text
+.
+├── android/                  # Kotlin Android application
+├── crates/                   # Rust workspace crates and Mornye bridge
+├── packages/
+│   ├── contracts/            # Shared provider/download contracts
+│   └── react-bridge/         # React client and hooks
+├── services/
+│   └── sonora-api/           # Node.js API service
+├── scripts/                  # Native bridge build and APK verification
+├── .github/workflows/        # CI and pre-release workflows
+├── Cargo.toml                # Rust workspace
+└── package.json              # npm workspaces and root scripts
+```
+
+## Contributing
+
+Bug reports and focused contributions are welcome.
+
+1. Check existing issues and pull requests for duplicates.
+2. Include reproducible steps, app commit/build, device and Android version.
+3. Include relevant logs with credentials and personal data removed.
+4. For UI changes, add screenshots or a short recording where practical.
+5. For provider/extension changes, add tests for parsing, validation and failure cases.
+6. State which layer is affected: Android, Rust, shared JavaScript contracts, React bridge or Node.js service.
+
+Keep changes scoped and document provider-specific assumptions or compatibility limitations.
+
+## Upstream project and acknowledgements
+
+This repository is based on the open-source [Sonora project](https://github.com/sonorahq/sonora). The upstream project and its contributors retain their original attribution. This is an Android-focused fork and is not the official upstream Sonora distribution.
+
+Related projects and technologies:
+
+- [Sonora upstream](https://github.com/sonorahq/sonora)
+- [Mornye](https://github.com/mornyeapp/Mornye)
+- [Echo](https://github.com/brahmkshatriya/echo)
+- [Jetpack Compose](https://developer.android.com/compose)
+- [AndroidX Media3](https://developer.android.com/media/media3)
+- [Rust](https://www.rust-lang.org/)
+- [UniFFI](https://mozilla.github.io/uniffi-rs/)
+- [React](https://react.dev/)
+- [Node.js](https://nodejs.org/)
+
+See the upstream repository and dependency licence files for complete attribution and licensing information.
 
 ## License
 
-Copyright (C) 2026 Sonora Contributors.
+This project is distributed under the GNU General Public License, version 3 or (at your option) any later version. See [COPYING](./COPYING).
 
-Sonora is free software, released under the [GNU General Public License version
-3 or later](COPYING).
-
-Sonora is an unofficial client.
-
-The binary also embeds the [Inter](https://github.com/rsms/inter) typeface (SIL
-Open Font License 1.1) and four interchangeable icon sets:
-[Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
-[Remix Icon](https://remixicon.com) 4.8.0 (Apache 2.0) and the
-[Solar](https://www.figma.com/community/file/1166831539721848736) Linear set
-(CC BY 4.0, by 480 Design). Each pack keeps its licence beside its files in
-`assets/icons`. [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) lists every bundled dependency.
+Upstream Sonora code and third-party dependencies retain their respective copyright notices and licences. This README does not replace those notices or the licence terms shipped with the repository.
