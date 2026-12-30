@@ -230,6 +230,9 @@ internal object EchoDynamicPackages {
         expectedSize: Long,
     ): EchoInstalledPackage {
         require(expectedId.matches(idPattern)) { "Echo catalog extension ID is invalid" }
+        require(EchoPackage.entries.none { it.id == expectedId }) {
+            "Echo catalog ID conflicts with a pinned extension"
+        }
         require(label.isNotBlank() && label.length <= 160) { "Echo extension label is invalid" }
         val digestExpected = expectedSha256.lowercase().removePrefix("sha256:")
         require(digestExpected.matches(Regex("[0-9a-f]{64}"))) {
