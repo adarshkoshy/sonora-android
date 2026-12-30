@@ -42,7 +42,6 @@ internal class EchoCatalog(private val context: Context) {
         val key = "${pkg.id}:${pkg.digest}"
         clients[key] ?: pkg.load(context).also {
             it.onInitialize()
-            it.onExtensionSelected()
             clients[key] = it
         }
     }
@@ -70,11 +69,16 @@ internal class EchoCatalog(private val context: Context) {
         val extension = client(pkg)
         val base = "root/${pkg.id}"
         return when (id) {
-            base -> listOfNotNull(
+            base -> {
+                // Echo defines selection as an explicit lifecycle callback. Invoke it
+                // whenever the user switches back to this provider, not only on first load.
+                extension.onExtensionSelected()
+                listOfNotNull(
                 if (extension is SearchFeedClient) item("$base/search", "Search") else null,
                 if (extension is HomeFeedClient) item("$base/home", "Browse") else null,
                 if (extension is LibraryFeedClient) item("$base/library", "Library") else null
-            )
+                )
+            }
             "$base/search" -> feed(pkg, (extension as SearchFeedClient).loadSearchFeed(query.take(180)))
             "$base/home" -> feed(pkg, (extension as HomeFeedClient).loadHomeFeed())
             "$base/library" -> feed(pkg, (extension as LibraryFeedClient).loadLibraryFeed())
