@@ -86,6 +86,40 @@ mod android {
             })
         }
 
+        /// Lists every installed extension, not only download providers.
+        pub fn installed_extensions_json(&self) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .installed_extensions_json()
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Searches enabled Mornye metadata providers through the native manager.
+        pub fn search_metadata_providers_json(
+            &self,
+            query: String,
+            limit: i64,
+            include_extensions: bool,
+            item_id: String,
+            timeout_ms: u64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .search_metadata_providers_json(query, limit, include_extensions, item_id, timeout_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Calls a typed metadata, lyrics, search or URL handler on one installed extension.
+        pub fn provider_call_json(
+            &self,
+            extension_id: String,
+            method: String,
+            arguments_json: String,
+            timeout_ms: u64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .provider_call_json(extension_id, method, arguments_json, timeout_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Returns a full snapshot of Mornye's native download progress registry.
         pub fn download_progress_json(&self) -> Result<String, MornyeBridgeError> {
             self.runtime
