@@ -1,6 +1,8 @@
 package org.sonora.android
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -637,6 +641,48 @@ class SonoraAppUiTest {
             }
         }
         bitmap.recycle()
+    }
+
+    @Test
+    fun parsesMornyeSignedSessionGrantCallback() {
+        val callback = MornyeAuthCallbackParser.parse(
+            Intent(Intent.ACTION_VIEW, Uri.parse("mornye://session-grant?grant=opaque-grant&state=one-time-state"))
+        )
+        check(callback is MornyeAuthCallback.SessionGrant)
+        assertEquals("one-time-state", callback.state)
+        assertEquals("opaque-grant", callback.grant)
+    }
+
+    @Test
+    fun parsesMornyeOAuthCallback() {
+        val callback = MornyeAuthCallbackParser.parse(
+            Intent(Intent.ACTION_VIEW, Uri.parse("mornye://callback?code=oauth-code&state=oauth-state"))
+        )
+        check(callback is MornyeAuthCallback.OAuthCode)
+        assertEquals("oauth-state", callback.state)
+        assertEquals("oauth-code", callback.code)
+    }
+
+    @Test
+    fun rejectsMalformedOrAmbiguousMornyeCallbacks() {
+        val invalid = listOf(
+            "mornye://session-grant?grant=one&grant=two&state=nonce",
+            "mornye://callback?code=code&state=one&state=two",
+            "mornye://session-grant?grant=grant",
+            "mornye://callback?code=code&state=nonce&extra=value",
+            "https://session-grant?grant=grant&state=nonce",
+            "mornye://session-grant@evil.test?grant=grant&state=nonce",
+            "mornye://callback:8443?code=code&state=nonce",
+            "mornye://callback/path?code=code&state=nonce",
+            "mornye://callback?code=code&state=nonce#fragment",
+            "mornye://unknown?code=code&state=nonce",
+        )
+        invalid.forEach { value ->
+            assertNull(value, MornyeAuthCallbackParser.parse(
+                Intent(Intent.ACTION_VIEW, Uri.parse(value))
+            ))
+        }
+        assertNull(MornyeAuthCallbackParser.parse(Intent(Intent.ACTION_MAIN)))
     }
 
     private fun demoTrack(context: Context) = AudioTrack(
