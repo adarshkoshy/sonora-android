@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -284,8 +285,10 @@ internal fun SonoraMornyeDownloadsScreen(
                                 ) {
                                     if (result.coverUrl.isNotBlank()) {
                                         SonoraArtwork(
-                                            uri = Uri.parse(result.coverUrl),
+                                            model = Uri.parse(result.coverUrl),
+                                            contentDescription = result.name,
                                             modifier = Modifier.size(48.dp),
+                                            cornerRadius = 9.dp,
                                         )
                                     } else {
                                         Surface(
