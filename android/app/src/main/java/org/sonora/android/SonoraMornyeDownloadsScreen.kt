@@ -88,6 +88,7 @@ internal fun SonoraMornyeDownloadsScreen(
     var selectedQualityId by remember { mutableStateOf("") }
     var trackId by remember { mutableStateOf("") }
     var trackTitle by remember { mutableStateOf("") }
+    var trackArtist by remember { mutableStateOf("") }
     var providerMenuExpanded by remember { mutableStateOf(false) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var metadataQuery by remember { mutableStateOf("") }
@@ -242,6 +243,84 @@ internal fun SonoraMornyeDownloadsScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("LYRICS FROM INSTALLED EXTENSIONS", color = SonoraColors.Muted, fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
+                Surface(
+                    modifier = Modifier.sonoraInsetPanel(SonoraCorners.Standard),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    shape = RoundedCornerShape(SonoraCorners.Standard),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = trackArtist,
+                            onValueChange = { trackArtist = it },
+                            modifier = Modifier.fillMaxWidth().testTag("mornye-lyrics-artist"),
+                            singleLine = true,
+                            label = { Text("Artist") },
+                            placeholder = { Text("Enter artist for lyrics lookup") },
+                        )
+                        if (catalog.lyricsExtensions.isEmpty()) {
+                            Text(
+                                "No enabled Mornye lyrics extensions are installed. Apple Music and Jellyfin are among the official extensions that provide lyrics.",
+                                color = SonoraColors.Muted, fontSize = 11.sp,
+                            )
+                        } else {
+                            catalog.lyricsExtensions.forEach { extension ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(extension.displayName, color = SonoraColors.Ink, fontWeight = FontWeight.SemiBold)
+                                        Text(extension.id, color = SonoraColors.Muted, fontSize = 9.sp)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            catalogViewModel.fetchLyricsFromExtension(
+                                                context,
+                                                extension.id,
+                                                trackTitle,
+                                                trackArtist,
+                                            )
+                                        },
+                                        enabled = trackTitle.isNotBlank() && !catalog.fetchingLyrics && useLiveServices,
+                                        modifier = Modifier.testTag("mornye-lyrics-${extension.id}"),
+                                    ) {
+                                        Text("Find lyrics")
+                                    }
+                                }
+                            }
+                        }
+                        if (catalog.fetchingLyrics) CircularProgressIndicator()
+                        catalog.lyricsError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
+                        catalog.lyricsResult?.let { result ->
+                            Text(
+                                listOf(result.source, result.syncType).filter { it.isNotBlank() }.joinToString(" · ")
+                                    .ifBlank { result.extensionId },
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (result.instrumental) {
+                                Text("Instrumental", color = SonoraColors.Muted, fontSize = 12.sp)
+                            } else {
+                                Text(
+                                    result.lyrics.ifBlank { "No lyrics returned by this extension." },
+                                    color = SonoraColors.Ink,
+                                    fontSize = 12.sp,
+                                    maxLines = 18,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("FIND ONLINE MUSIC", color = SonoraColors.Muted, fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
                 Surface(
@@ -361,6 +440,14 @@ internal fun SonoraMornyeDownloadsScreen(
                             singleLine = true,
                             placeholder = { Text("Track title (optional)") },
                             label = { Text("Display title") },
+                        )
+                        OutlinedTextField(
+                            value = trackArtist,
+                            onValueChange = { trackArtist = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Artist (optional)") },
+                            label = { Text("Artist") },
                         )
                         Box {
                             OutlinedButton(onClick = { providerMenuExpanded = true }, enabled = catalog.providers.isNotEmpty(), modifier = Modifier.fillMaxWidth().testTag("mornye-provider-selector")) {
