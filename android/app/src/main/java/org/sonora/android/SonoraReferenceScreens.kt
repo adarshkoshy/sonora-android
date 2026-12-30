@@ -109,12 +109,14 @@ internal fun SonoraSettings(
     onOpenMornyeDownloads: () -> Unit = {},
     onOpenEcho: () -> Unit = {},
     onSessions: () -> Unit = {},
+    onAppearance: () -> Unit = {},
+    onPlayback: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     var search by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val groups = listOf(
-        SonoraSettingItem("Appearance", Icons.Rounded.Palette, "Theme, colors and layout"),
-        SonoraSettingItem("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onSessions),
+        SonoraSettingItem("Appearance", Icons.Rounded.Palette, "Theme, colors and layout", onAppearance),
+        SonoraSettingItem("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onPlayback),
         SonoraSettingItem("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization"),
         SonoraSettingItem("Podcasts and audiobooks", Icons.Rounded.Podcasts, "Spoken audio preferences"),
         SonoraSettingItem("Local Library", Icons.Rounded.MusicNote, if (hasPermission) "$trackCount tracks on this device" else "Audio access is not granted"),
@@ -237,6 +239,87 @@ private fun SettingsInfoRow(
         }
         if (status.isNotBlank()) Text(status, color = SonoraColors.Muted, fontSize = 10.sp)
         Icon(Icons.Rounded.ChevronRight, null, tint = SonoraColors.Muted)
+    }
+}
+
+
+@Composable
+internal fun SonoraAppearanceSettings(
+    selectedAccent: String,
+    onAccentChanged: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, "Back to settings")
+            }
+            Text("Appearance", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Theme accent", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("Choose whether Sonora follows your device wallpaper colors or uses its neutral accent.", color = SonoraColors.Muted, fontSize = 13.sp)
+        SettingsGroup {
+            listOf("system" to "System colors", "neutral" to "Neutral accent").forEach { (value, label) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { onAccentChanged(value) }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(label, fontWeight = FontWeight.Medium)
+                        Text(if (value == "system") "Use Android dynamic colors when available" else "Use Sonora's warm neutral palette", color = SonoraColors.Muted, fontSize = 11.sp)
+                    }
+                    androidx.compose.material3.RadioButton(selected = selectedAccent == value, onClick = { onAccentChanged(value) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SonoraPlaybackSettings(
+    playbackSpeed: Float,
+    onPlaybackSpeedChanged: (Float) -> Unit,
+    onBack: () -> Unit,
+) {
+    val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(bottom = SonoraSpacing.GlassChromeClearanceWithPlayer),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(Icons.Rounded.ArrowBack, "Back to settings")
+            }
+            Text("Playback", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        }
+        SettingsGroup {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Playback speed", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text("Applies to local Media3 playback and is saved on this device.", color = SonoraColors.Muted, fontSize = 12.sp)
+                Text(String.format(java.util.Locale.ROOT, "%.2fx", playbackSpeed), color = MaterialTheme.colorScheme.primary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                speeds.chunked(3).forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        group.forEach { speed ->
+                            val selected = kotlin.math.abs(playbackSpeed - speed) < 0.001f
+                            androidx.compose.material3.FilterChip(
+                                selected = selected,
+                                onClick = { onPlaybackSpeedChanged(speed) },
+                                label = { Text(String.format(java.util.Locale.ROOT, "%.2fx", speed)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
     }
 }
 
