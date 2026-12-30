@@ -27,6 +27,23 @@ internal fun isSupportedEchoReleaseEndpoint(value: String): Boolean {
         url.encodedPath.matches(Regex("/repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/latest"))
 }
 
+/** Re-checks that a previously resolved asset still belongs to the selected repository and tag. */
+internal fun isEchoReleaseAssetBoundToEndpoint(
+    asset: EchoReleaseAsset,
+    releaseEndpoint: String,
+): Boolean {
+    if (!asset.isDigestPinned || !isSupportedEchoReleaseEndpoint(releaseEndpoint)) return false
+    val endpoint = releaseEndpoint.toHttpUrlOrNull() ?: return false
+    val owner = endpoint.pathSegments.getOrNull(1) ?: return false
+    val repository = endpoint.pathSegments.getOrNull(2) ?: return false
+    val url = asset.downloadUrl.toHttpUrlOrNull() ?: return false
+    val expectedSegments = listOf(owner, repository, "releases", "download", asset.tag, asset.name)
+    return url.isHttps && url.host == "github.com" &&
+        url.username.isEmpty() && url.password.isEmpty() && url.port == 443 &&
+        url.query == null && url.fragment == null &&
+        url.pathSegments == expectedSegments
+}
+
 /**
  * Parses GitHub's latest-release response. Only bounded, HTTPS GitHub release
  * assets with an explicit SHA-256 digest are returned. Source archives and
