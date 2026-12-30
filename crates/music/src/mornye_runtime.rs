@@ -166,6 +166,49 @@ impl MornyeExtensionRuntime {
             .map_err(|error| error.to_string())
     }
 
+    /// Returns any pending signed-session verification challenge for an extension.
+    pub fn pending_extension_auth_json(&self, extension_id: String) -> Result<String, String> {
+        self.manager
+            .get_extension_pending_auth_json(extension_id)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Resolves a one-time Mornye callback state to its owning extension ID.
+    pub fn resolve_extension_callback_state(&self, state: String) -> Result<String, String> {
+        self.manager
+            .environment()
+            .resolve_callback_state(state)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Completes a device verification grant through Mornye's host-managed session flow.
+    pub fn complete_extension_session_grant(
+        &self,
+        extension_id: String,
+        grant: String,
+    ) -> Result<(), String> {
+        self.manager
+            .environment()
+            .set_session_grant(extension_id.clone(), grant)
+            .map_err(|error| error.to_string())?;
+        self.manager
+            .invoke_action(extension_id, "completeGrant".into())
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    /// Supplies an OAuth authorization code to the extension auth host.
+    pub fn set_extension_auth_code(
+        &self,
+        extension_id: String,
+        code: String,
+    ) -> Result<(), String> {
+        self.manager
+            .environment()
+            .set_auth_code(extension_id, code)
+            .map_err(|error| error.to_string())
+    }
+
     /// Returns the current native download progress snapshot as JSON.
     pub fn download_progress_json(&self) -> Result<String, String> {
         self.manager
