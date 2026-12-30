@@ -178,8 +178,7 @@ class MornyeDownloadService : Service() {
         activeItemId = request.itemId
         var owner: MornyeRuntimeOwner? = null
         try {
-            val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
-            val activeOwner = MornyeRuntimeOwner.create(this, version)
+            val activeOwner = MornyeRuntimeOwner.create(this)
             owner = activeOwner
             runtime = activeOwner
             if (cancelRequestedItems.remove(request.itemId)) {
