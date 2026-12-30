@@ -392,7 +392,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                 onDismissRequest = { /* A mode is required before entering the app. */ },
                 title = { Text("Choose your music library") },
                 text = {
-                    Text("Choose how Sonora should start. You can change this choice later in Settings.")
+                    Text("Choose whether to use music stored on this device or browse online music extensions.")
                 },
                 confirmButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
