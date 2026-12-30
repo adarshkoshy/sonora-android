@@ -81,8 +81,10 @@ class MainActivity : ComponentActivity() {
                 when (callback) {
                     is MornyeAuthCallback.SessionGrant ->
                         activeOwner.completeExtensionSessionGrant(extensionId, callback.grant)
-                    is MornyeAuthCallback.OAuthCode ->
+                    is MornyeAuthCallback.OAuthCode -> {
                         activeOwner.setExtensionAuthCode(extensionId, callback.code)
+                        activeOwner.invokeExtensionAction(extensionId, "completeSpotifyLogin")
+                    }
                 }
                 Toast.makeText(
                     this@MainActivity,
