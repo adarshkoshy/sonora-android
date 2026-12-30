@@ -664,8 +664,19 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun parsesMornyeSpotifyOAuthCompatibilityCallback() {
+        val callback = MornyeAuthCallbackParser.parse(
+            Intent(Intent.ACTION_VIEW, Uri.parse("mornye://spotify-callback?code=spotify-code&state=spotify-state"))
+        )
+        check(callback is MornyeAuthCallback.OAuthCode)
+        assertEquals("spotify-state", callback.state)
+        assertEquals("spotify-code", callback.code)
+    }
+
+    @Test
     fun rejectsMalformedOrAmbiguousMornyeCallbacks() {
         val invalid = listOf(
+            "mornye://session-grant?grant=grant&state=nonce&cb_version=unsupported",
             "mornye://session-grant?grant=one&grant=two&state=nonce",
             "mornye://callback?code=code&state=one&state=two",
             "mornye://session-grant?grant=grant",
