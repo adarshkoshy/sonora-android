@@ -113,6 +113,27 @@ mod android {
                 .map_err(MornyeBridgeError::from)
         }
 
+        /// Returns enabled Mornye lyrics providers as a JSON array.
+        pub fn enabled_lyrics_providers_json(&self) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .enabled_lyrics_providers_json()
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Fetches a result from one installed Mornye lyrics extension.
+        pub fn lyrics_from_extension_json(
+            &self,
+            extension_id: String,
+            spotify_id: String,
+            track: String,
+            artist: String,
+            duration_ms: i64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .lyrics_from_extension_json(extension_id, spotify_id, track, artist, duration_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Calls a typed metadata, lyrics, search or URL handler on one installed extension.
         pub fn provider_call_json(
             &self,
