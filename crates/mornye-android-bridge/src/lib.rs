@@ -12,8 +12,8 @@ mod android {
     use std::sync::{Arc, Mutex};
 
     use music::mornye_download::{
-        DownloadSelectionPreference, MornyeDownloadRuntime, ProviderDownloadRequest,
-        execute_download_attempts_cancellable,
+        DownloadExecutionError, DownloadSelectionPreference, MornyeDownloadRuntime,
+        ProviderDownloadRequest, execute_download_attempts_cancellable,
     };
     use music::mornye_runtime::MornyeExtensionRuntime;
 
@@ -281,9 +281,25 @@ mod android {
                 active.remove(&item_id);
             }
 
-            let attempt = result.map_err(|error| MornyeBridgeError::Runtime {
-                details: format!("download execution failed: {error:?}"),
-            })?;
+            let attempt = match result {
+                Ok(attempt) => attempt,
+                Err(DownloadExecutionError::VerificationRequired {
+                    provider_id,
+                    quality_id,
+                    message,
+                }) => {
+                    return Err(MornyeBridgeError::Runtime {
+                        details: format!(
+                            "verification_required: {provider_id} [{quality_id}]: {message}"
+                        ),
+                    });
+                }
+                Err(error) => {
+                    return Err(MornyeBridgeError::Runtime {
+                        details: format!("download execution failed: {error:?}"),
+                    });
+                }
+            };
             let selection = attempt.selection;
             serde_json::to_string(&serde_json::json!({
                 "providerId": selection.provider_id,
