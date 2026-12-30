@@ -244,6 +244,8 @@ class MornyeProviderCatalogViewModel : ViewModel() {
                     metadataResults = results,
                     metadataError = null,
                 )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Exception) {
                 mutableState.value = mutableState.value.copy(
                     searchingMetadata = false,
