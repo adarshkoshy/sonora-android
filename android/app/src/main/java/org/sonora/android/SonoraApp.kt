@@ -240,7 +240,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             favorites = favoriteIds,
                             onPlay = { start(it) },
                             onSource = ::openSource,
-                            onSwitch = { switching = true },
+                            onSwitch = { if (sourceMode == "online") switching = true },
                             onOpenLibrary = { targetSection ->
                                 section = targetSection
                                 activePlaylist = null
@@ -261,7 +261,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         )
                         SonoraDestination.Repo -> RepoPage(
                             echo, echoState, { switching = true },
-                            { openSource(SonoraDestination.Echo) },
+                            { if (sourceMode == "online") openSource(SonoraDestination.Echo) },
                             { openSource(SonoraDestination.Downloads) },
                             { destination = SonoraDestination.Settings }
                         )
@@ -439,7 +439,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                 }
             )
         }
-        if (switching) EchoChooser(echoState, { switching = false }) { pkg ->
+        if (switching && sourceMode == "online") EchoChooser(echoState, { switching = false }) { pkg ->
             switching = false
             if (destination != SonoraDestination.Echo) openSource(SonoraDestination.Echo)
             echo.browse(if (pkg == null) emptyList() else listOf(
