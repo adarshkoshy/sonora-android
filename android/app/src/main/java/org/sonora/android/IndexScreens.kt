@@ -268,7 +268,7 @@ internal fun RepoPage(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 10.sp,
                                         )
-                                        if (asset.isDigestPinned && entry.identifier.isNotBlank()) {
+                                        if (asset.isDigestPinned && entry.identifier.isNotBlank() && entry.category.equals("music", ignoreCase = true)) {
                                             OutlinedButton(
                                                 onClick = { pendingEcho = entry to asset },
                                                 enabled = !busy && !echoState.installing,
@@ -293,7 +293,6 @@ internal fun RepoPage(
                 else mornye.installPackage(context, Uri.parse(entry.packageUrl.ifBlank { entry.url }), entry.digest, entry.identifier)
             }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
     }
-}
     pendingEcho?.let { (entry, asset) ->
         AlertDialog(
             onDismissRequest = { pendingEcho = null },
