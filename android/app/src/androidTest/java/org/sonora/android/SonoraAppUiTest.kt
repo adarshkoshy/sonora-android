@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertCountEquals
@@ -540,6 +541,27 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Playlist name").performTextInput(playlistName)
         compose.onNodeWithText("Create").performClick()
         compose.onNodeWithText(playlistName).assertIsDisplayed()
+    }
+
+    @Test
+    fun swipingDownOnPlayerArtworkMinimizesToMiniPlayer() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val song = demoTrack(context)
+        compose.setContent {
+            SonoraApp(controller = null, hasPermission = true, tracksForTest = listOf(song))
+        }
+
+        compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("Songs, artists, albums").performTextInput("Sonora UI Fixture")
+        compose.onAllNodesWithText("Sonora UI Fixture")[1].performClick()
+        compose.onNodeWithContentDescription("Open now playing").performClick()
+        compose.onNodeWithContentDescription("Now playing surface").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Now playing surface").performTouchInput {
+            swipeDown(startY = height * .20f, endY = height * .78f)
+        }
+
+        compose.onNodeWithContentDescription("Open now playing").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close now playing; swipe down to minimize").assertDoesNotExist()
     }
 
     @Test
