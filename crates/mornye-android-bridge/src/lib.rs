@@ -103,7 +103,13 @@ mod android {
             timeout_ms: u64,
         ) -> Result<String, MornyeBridgeError> {
             self.runtime
-                .search_metadata_providers_json(query, limit, include_extensions, item_id, timeout_ms)
+                .search_metadata_providers_json(
+                    query,
+                    limit,
+                    include_extensions,
+                    item_id,
+                    timeout_ms,
+                )
                 .map_err(MornyeBridgeError::from)
         }
 
