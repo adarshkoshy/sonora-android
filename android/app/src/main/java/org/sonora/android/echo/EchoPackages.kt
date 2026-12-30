@@ -179,22 +179,7 @@ internal object EchoDynamicPackages {
         label: String,
         releaseEndpoint: String,
     ): EchoInstalledPackage {
-        require(org.sonora.android.isSupportedEchoReleaseEndpoint(releaseEndpoint)) {
-            "Echo release metadata endpoint is invalid"
-        }
-        val endpoint = releaseEndpoint.toHttpUrlOrNull()
-            ?: throw IllegalArgumentException("Echo release metadata URL is invalid")
-        val owner = endpoint.pathSegments.getOrNull(1)
-            ?: throw IllegalArgumentException("Echo release owner is missing")
-        val repository = endpoint.pathSegments.getOrNull(2)
-            ?: throw IllegalArgumentException("Echo release repository is missing")
-        val assetUrl = asset.downloadUrl.toHttpUrlOrNull()
-            ?: throw IllegalArgumentException("Echo release asset URL is invalid")
-        val expectedSegments = listOf(owner, repository, "releases", "download", asset.tag, asset.name)
-        require(assetUrl.isHttps && assetUrl.host == "github.com" &&
-            assetUrl.username.isEmpty() && assetUrl.password.isEmpty() && assetUrl.port == 443 &&
-            assetUrl.query == null && assetUrl.fragment == null &&
-            assetUrl.pathSegments == expectedSegments) {
+        require(org.sonora.android.isEchoReleaseAssetBoundToEndpoint(asset, releaseEndpoint)) {
             "Echo release asset does not belong to the selected catalog repository and tag"
         }
         require(asset.isDigestPinned) { "Echo release has no published SHA-256 digest" }
