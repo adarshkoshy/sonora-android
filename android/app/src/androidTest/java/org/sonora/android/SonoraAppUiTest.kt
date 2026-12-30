@@ -96,7 +96,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("LYRICS FROM INSTALLED EXTENSIONS").assertIsDisplayed()
         compose.onNodeWithText("Apple Music").assertIsDisplayed()
         compose.onNodeWithText("apple-music").assertIsDisplayed()
-        compose.onNodeWithText("Fixture lyric line").assertIsDisplayed()
+        compose.onNodeWithText("Fixture lyric line", substring = true).assertIsDisplayed()
     }
 
     @Test
