@@ -95,7 +95,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Fixture Artist · Fixture Album").assertIsDisplayed()
         compose.onNodeWithText("Use ID").performClick()
         compose.onNodeWithText("online-track-42").assertIsDisplayed()
-        compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").first().assertIsDisplayed()
     }
 
     @Test
