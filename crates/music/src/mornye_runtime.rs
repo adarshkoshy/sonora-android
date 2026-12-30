@@ -153,6 +153,65 @@ impl MornyeExtensionRuntime {
             .map_err(|error| error.to_string())
     }
 
+    /// Returns the currently enabled Mornye lyrics providers in priority order.
+    pub fn enabled_lyrics_providers_json(&self) -> Result<String, String> {
+        self.manager
+            .get_enabled_lyrics_providers_json()
+            .map_err(|error| error.to_string())
+    }
+
+    /// Fetches lyrics from one installed Mornye lyrics extension.
+    ///
+    /// The native lyrics service requires the selected provider to be enabled.
+    /// Temporarily append the selected extension to the current order, fetch its
+    /// own result, then restore the previous order before returning.
+    pub fn lyrics_from_extension_json(
+        &self,
+        extension_id: String,
+        spotify_id: String,
+        track: String,
+        artist: String,
+        duration_ms: i64,
+    ) -> Result<String, String> {
+        let provider = format!("extension:{}", extension_id.trim().to_lowercase());
+        let previous = self
+            .manager
+            .get_enabled_lyrics_providers_json()
+            .map_err(|error| error.to_string())?;
+        let mut providers: Vec<String> = serde_json::from_str(&previous)
+            .map_err(|error| format!("invalid enabled Mornye lyrics providers: {error}"))?;
+        if !providers.contains(&provider) {
+            providers.push(provider.clone());
+            self.manager
+                .set_lyrics_providers_json(
+                    serde_json::to_string(&providers)
+                        .map_err(|error| error.to_string())?,
+                )
+                .map_err(|error| error.to_string())?;
+        }
+
+        let request = mornye_mobile::LyricsRequest {
+            spotify_id,
+            track,
+            artist,
+            file_path: String::new(),
+            duration_ms,
+        };
+        let result = self
+            .manager
+            .get_lyrics_from_provider(provider, request, None)
+            .map_err(|error| error.to_string());
+        let restore = self
+            .manager
+            .set_lyrics_providers_json(previous)
+            .map_err(|error| error.to_string());
+        match (result, restore) {
+            (Ok(value), Ok(())) => Ok(value),
+            (Err(error), _) => Err(error),
+            (Ok(_), Err(error)) => Err(format!("lyrics fetched but provider order could not be restored: {error}")),
+        }
+    }
+
     /// Invokes one typed Mornye metadata, lyrics, search or URL-handler operation.
     pub fn provider_call_json(
         &self,
