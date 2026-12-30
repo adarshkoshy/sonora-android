@@ -271,6 +271,19 @@ class MornyeDownloadService : Service() {
         } catch (error: Exception) {
             val wasCancelling = MornyeDownloadStateRepository.downloads.value
                 .firstOrNull { it.id == request.itemId }?.status == MornyeDownloadStatus.CANCEL_REQUESTED
+            val verificationOpened = !wasCancelling && owner != null &&
+                openPendingVerification(request, owner!!)
+            if (verificationOpened) {
+                MornyeDownloadStateRepository.update(request.itemId) {
+                    it.copy(
+                        status = MornyeDownloadStatus.QUEUED,
+                        progress = 0,
+                        message = "Waiting for extension verification in browser",
+                    )
+                }
+                updateNotification("Verification required · return to Sonora to resume")
+                throw CancellationException("Waiting for Mornye extension verification")
+            }
             MornyeDownloadStateRepository.update(request.itemId) {
                 it.copy(
                     status = if (wasCancelling) MornyeDownloadStatus.CANCELLED else MornyeDownloadStatus.FAILED,
@@ -292,6 +305,40 @@ class MornyeDownloadService : Service() {
             cancelSentItems.remove(request.itemId)
             activeItemId = null
         }
+    }
+
+    /**
+     * Mornye owns the provider-specific signed-session protocol. Query each
+     * eligible extension for a pending challenge and only open its validated
+     * HTTPS auth URL; never construct provider-specific verification URLs here.
+     */
+    private suspend fun openPendingVerification(
+        request: DownloadRequest,
+        owner: MornyeRuntimeOwner,
+    ): Boolean {
+        for (extensionId in request.priorityOrder) {
+            val challenge = runCatching {
+                val raw = owner.pendingExtensionAuthJson(extensionId)
+                if (raw.isBlank()) return@runCatching null
+                val json = JSONObject(raw)
+                if (json.optBoolean("authenticated")) return@runCatching null
+                val authUrl = json.optString("auth_url").takeIf(String::isNotBlank)
+                    ?: return@runCatching null
+                val uri = Uri.parse(authUrl)
+                if (uri.scheme != "https" || uri.host.isNullOrBlank() ||
+                    uri.userInfo != null || uri.port !in listOf(-1, 443) ||
+                    uri.fragment != null || authUrl.length > 4096
+                ) return@runCatching null
+                authUrl
+            }.getOrNull() ?: continue
+            return runCatching {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(challenge)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            }.getOrDefault(false)
+        }
+        return false
     }
 
     private suspend fun publishToMediaStore(file: File, request: DownloadRequest) =
