@@ -46,6 +46,20 @@ class MornyeRuntimeOwner private constructor(
         stagingRoot,
     )
 
+    suspend fun pendingExtensionAuthJson(extensionId: String): String =
+        withContext(Dispatchers.IO) { bridge.pendingExtensionAuthJson(extensionId) }
+
+    suspend fun resolveExtensionCallbackState(state: String): String =
+        withContext(Dispatchers.IO) { bridge.resolveExtensionCallbackState(state) }
+
+    suspend fun completeExtensionSessionGrant(extensionId: String, grant: String) {
+        withContext(Dispatchers.IO) { bridge.completeExtensionSessionGrant(extensionId, grant) }
+    }
+
+    suspend fun setExtensionAuthCode(extensionId: String, code: String) {
+        withContext(Dispatchers.IO) { bridge.setExtensionAuthCode(extensionId, code) }
+    }
+
     suspend fun installedExtensionsJson(): String =
         withContext(Dispatchers.IO) { bridge.installedExtensionsJson() }
 
