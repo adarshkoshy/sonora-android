@@ -11,7 +11,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitPointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -1259,31 +1262,34 @@ private fun SonoraNowPlaying(
             Modifier.fillMaxSize()
                 .background(Color(0xff242434))
                 .pointerInput(onClose) {
-                    var dragEligible = false
-                    var downwardDrag = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { offset ->
-                            // The artwork/header region is a generous swipe target. Keep
-                            // transport controls and the seek/volume sliders interactive.
-                            dragEligible = offset.y <= size.height * .68f
-                            downwardDrag = 0f
-                        },
-                        onVerticalDrag = { change, amount ->
-                            if (dragEligible && amount > 0f) {
-                                downwardDrag += amount
-                                change.consume()
+                    // Observe the Initial pointer pass so the parent can recognize a
+                    // downward dismissal before the vertically scrollable player content
+                    // consumes the same gesture.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        if (down.position.y <= size.height * .68f) {
+                            var downwardDrag = 0f
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val delta = change.positionChange().y
+                                if (delta > 0f) {
+                                    downwardDrag += delta
+                                    if (downwardDrag >= 80.dp.toPx()) {
+                                        change.consume()
+                                        onClose()
+                                        break
+                                    }
+                                } else if (delta < -12.dp.toPx()) {
+                                    break
+                                }
                             }
-                        },
-                        onDragEnd = {
-                            if (dragEligible && downwardDrag >= 80.dp.toPx()) onClose()
-                            dragEligible = false
-                            downwardDrag = 0f
-                        },
-                        onDragCancel = {
-                            dragEligible = false
-                            downwardDrag = 0f
                         }
-                    )
+                    }
                 }
                 .semantics { contentDescription = "Now playing surface" }
         ) {
