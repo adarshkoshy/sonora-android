@@ -248,6 +248,12 @@ private fun SettingsInfoRow(
 internal fun SonoraAppearanceSettings(
     selectedAccent: String,
     onAccentChanged: (String) -> Unit,
+    glassOpacity: Float,
+    onGlassOpacityChanged: (Float) -> Unit,
+    glassReflections: Boolean,
+    onGlassReflectionsChanged: (Boolean) -> Unit,
+    glassRefraction: Boolean,
+    onGlassRefractionChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     Column(
@@ -264,6 +270,42 @@ internal fun SonoraAppearanceSettings(
         }
         Text("Theme accent", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text("Choose whether Sonora follows your device wallpaper colors or uses its neutral accent.", color = SonoraColors.Muted, fontSize = 13.sp)
+        Text("Liquid Glass", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text("Adjust translucent surfaces across Sonora. Changes are saved on this device.", color = SonoraColors.Muted, fontSize = 13.sp)
+        SettingsGroup {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Surface opacity", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text("${(glassOpacity * 100).toInt()}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+                androidx.compose.material3.Slider(
+                    value = glassOpacity,
+                    onValueChange = onGlassOpacityChanged,
+                    valueRange = 0.48f..0.96f
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Light reflections", fontWeight = FontWeight.Medium)
+                        Text("Subtle highlights across the glass surface", color = SonoraColors.Muted, fontSize = 11.sp)
+                    }
+                    androidx.compose.material3.Switch(checked = glassReflections, onCheckedChange = onGlassReflectionsChanged)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Edge refraction", fontWeight = FontWeight.Medium)
+                        Text("Decorative refractive rim highlights", color = SonoraColors.Muted, fontSize = 11.sp)
+                    }
+                    androidx.compose.material3.Switch(checked = glassRefraction, onCheckedChange = onGlassRefractionChanged)
+                }
+                Box(
+                    Modifier.fillMaxWidth().sonoraLiquidGlass(glassOpacity, glassReflections, glassRefraction)
+                        .padding(18.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Liquid Glass preview", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
         SettingsGroup {
             listOf("system" to "System colors", "neutral" to "Neutral accent").forEach { (value, label) ->
                 Row(
