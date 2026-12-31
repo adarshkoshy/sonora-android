@@ -267,7 +267,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onOnlineMode = { onlineSearch = it },
                             mornyeState = catalogState,
                             onSearchOnline = { query ->
-                                echo.search(query)
+                                if (onlineSearch) echo.search(query)
                                 catalog.searchMetadata(context, query)
                             },
                             onDownloadMornye = { result ->
