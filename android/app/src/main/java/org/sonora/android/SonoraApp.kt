@@ -284,7 +284,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         )
                         SonoraDestination.Repo -> RepoPage(
                             echo, echoState, { switching = true },
-                            { openSource(SonoraDestination.Echo) },
+                            { if (onlineSearch) openSource(SonoraDestination.Echo) },
                             { openSource(SonoraDestination.Downloads) },
                             { destination = SonoraDestination.Settings }
                         )
@@ -333,7 +333,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onPlayback = { destination = SonoraDestination.Playback },
                             onSessions = { openSource(SonoraDestination.Sessions) },
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
-                            onOpenEcho = { openSource(SonoraDestination.Echo) },
+                            onOpenEcho = { if (onlineSearch) openSource(SonoraDestination.Echo) },
                             onClose = { destination = SonoraDestination.Repo },
                             onlineMode = onlineSearch,
                             onOnlineModeChange = { setOnlineSearch(!onlineSearch) },
