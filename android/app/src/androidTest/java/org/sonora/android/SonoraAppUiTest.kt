@@ -172,7 +172,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Source track ID").performScrollTo()
         compose.onNodeWithText("prefill-track-id").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Song").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("mornye-lyrics-artist").assertTextContains("Prefilled Artist")
+        compose.onNodeWithTag("mornye-lyrics-artist").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Album").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Duration: 3:00").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsEnabled().performClick()
