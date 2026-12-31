@@ -709,10 +709,9 @@ class SonoraAppUiTest {
         screenshotMode.value = "app"
         compose.waitForIdle()
 
+        enableOnlineMode()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("Search source").performScrollTo().performClick()
-        compose.onNodeWithText("Search source").performScrollTo().performClick()
         compose.onNodeWithText("Extensions").performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         captureScreenshot("echo", screenshotDirectory)
