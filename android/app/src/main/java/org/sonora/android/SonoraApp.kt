@@ -104,7 +104,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     val echoState by echo.state.collectAsStateWithLifecycle()
     val catalog: org.sonora.android.mornye.MornyeProviderCatalogViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val catalogState by catalog.state.collectAsStateWithLifecycle()
-    var onlineSearch by rememberSaveable {
+    var onlineSearch by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(preferences.getBoolean("online_search_enabled", false))
     }
     val setOnlineSearch: (Boolean) -> Unit = { enabled ->
