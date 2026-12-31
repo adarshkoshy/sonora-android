@@ -359,12 +359,20 @@ class SonoraAppUiTest {
 
     @Test
     fun repoAndEchoSwitcher() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val installedLabels = org.sonora.android.echo.EchoPackage.entries
+            .filter { it.file(context).isFile }.map { it.label } +
+            org.sonora.android.echo.EchoDynamicPackages.installed(context).map { it.label }
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         enableOnlineMode()
         compose.onNodeWithContentDescription("Switch Echo extension").performClick()
-        compose.onNodeWithText("Radio Browser").assertIsDisplayed()
-        compose.onNodeWithText("TuneIn").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
+        if (installedLabels.isEmpty()) {
+            compose.onNodeWithText("No Echo extensions are installed. Add one from Extension Repo.")
+                .assertIsDisplayed()
+        } else {
+            installedLabels.forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }
+        }
+        compose.onNodeWithText("Close").performClick()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Mornye registry").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Echo catalog").performScrollTo().assertIsDisplayed()
