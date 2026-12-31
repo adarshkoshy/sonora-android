@@ -46,13 +46,13 @@ internal fun EchoScreen(
     var showExtensions by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val glassPrefs = remember {
-        context.getSharedPreferences("sonora_glass_material", android.content.Context.MODE_PRIVATE)
+        context.getSharedPreferences("sonora_library", android.content.Context.MODE_PRIVATE)
     }
     var glassOpacity by remember {
-        mutableFloatStateOf(glassPrefs.getFloat("opacity", 0.76f).coerceIn(0.48f, 0.96f))
+        mutableFloatStateOf(glassPrefs.getFloat("glass_opacity", 0.76f).coerceIn(0.48f, 0.96f))
     }
-    var glassReflections by remember { mutableStateOf(glassPrefs.getBoolean("reflections", true)) }
-    var glassRefraction by remember { mutableStateOf(glassPrefs.getBoolean("refraction", true)) }
+    var glassReflections by remember { mutableStateOf(glassPrefs.getBoolean("glass_reflections", true)) }
+    var glassRefraction by remember { mutableStateOf(glassPrefs.getBoolean("glass_refraction", true)) }
     val activeExtension = state.path.getOrNull(1)
     fun back() {
         if (state.path.size > 1) model.browse(state.path.dropLast(1)) else onExit()
