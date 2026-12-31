@@ -134,6 +134,58 @@ class SonoraAppUiTest {
     }
 
     @Test
+    fun mornyeSearchResultHandoffPrefillsExistingDownloadRequest() {
+        val result = org.sonora.android.mornye.MornyeMetadataSearchResult(
+            id = "prefill-track-id",
+            name = "Prefilled Song",
+            artists = "Prefilled Artist",
+            albumName = "Prefilled Album",
+            coverUrl = "",
+            durationMs = 180_000L,
+            providerId = "fixture-provider",
+        )
+        val requests = mutableListOf<org.sonora.android.mornye.MornyeDownloadCommands.Request>()
+        val providers = listOf(
+            org.sonora.android.mornye.MornyeDownloadProvider(
+                id = "fixture-provider",
+                name = "Fixture Provider",
+                priority = 0,
+                qualityOptions = listOf(
+                    org.sonora.android.mornye.MornyeQualityChoice("fixture-quality", "Lossless", "flac", "Fixture quality"),
+                ),
+            ),
+        )
+        compose.setContent {
+            SonoraTheme {
+                SonoraMornyeDownloadsScreen(
+                    onBack = {},
+                    hasMiniPlayer = false,
+                    initialResult = result,
+                    catalogStateForTest = org.sonora.android.mornye.MornyeProviderCatalogState(providers = providers),
+                    downloadsForTest = emptyList(),
+                    onEnqueueForTest = requests::add,
+                    onCancelForTest = {},
+                    onClearFinishedForTest = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Source track ID").performScrollTo()
+        compose.onNodeWithText("prefill-track-id").assertIsDisplayed()
+        compose.onNodeWithText("Prefilled Song").assertIsDisplayed()
+        compose.onNodeWithText("Prefilled Artist").assertIsDisplayed()
+        compose.onNodeWithText("Prefilled Album").assertIsDisplayed()
+        compose.onNodeWithText("Duration: 3:00").assertIsDisplayed()
+        compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsEnabled().performClick()
+        val request = requests.single()
+        check(request.trackId == "prefill-track-id")
+        check(request.title == "Prefilled Song")
+        check(request.artist == "Prefilled Artist")
+        check(request.album == "Prefilled Album")
+        check(request.providerId == "fixture-provider")
+        check(request.qualityId == "fixture-quality")
+    }
+
+    @Test
     fun mornyePopulatedProvidersSelectQualityAndBuildExpectedQueueRequest() {
         val providers = listOf(
             org.sonora.android.mornye.MornyeDownloadProvider(
