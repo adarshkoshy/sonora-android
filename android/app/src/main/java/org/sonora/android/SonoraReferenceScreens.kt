@@ -271,7 +271,7 @@ internal fun SonoraAppearanceSettings(
         Text("Theme accent", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text("Choose whether Sonora follows your device wallpaper colors or uses its neutral accent.", color = SonoraColors.Muted, fontSize = 13.sp)
         Text("Liquid Glass", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Adjust translucent surfaces across Sonora. Changes are saved on this device.", color = SonoraColors.Muted, fontSize = 13.sp)
+        Text("Configure the glass material used by Echo extension surfaces and preview. Changes are saved on this device.", color = SonoraColors.Muted, fontSize = 13.sp)
         SettingsGroup {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
