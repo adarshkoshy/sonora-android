@@ -129,7 +129,11 @@ internal fun SonoraSettings(
         SonoraSettingItem("Network storage", Icons.Rounded.Dns, "Connect remote music libraries"),
         SonoraSettingItem("Mornye on other devices", Icons.Rounded.DesktopWindows, "Manage connected devices · Beta", onSessions),
         SonoraSettingItem("Download", Icons.Rounded.Download, "Manage provider downloads", onOpenMornyeDownloads),
-        SonoraSettingItem("Extensions", Icons.Rounded.Extension, "Browse music extensions", onOpenEcho),
+        SonoraSettingItem(
+            "Extensions", Icons.Rounded.Extension,
+            if (onlineMode) "Browse installed Echo music extensions" else "Switch Search source to Online to browse Echo",
+            if (onlineMode) onOpenEcho else null
+        ),
         SonoraSettingItem("Files & Folders", Icons.Rounded.FolderOpen, "Choose folders and file access"),
         SonoraSettingItem("Metadata", Icons.Rounded.Sell, "Tags, artwork and track information"),
         SonoraSettingItem("App", Icons.Rounded.Tune, "Application preferences"),
