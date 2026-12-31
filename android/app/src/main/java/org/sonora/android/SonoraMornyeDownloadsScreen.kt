@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.sonora.android.mornye.MornyeDownloadCommands
 import org.sonora.android.mornye.MornyeDownloadStateRepository
@@ -138,7 +139,7 @@ internal fun SonoraMornyeDownloadsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().testTag("destination-downloads").padding(horizontal = 20.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, contentDescription = if (fromHome) "Back to home" else "Back to settings")
