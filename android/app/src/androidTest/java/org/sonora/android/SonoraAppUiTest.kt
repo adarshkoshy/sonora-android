@@ -126,11 +126,11 @@ class SonoraAppUiTest {
                 )
             }
         }
-        compose.onNodeWithText("Online Fixture Song").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").onFirst().performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Fixture Artist · Fixture Album").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Use ID").performScrollTo().performClick()
         compose.onNodeWithText("online-track-42").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").onLast().assertIsDisplayed()
     }
 
     @Test
@@ -170,7 +170,7 @@ class SonoraAppUiTest {
             }
         }
         compose.onNodeWithText("Source track ID").performScrollTo()
-        compose.onNodeWithText("prefill-track-id").assertIsDisplayed()
+        compose.onNodeWithText("prefill-track-id").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Song").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Artist").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Album").performScrollTo().assertIsDisplayed()
@@ -439,7 +439,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Extensions").performScrollTo().performClick()
-        compose.onNodeWithText("Music from Echo").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText("Music from Echo").fetchSemanticsNodes().size == 1 }; compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 1
@@ -544,7 +544,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Search songs, artists and albums stored on this device.").assertIsDisplayed()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
         compose.onNodeWithText("No local matches.").assertIsDisplayed()
-        compose.onNodeWithText("Clear search").performClick()
+        compose.onNodeWithContentDescription("Clear search").performClick()
         compose.onNodeWithText("Search songs, artists and albums stored on this device.").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Songs").performClick()
