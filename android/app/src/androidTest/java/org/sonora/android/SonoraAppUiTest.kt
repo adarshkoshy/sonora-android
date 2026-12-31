@@ -308,6 +308,7 @@ class SonoraAppUiTest {
     @Test
     fun repoAndEchoSwitcher() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        enableOnlineMode()
         compose.onNodeWithContentDescription("Switch Echo extension").performClick()
         compose.onNodeWithText("Radio Browser").assertIsDisplayed()
         compose.onNodeWithText("TuneIn").assertIsDisplayed()
@@ -336,6 +337,7 @@ class SonoraAppUiTest {
         val packages = org.sonora.android.echo.EchoPackage.entries
         org.junit.Assume.assumeTrue(packages.all { it.file(context).isFile })
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        enableOnlineMode()
         for (pkg in packages) {
             compose.onNodeWithContentDescription("Switch Echo extension").performClick()
             compose.onNodeWithText(pkg.label).performClick()
@@ -381,6 +383,7 @@ class SonoraAppUiTest {
     @Test
     fun echoCanReturnToSettingsWithoutAHost() {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
+        enableOnlineMode()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithText("Extensions").performScrollTo().performClick()
@@ -486,11 +489,11 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Search").performClick()
         compose.onNodeWithText("FIND SOMETHING").assertIsDisplayed()
-        compose.onNodeWithText("Search your library").assertIsDisplayed()
+        compose.onNodeWithText("Search songs, artists and albums stored on this device.").assertIsDisplayed()
         compose.onNodeWithText("Songs, artists, albums").performTextInput("no matching track")
-        compose.onNodeWithText("No matches").assertIsDisplayed()
+        compose.onNodeWithText("No local matches.").assertIsDisplayed()
         compose.onNodeWithText("Clear search").performClick()
-        compose.onNodeWithText("Search your library").assertIsDisplayed()
+        compose.onNodeWithText("Search songs, artists and albums stored on this device.").assertIsDisplayed()
         compose.onNodeWithText("Library").performClick()
         compose.onNodeWithText("Songs").performClick()
         compose.onNodeWithText("Music access needed").assertIsDisplayed()
@@ -708,6 +711,8 @@ class SonoraAppUiTest {
 
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
+        compose.onNodeWithText("Search source").performScrollTo().performClick()
+        compose.onNodeWithText("Search source").performScrollTo().performClick()
         compose.onNodeWithText("Extensions").performClick()
         compose.onNodeWithText("Music from Echo").assertIsDisplayed()
         captureScreenshot("echo", screenshotDirectory)
@@ -718,6 +723,15 @@ class SonoraAppUiTest {
         check(screenshotDirectory.listFiles()?.count { it.extension == "png" } == 13) {
             "Expected thirteen UI screenshots in ${screenshotDirectory.absolutePath}"
         }
+    }
+
+    private fun enableOnlineMode() {
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
+        val localMode = compose.onAllNodesWithText("Local · Echo search and browsing hidden")
+            .fetchSemanticsNodes().isNotEmpty()
+        if (localMode) compose.onNodeWithText("Search source").performScrollTo().performClick()
+        compose.onNodeWithText("Home").performClick()
     }
 
     private fun captureScreenshot(name: String, directory: File) {
