@@ -126,10 +126,10 @@ class SonoraAppUiTest {
                 )
             }
         }
-        compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
-        compose.onNodeWithText("Fixture Artist · Fixture Album").assertIsDisplayed()
-        compose.onNodeWithText("Use ID").performClick()
-        compose.onNodeWithText("online-track-42").assertIsDisplayed()
+        compose.onNodeWithText("Online Fixture Song").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Fixture Artist · Fixture Album").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Use ID").performScrollTo().performClick()
+        compose.onNodeWithText("online-track-42").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Online Fixture Song").assertIsDisplayed()
     }
 
@@ -236,8 +236,8 @@ class SonoraAppUiTest {
         }
 
         compose.onNodeWithTag("mornye-provider-selector").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Lossless").assertIsDisplayed()
-        compose.onNodeWithText("MP3 320").assertIsDisplayed()
+        compose.onNodeWithText("Lossless").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("MP3 320").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Downloading from Provider A").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Cancel Fixture Track").performScrollTo().performClick()
         check(cancelledIds == listOf("fixture-download")) { "Unexpected cancellation request: $cancelledIds" }
