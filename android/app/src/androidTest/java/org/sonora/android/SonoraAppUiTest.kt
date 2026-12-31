@@ -126,11 +126,11 @@ class SonoraAppUiTest {
                 )
             }
         }
-        compose.onAllNodesWithText("Online Fixture Song").onFirst().performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").get(0).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Fixture Artist · Fixture Album").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Use ID").performScrollTo().performClick()
         compose.onNodeWithText("online-track-42").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Online Fixture Song").onLast().assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").get(1).assertIsDisplayed()
     }
 
     @Test
