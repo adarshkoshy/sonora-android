@@ -130,7 +130,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Fixture Artist · Fixture Album").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Use ID").performScrollTo().performClick()
         compose.onNodeWithText("online-track-42").performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Online Fixture Song").get(1).assertIsDisplayed()
+        compose.onAllNodesWithText("Online Fixture Song").get(1).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -172,7 +172,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Source track ID").performScrollTo()
         compose.onNodeWithText("prefill-track-id").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Song").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Prefilled Artist").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mornye-lyrics-artist").assertTextContains("Prefilled Artist")
         compose.onNodeWithText("Prefilled Album").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Duration: 3:00").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsEnabled().performClick()
