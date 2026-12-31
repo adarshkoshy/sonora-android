@@ -22,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,7 +65,7 @@ internal fun EchoScreen(
         // Each entry from Settings opens the Echo catalog root, not the last nested folder.
         if (!state.installing) model.browse(emptyList())
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).imePadding()) {
+    Column(Modifier.fillMaxSize().testTag("destination-echo").padding(horizontal = 16.dp).imePadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::back) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back from Echo")
