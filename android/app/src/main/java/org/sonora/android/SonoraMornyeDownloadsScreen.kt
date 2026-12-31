@@ -69,6 +69,7 @@ internal fun SonoraMornyeDownloadsScreen(
     onBack: () -> Unit,
     hasMiniPlayer: Boolean,
     fromHome: Boolean = false,
+    initialResult: org.sonora.android.mornye.MornyeMetadataSearchResult? = null,
     catalogStateForTest: org.sonora.android.mornye.MornyeProviderCatalogState? = null,
     downloadsForTest: List<org.sonora.android.mornye.MornyeDownloadState>? = null,
     onEnqueueForTest: ((MornyeDownloadCommands.Request) -> Unit)? = null,
@@ -108,6 +109,18 @@ internal fun SonoraMornyeDownloadsScreen(
 
     val selectedProvider = catalog.providers.firstOrNull { it.id == selectedProviderId }
     val selectedQuality = selectedProvider?.qualityOptions?.firstOrNull { it.id == selectedQualityId }
+
+    LaunchedEffect(initialResult, catalog.providers) {
+        initialResult?.let { result ->
+            trackId = result.id
+            trackTitle = result.name
+            trackArtist = result.artists
+            catalog.providers.firstOrNull { it.id == result.providerId }?.let { provider ->
+                selectedProviderId = provider.id
+                selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
+            }
+        }
+    }
 
     LaunchedEffect(catalog.providers) {
         if (catalog.providers.none { it.id == selectedProviderId }) {
