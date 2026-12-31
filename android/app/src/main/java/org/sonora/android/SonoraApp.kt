@@ -88,6 +88,9 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     var switching by remember { mutableStateOf(false) }
     val preferences = remember { context.getSharedPreferences("sonora_library", Context.MODE_PRIVATE) }
     var appearanceAccent by remember { mutableStateOf(preferences.getString("appearance_accent", "system") ?: "system") }
+    var glassOpacity by remember { mutableFloatStateOf(preferences.getFloat("glass_opacity", 0.76f).coerceIn(0.48f, 0.96f)) }
+    var glassReflections by remember { mutableStateOf(preferences.getBoolean("glass_reflections", true)) }
+    var glassRefraction by remember { mutableStateOf(preferences.getBoolean("glass_refraction", true)) }
     var playbackSpeed by remember { mutableFloatStateOf(preferences.getFloat("playback_speed", 1f).coerceIn(0.5f, 2f)) }
     LaunchedEffect(controller, playbackSpeed) { controller?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(playbackSpeed, 1f)) }
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
@@ -311,6 +314,21 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                         SonoraDestination.Appearance -> SonoraAppearanceSettings(
                             selectedAccent = appearanceAccent,
                             onAccentChanged = { value -> appearanceAccent = value; preferences.edit().putString("appearance_accent", value).apply() },
+                            glassOpacity = glassOpacity,
+                            onGlassOpacityChanged = { value ->
+                                glassOpacity = value.coerceIn(0.48f, 0.96f)
+                                preferences.edit().putFloat("glass_opacity", glassOpacity).apply()
+                            },
+                            glassReflections = glassReflections,
+                            onGlassReflectionsChanged = { value ->
+                                glassReflections = value
+                                preferences.edit().putBoolean("glass_reflections", value).apply()
+                            },
+                            glassRefraction = glassRefraction,
+                            onGlassRefractionChanged = { value ->
+                                glassRefraction = value
+                                preferences.edit().putBoolean("glass_refraction", value).apply()
+                            },
                             onBack = { destination = SonoraDestination.Settings }
                         )
                         SonoraDestination.Playback -> SonoraPlaybackSettings(
