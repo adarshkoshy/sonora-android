@@ -196,6 +196,26 @@ internal class EchoBrowserModel(
         }
     }
 
+    fun search(query: String) {
+        val normalized = query.trim().take(180)
+        if (normalized.isBlank()) {
+            browse(state.value.path)
+            return
+        }
+        val currentPath = state.value.path
+        val root = currentPath.firstOrNull() ?: EchoFolder("root", "Echo extensions")
+        val extension = currentPath.getOrNull(1)
+        if (extension == null || extension.id == "root") {
+            mutable.value = state.value.copy(
+                loading = false,
+                error = "Select an Echo music extension before searching online."
+            )
+            return
+        }
+        val searchFolder = EchoFolder("${extension.id}/search", "Search", normalized)
+        browse(listOf(root, extension, searchFolder))
+    }
+
     fun play(item: MediaItem, local: MediaController?) {
         val client = browser ?: return
         if (!client.isConnected || !client.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS) ||
