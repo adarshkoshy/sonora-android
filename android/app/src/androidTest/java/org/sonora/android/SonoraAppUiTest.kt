@@ -446,8 +446,11 @@ class SonoraAppUiTest {
         enableOnlineMode()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("Extensions").performScrollTo().performClick()
-        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText("Music from Echo").fetchSemanticsNodes().size == 1 }; compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("settings-row-extensions").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag("destination-echo").fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Settings").fetchSemanticsNodes().size == 1
@@ -460,10 +463,11 @@ class SonoraAppUiTest {
         compose.setContent { SonoraApp(controller = null, hasPermission = false) }
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("Download").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("settings-row-download").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().size == 1
+            compose.onAllNodesWithTag("destination-downloads").fetchSemanticsNodes().size == 1
         }
+        compose.onNodeWithText("Mornye downloads").assertIsDisplayed()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
         compose.onNodeWithTag("mornye-download-queue-heading").assertExists()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
@@ -739,10 +743,11 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Settings").performScrollTo().performClick()
-        compose.onNodeWithText("Download").performScrollTo().performClick()
+        compose.onNodeWithTag("settings-row-download").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodesWithText("Mornye downloads").fetchSemanticsNodes().size == 1
+            compose.onAllNodesWithTag("destination-downloads").fetchSemanticsNodes().size == 1
         }
+        compose.onNodeWithText("Mornye downloads").assertIsDisplayed()
         compose.onNodeWithTag("mornye-queue-download-heading").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
         compose.waitForIdle()
