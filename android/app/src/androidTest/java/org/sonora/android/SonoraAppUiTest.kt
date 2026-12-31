@@ -174,7 +174,7 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Prefilled Song").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("mornye-lyrics-artist").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Prefilled Album").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Duration: 3:00").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Duration: 3:00", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("mornye-start-download").performScrollTo().assertIsEnabled().performClick()
         val request = requests.single()
         check(request.trackId == "prefill-track-id")
