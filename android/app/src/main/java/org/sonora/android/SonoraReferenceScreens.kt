@@ -219,6 +219,7 @@ private fun SettingsInfoRow(
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)
+            .testTag("settings-row-" + title.lowercase().replace(" ", "-"))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
