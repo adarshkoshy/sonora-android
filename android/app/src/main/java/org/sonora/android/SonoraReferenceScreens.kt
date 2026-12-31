@@ -107,6 +107,8 @@ private data class SonoraSettingItem(
 internal fun SonoraSettings(
     hasPermission: Boolean,
     trackCount: Int,
+    onlineMode: Boolean,
+    onOnlineModeChange: () -> Unit,
     onOpenMornyeDownloads: () -> Unit = {},
     onOpenEcho: () -> Unit = {},
     onSessions: () -> Unit = {},
@@ -116,6 +118,9 @@ internal fun SonoraSettings(
 ) {
     var search by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     val groups = listOf(
+        SonoraSettingItem("Search source", Icons.Rounded.Cloud,
+            if (onlineMode) "Online · Echo search and browsing enabled" else "Local · Echo search and browsing hidden",
+            onOnlineModeChange),
         SonoraSettingItem("Appearance", Icons.Rounded.Palette, "Theme, colors and layout", onAppearance),
         SonoraSettingItem("Playback", Icons.Rounded.PlayCircle, "Player behavior and audio", onPlayback),
         SonoraSettingItem("Lyrics", Icons.Rounded.Subtitles, "Lyrics display and synchronization"),
