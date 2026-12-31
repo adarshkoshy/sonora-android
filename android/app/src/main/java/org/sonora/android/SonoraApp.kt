@@ -256,8 +256,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                                 destination = SonoraDestination.Library
                             },
                             onToggleFavorite = ::toggleFavorite,
-                            onAddToPlaylist = { playlistForTrack = it },
-                            onlineMode = onlineSearch
+                            onAddToPlaylist = { playlistForTrack = it }
                         )
                         SonoraDestination.Search -> SonoraSearch(
                             tracks = tracks,
