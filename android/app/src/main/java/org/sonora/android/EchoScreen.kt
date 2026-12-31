@@ -226,15 +226,15 @@ internal fun EchoScreen(
             glassRefraction = glassRefraction,
             onGlassOpacityChange = {
                 glassOpacity = it
-                glassPrefs.edit().putFloat("opacity", it).apply()
+                glassPrefs.edit().putFloat("glass_opacity", it).apply()
             },
             onGlassReflectionsChange = {
                 glassReflections = it
-                glassPrefs.edit().putBoolean("reflections", it).apply()
+                glassPrefs.edit().putBoolean("glass_reflections", it).apply()
             },
             onGlassRefractionChange = {
                 glassRefraction = it
-                glassPrefs.edit().putBoolean("refraction", it).apply()
+                glassPrefs.edit().putBoolean("glass_refraction", it).apply()
             }
         )
     }
