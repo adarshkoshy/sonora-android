@@ -783,7 +783,7 @@ private fun SonoraSearch(
             modifier = Modifier.fillMaxWidth().testTag("sonora-search-field"),
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            placeholder = { Text(if (onlineMode) "Search online extensions" else "Songs, artists, albums", color = SonoraMuted) },
+            placeholder = { Text("Songs, artists, albums", color = SonoraMuted) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = SonoraMuted) },
             trailingIcon = {
                 if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
@@ -807,32 +807,59 @@ private fun SonoraSearch(
                 OutlinedButton(onClick = { onOnlineMode(true) }, modifier = Modifier.weight(1f)) { Text("Online") }
             }
         }
-        if (onlineMode) {
-            Button(
-                onClick = { focus.clearFocus(); onSearchOnline(query) },
-                enabled = query.isNotBlank() && !mornyeState.searchingMetadata && !echoState.loading,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("sonora-search-online"),
-            ) {
-                if (mornyeState.searchingMetadata || echoState.loading) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text("Search Echo and Mornye")
+        Button(
+            onClick = { focus.clearFocus(); onSearchOnline(query) },
+            enabled = query.isNotBlank() && !mornyeState.searchingMetadata,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("sonora-search-catalogue"),
+        ) {
+            if (mornyeState.searchingMetadata || (onlineMode && echoState.loading)) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
             }
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Text(if (onlineMode) "Search Echo and Mornye" else "Search Mornye catalogue")
+        }
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Text("Local library", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("search-local-heading"))
+                if (query.isBlank()) {
+                    Text("Search songs, artists and albums stored on this device.",
+                        color = SonoraMuted, fontSize = 12.sp)
+                } else if (results.isEmpty()) {
+                    Text("No local matches.", color = SonoraMuted, fontSize = 12.sp,
+                        modifier = Modifier.testTag("search-local-empty"))
+                } else {
+                    Text("${results.size} local result${if (results.size == 1) "" else "s"}",
+                        color = SonoraMuted, fontSize = 11.sp)
+                }
+            }
+            items(results, key = { "local-${it.id}" }) { track ->
+                SonoraTrackRow(
+                    track, selected?.id == track.id, track.id.toString() in favorites,
+                    onClick = { focus.clearFocus(); onPlay(track) },
+                    onFavorite = { onToggleFavorite(track) },
+                    onPlaylist = { onAddToPlaylist(track) }
+                )
+            }
+            if (onlineMode) {
                 item {
-                    Text("Echo · Online", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        "Searches the currently selected Echo extension. Select an extension from the Repo tab if none is active.",
-                        color = SonoraMuted, fontSize = 11.sp
-                    )
-                    echoState.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Echo · Online", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag("search-echo-heading"))
+                    Text("Results from the currently selected Echo music extension.",
+                        color = SonoraMuted, fontSize = 11.sp)
+                    echoState.error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
+                            modifier = Modifier.testTag("search-echo-error"))
+                        TextButton(onClick = { onSearchOnline(query) }) { Text("Retry") }
+                    }
                     if (echoState.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (echoState.items.isEmpty() && !echoState.loading && query.isNotBlank()) {
-                        Text("No Echo results returned.", color = SonoraMuted, fontSize = 12.sp)
+                    if (echoState.items.isEmpty() && !echoState.loading && query.isNotBlank() && echoState.error == null) {
+                        Text("No Echo results returned.", color = SonoraMuted, fontSize = 12.sp,
+                            modifier = Modifier.testTag("search-echo-empty"))
                     }
                 }
                 items(echoState.items, key = { "echo-${it.mediaId}" }) { item ->
@@ -858,55 +885,39 @@ private fun SonoraSearch(
                     }
                     HorizontalDivider(color = SonoraLine)
                 }
-                item {
-                    Spacer(Modifier.height(8.dp))
-                    Text("Mornye · Catalogue", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Catalogue results are metadata only. Download them through an installed provider; they are not streamed by this result list.",
-                        color = SonoraMuted, fontSize = 11.sp)
-                    mornyeState.metadataError?.let { error ->
-                        Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                        TextButton(onClick = { onSearchOnline(query) }) { Text("Retry") }
-                    }
-                    if (mornyeState.searchingMetadata) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (mornyeState.metadataResults.isEmpty() && !mornyeState.searchingMetadata && query.isNotBlank() && mornyeState.metadataError == null) {
-                        Text("No Mornye catalogue results.", color = SonoraMuted, fontSize = 12.sp)
-                    }
+            }
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text("Mornye · Catalogue", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("search-mornye-heading"))
+                Text("Catalogue hits are metadata, not playable tracks. Use Download to open an installed provider's quality flow.",
+                    color = SonoraMuted, fontSize = 11.sp)
+                mornyeState.metadataError?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp,
+                        modifier = Modifier.testTag("search-mornye-error"))
+                    TextButton(onClick = { onSearchOnline(query) }) { Text("Retry") }
                 }
-                items(mornyeState.metadataResults, key = { "mornye-${it.providerId}-${it.id}" }) { result ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(result.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOf(result.artists, result.albumName).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = SonoraMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("Source: ${result.providerId}", color = SonoraMuted, fontSize = 10.sp)
-                        }
-                        TextButton(onClick = { onDownloadMornye(result) }, modifier = Modifier.testTag("mornye-search-download-${result.id}") ) {
-                            Text("Download")
-                        }
-                    }
-                    HorizontalDivider(color = SonoraLine)
+                if (mornyeState.searchingMetadata) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (mornyeState.metadataResults.isEmpty() && !mornyeState.searchingMetadata &&
+                    query.isNotBlank() && mornyeState.metadataError == null) {
+                    Text("No Mornye catalogue results. Run a catalogue search or try another query.",
+                        color = SonoraMuted, fontSize = 12.sp, modifier = Modifier.testTag("search-mornye-empty"))
                 }
             }
-        } else if (query.isBlank()) {
-            SonoraEmptyState("Search your library", "Find songs, artists and albums stored on this device.", Icons.Rounded.Search)
-        } else if (results.isEmpty()) {
-            SonoraEmptyState("No matches", "Try a different song, artist or album.", Icons.Rounded.SearchOff,
-                actionLabel = "Clear search", onAction = { onQuery("") })
-        } else {
-            Text(if (results.size == 1) "1 result" else "${results.size} results", color = SonoraMuted, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = if (selected != null) SonoraSpacing.GlassChromeClearanceWithPlayer else SonoraSpacing.GlassChromeClearance),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                items(results, key = { it.id }) { track ->
-                    SonoraTrackRow(
-                        track, selected?.id == track.id, track.id.toString() in favorites,
-                        onClick = { focus.clearFocus(); onPlay(track) },
-                        onFavorite = { onToggleFavorite(track) },
-                        onPlaylist = { onAddToPlaylist(track) }
-                    )
+            items(mornyeState.metadataResults, key = { "mornye-${it.providerId}-${it.id}" }) { result ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(result.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOf(result.artists, result.albumName).filter { it.isNotBlank() }.joinToString(" · "),
+                            color = SonoraMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("Source: ${result.providerId}", color = SonoraMuted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { onDownloadMornye(result) },
+                        modifier = Modifier.testTag("mornye-search-download-${result.id}")) {
+                        Text("Download")
+                    }
                 }
+                HorizontalDivider(color = SonoraLine)
             }
         }
     }
