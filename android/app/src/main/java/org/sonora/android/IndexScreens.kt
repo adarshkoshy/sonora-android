@@ -173,7 +173,8 @@ internal fun LibraryIndex(
 @Composable
 internal fun RepoPage(
     echo: EchoBrowserModel, echoState: EchoState, switch: () -> Unit,
-    browse: () -> Unit, downloads: () -> Unit, settings: () -> Unit
+    browse: () -> Unit, downloads: () -> Unit, settings: () -> Unit,
+    onlineMode: Boolean
 ) = IndexTheme {
     val repos: ExtensionRepos = viewModel()
     val state by repos.state.collectAsStateWithLifecycle()
@@ -211,10 +212,12 @@ internal fun RepoPage(
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Row {
-                        TextButton(browse) { Text("Open Echo") }
+                        TextButton(onClick = browse, enabled = onlineMode) { Text("Open Echo") }
                         TextButton(downloads) { Text("Downloads") }
                         TextButton(settings) { Text("Settings") }
                     }
+                    if (!onlineMode) Text("Switch Search source to Online to browse Echo extensions.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                     Text("QUICK ADD CATALOGS", fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Start).padding(top = 10.dp))
@@ -262,7 +265,7 @@ internal fun RepoPage(
                                 ) {
                                     Text(if (releaseKey in state.resolvingEcho) "Checking…" else if (releaseAssets.isEmpty()) "Check release" else "Refresh release")
                                 }
-                                TextButton(browse) { Text("Open Echo") }
+                                TextButton(onClick = browse, enabled = onlineMode) { Text("Open Echo") }
                             } else if (entry.digest.isBlank() || entry.packageUrl.isBlank()) {
                                 Text("Not installable", color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp)
