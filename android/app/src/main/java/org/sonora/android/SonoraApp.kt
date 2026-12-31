@@ -287,7 +287,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             echo, echoState, { switching = true },
                             { if (onlineSearch) openSource(SonoraDestination.Echo) },
                             { openSource(SonoraDestination.Downloads) },
-                            { destination = SonoraDestination.Settings }
+                            { destination = SonoraDestination.Settings },
+                            onlineMode = onlineSearch
                         )
                         SonoraDestination.Library -> if (section == SonoraLibrarySection.Index) {
                             LibraryIndex(tracks, hasPermission, onSwitch = { switching = true },
