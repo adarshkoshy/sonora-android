@@ -103,7 +103,13 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
     val echoState by echo.state.collectAsStateWithLifecycle()
     val catalog: org.sonora.android.mornye.MornyeProviderCatalogViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val catalogState by catalog.state.collectAsStateWithLifecycle()
-    var onlineSearch by rememberSaveable { mutableStateOf(false) }
+    var onlineSearch by rememberSaveable {
+        mutableStateOf(preferences.getBoolean("online_search_enabled", false))
+    }
+    val setOnlineSearch: (Boolean) -> Unit = { enabled ->
+        onlineSearch = enabled
+        preferences.edit().putBoolean("online_search_enabled", enabled).apply()
+    }
     var pendingMornyeResult by remember { mutableStateOf<org.sonora.android.mornye.MornyeMetadataSearchResult?>(null) }
     val remote = echoState.nowPlaying != null
     val activeController = if (remote) echo.browser else controller
@@ -236,6 +242,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                     when (page) {
                         SonoraDestination.Home -> SonoraHome(
                             tracks = tracks,
+                            onlineMode = onlineSearch,
                             recentlyPlayed = recentlyPlayedIds.mapNotNull { id -> tracks.firstOrNull { it.id.toString() == id } },
                             hasPermission = hasPermission,
                             selected = selected,
@@ -249,7 +256,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                                 destination = SonoraDestination.Library
                             },
                             onToggleFavorite = ::toggleFavorite,
-                            onAddToPlaylist = { playlistForTrack = it }
+                            onAddToPlaylist = { playlistForTrack = it },
+                            onlineMode = onlineSearch
                         )
                         SonoraDestination.Search -> SonoraSearch(
                             tracks = tracks,
@@ -264,7 +272,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             echoState = echoState,
                             localController = controller,
                             onlineMode = onlineSearch,
-                            onOnlineMode = { onlineSearch = it },
+                            onOnlineMode = setOnlineSearch,
                             mornyeState = catalogState,
                             onSearchOnline = { query ->
                                 if (onlineSearch) echo.search(query)
@@ -328,6 +336,8 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
                             onOpenMornyeDownloads = { openSource(SonoraDestination.Downloads) },
                             onOpenEcho = { openSource(SonoraDestination.Echo) },
                             onClose = { destination = SonoraDestination.Repo },
+                            onlineMode = onlineSearch,
+                            onOnlineModeChange = { setOnlineSearch(!onlineSearch) },
                         )
                         SonoraDestination.Appearance -> SonoraAppearanceSettings(
                             selectedAccent = appearanceAccent,
@@ -492,6 +502,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
 @Composable
 private fun SonoraHome(
     tracks: List<AudioTrack>,
+    onlineMode: Boolean,
     recentlyPlayed: List<AudioTrack>,
     hasPermission: Boolean,
     selected: AudioTrack?,
@@ -590,7 +601,7 @@ private fun SonoraHome(
                 IconButton(onClick = { editing = true }) {
                     Icon(Icons.Rounded.Tune, "Edit Home", tint = SonoraMuted)
                 }
-                EchoSwitch(onSwitch)
+                if (onlineMode) EchoSwitch(onSwitch)
             }
         }
 
@@ -603,8 +614,10 @@ private fun SonoraHome(
                     Icons.Rounded.LibraryMusic
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SourceShortcut(Modifier.weight(1f), "Echo", "Browse music", Icons.Rounded.Extension) {
-                        onSource(SonoraDestination.Echo)
+                    if (onlineMode) {
+                        SourceShortcut(Modifier.weight(1f), "Echo", "Browse music", Icons.Rounded.Extension) {
+                            onSource(SonoraDestination.Echo)
+                        }
                     }
                     SourceShortcut(Modifier.weight(1f), "Mornye", "Downloads", Icons.Rounded.CloudDownload) {
                         onSource(SonoraDestination.Downloads)
