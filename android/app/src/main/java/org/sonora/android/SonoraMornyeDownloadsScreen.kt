@@ -90,6 +90,9 @@ internal fun SonoraMornyeDownloadsScreen(
     var trackId by remember { mutableStateOf("") }
     var trackTitle by remember { mutableStateOf("") }
     var trackArtist by remember { mutableStateOf("") }
+    var trackAlbum by remember { mutableStateOf("") }
+    var trackDurationMs by remember { mutableStateOf(0L) }
+    var trackSourceProvider by remember { mutableStateOf("") }
     var providerMenuExpanded by remember { mutableStateOf(false) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var metadataQuery by remember { mutableStateOf("") }
@@ -115,6 +118,9 @@ internal fun SonoraMornyeDownloadsScreen(
             trackId = result.id
             trackTitle = result.name
             trackArtist = result.artists
+            trackAlbum = result.albumName
+            trackDurationMs = result.durationMs
+            trackSourceProvider = result.providerId
             catalog.providers.firstOrNull { it.id == result.providerId }?.let { provider ->
                 selectedProviderId = provider.id
                 selectedQualityId = provider.qualityOptions.firstOrNull()?.id.orEmpty()
@@ -462,6 +468,28 @@ internal fun SonoraMornyeDownloadsScreen(
                             placeholder = { Text("Artist (optional)") },
                             label = { Text("Artist") },
                         )
+                        OutlinedTextField(
+                            value = trackAlbum,
+                            onValueChange = { trackAlbum = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Album (optional)") },
+                            label = { Text("Album") },
+                        )
+                        if (trackSourceProvider.isNotBlank() || trackDurationMs > 0L) {
+                            val durationSeconds = trackDurationMs / 1000L
+                            Text(
+                                buildString {
+                                    if (trackSourceProvider.isNotBlank()) append("Catalogue source: $trackSourceProvider")
+                                    if (trackDurationMs > 0L) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("Duration: ${durationSeconds / 60}:${(durationSeconds % 60).toString().padStart(2, '0')}")
+                                    }
+                                },
+                                color = SonoraColors.Muted,
+                                fontSize = 11.sp,
+                            )
+                        }
                         Box {
                             OutlinedButton(onClick = { providerMenuExpanded = true }, enabled = catalog.providers.isNotEmpty(), modifier = Modifier.fillMaxWidth().testTag("mornye-provider-selector")) {
                                 Text(selectedProvider?.name ?: "Select provider", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -514,11 +542,17 @@ internal fun SonoraMornyeDownloadsScreen(
                                     priorityOrder = listOf(provider.id) + catalog.providers.filterNot { it.id == provider.id }.map { it.id },
                                     providerId = provider.id,
                                     title = trackTitle.trim(),
+                                    artist = trackArtist.trim(),
+                                    album = trackAlbum.trim(),
                                 )
                                 if (onEnqueueForTest != null) onEnqueueForTest.invoke(request)
                                 else downloadViewModel.enqueue(context, request)
                                 trackId = ""
                                 trackTitle = ""
+                                trackArtist = ""
+                                trackAlbum = ""
+                                trackDurationMs = 0L
+                                trackSourceProvider = ""
                             },
                             enabled = trackId.isNotBlank() && selectedProvider != null && selectedQuality != null,
                             modifier = Modifier.fillMaxWidth().testTag("mornye-start-download"),
