@@ -239,6 +239,7 @@ fun SonoraApp(controller: MediaController?, hasPermission: Boolean, tracksForTes
             Box(Modifier.fillMaxSize().padding(padding)) {
                 AnimatedContent(
                     modifier = Modifier.fillMaxSize()
+                        .testTag("destination-state-" + destination.name.lowercase())
                         .hazeSource(hazeState).sonoraBackdrop(),
                     targetState = destination,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
