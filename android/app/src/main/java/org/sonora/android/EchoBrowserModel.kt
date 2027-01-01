@@ -2,6 +2,7 @@ package org.sonora.android
 
 import android.app.Application
 import org.sonora.android.echo.EchoPackage
+import org.sonora.android.echo.EchoDynamicPackages
 import org.sonora.android.echo.NativeEchoService
 import android.content.ComponentName
 import android.net.Uri
@@ -30,7 +31,8 @@ internal data class EchoState(
     val loading: Boolean = false,
     val error: String? = null,
     val nowPlaying: AudioTrack? = null,
-    val installing: Boolean = false
+    val installing: Boolean = false,
+    val installedExtensions: List<androidx.media3.common.MediaItem> = emptyList()
 )
 
 // Sonora owns the native extension session. No other Android application is required.
@@ -123,6 +125,27 @@ internal class EchoBrowserModel(
         }
     }
 
+    fun installRelease(asset: EchoReleaseAsset, expectedId: String, label: String, releaseEndpoint: String) {
+        if (state.value.installing) return
+        mutable.value = state.value.copy(installing = true, error = null)
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    EchoDynamicPackages.installFromRelease(app, asset, expectedId, label, releaseEndpoint)
+                }
+                mutable.value = state.value.copy(installing = false)
+                browse(emptyList())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Exception) {
+                mutable.value = state.value.copy(
+                    installing = false,
+                    error = error.message ?: "Echo extension could not be verified or installed.",
+                )
+            }
+        }
+    }
+
     fun remove(pkg: EchoPackage) {
         if (state.value.nowPlaying != null) {
             returnToLocal()
@@ -130,6 +153,11 @@ internal class EchoBrowserModel(
         }
         if (pkg.file(app).delete()) browse(emptyList())
         else mutable.value = state.value.copy(error = "Could not remove the extension.")
+    }
+
+    fun selectExtension(id: String, title: String) {
+        val root = state.value.path.firstOrNull() ?: EchoFolder("root", "Echo extensions")
+        browse(listOf(root, EchoFolder("root/$id", title)))
     }
 
     fun browse(path: List<EchoFolder> = state.value.path) {
@@ -149,7 +177,12 @@ internal class EchoBrowserModel(
                         }).build()
                         checkNotNull(client.getChildren(folder.id, 0, 100, params).result().value).toList()
                     }
-                    mutable.value = state.value.copy(path = current, items = items, loading = false)
+                    mutable.value = state.value.copy(
+                        path = current,
+                        items = items,
+                        installedExtensions = if (folder.id == "root") items else state.value.installedExtensions,
+                        loading = false
+                    )
                 }
             } catch (_: TimeoutCancellationException) {
                 mutable.value = state.value.copy(loading = false, error = "Echo took too long to respond.")
@@ -161,6 +194,26 @@ internal class EchoBrowserModel(
                 else "Couldn’t load this section. Check your connection or refresh the extension.")
             }
         }
+    }
+
+    fun search(query: String) {
+        val normalized = query.trim().take(180)
+        if (normalized.isBlank()) {
+            browse(state.value.path)
+            return
+        }
+        val currentPath = state.value.path
+        val root = currentPath.firstOrNull() ?: EchoFolder("root", "Echo extensions")
+        val extension = currentPath.getOrNull(1)
+        if (extension == null || extension.id == "root") {
+            mutable.value = state.value.copy(
+                loading = false,
+                error = "Select an Echo music extension before searching online."
+            )
+            return
+        }
+        val searchFolder = EchoFolder("${extension.id}/search", "Search", normalized)
+        browse(listOf(root, extension, searchFolder))
     }
 
     fun play(item: MediaItem, local: MediaController?) {

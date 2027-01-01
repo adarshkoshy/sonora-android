@@ -29,20 +29,39 @@ class MornyePermissionPolicyTest {
         assertEquals(MornyeCapability.NETWORK_REQUEST, network.supportedCapability)
         assertEquals(listOf("api.example.test", "cdn.example.test"), network.allowedHosts)
         assertTrue(network.description!!.contains("api.example.test"))
-        assertNull(review.requests.single { it.id == "storage" }.supportedCapability)
-        assertNull(review.requests.single { it.id == "file" }.supportedCapability)
-        assertEquals(2, review.unsupported.size)
+        assertEquals(MornyeCapability.STORAGE, review.requests.single { it.id == "storage" }.supportedCapability)
+        assertEquals(MornyeCapability.FILE, review.requests.single { it.id == "file" }.supportedCapability)
+        assertTrue(review.unsupported.isEmpty())
     }
 
     @Test
-    fun wildcardNetworkPermissionIsBlocked() {
+    fun globalWildcardNetworkPermissionIsRecognizedForNativeMornyePolicy() {
         val review = MornyePermissionPolicy.parseManifest(
             JSONObject("""{"permissions":{"network":["*"]}}""")
         )
 
         val network = review.requests.single()
         assertEquals("network.request", network.id)
-        assertNull(network.supportedCapability)
+        assertEquals(MornyeCapability.NETWORK_REQUEST, network.supportedCapability)
+        assertTrue(network.description!!.contains("any public host"))
+    }
+
+    @Test
+    fun wildcardSubdomainsAreSupportedButDoNotMatchTheApexDomain() {
+        val review = MornyePermissionPolicy.parseManifest(
+            JSONObject("""{"permissions":{"network":["*.example.test"]}}""")
+        )
+        val network = review.requests.single()
+        assertEquals(MornyeCapability.NETWORK_REQUEST, network.supportedCapability)
+        assertTrue(MornyeNetworkPolicy.isUrlAllowed(
+            "https://api.example.test/v1", setOf("*.example.test")
+        ))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed(
+            "https://example.test/v1", setOf("*.example.test")
+        ))
+        assertFalse(MornyeNetworkPolicy.isUrlAllowed(
+            "https://evil-example.test/v1", setOf("*.example.test")
+        ))
     }
 
     @Test

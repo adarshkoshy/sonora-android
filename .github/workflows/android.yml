@@ -2,10 +2,13 @@ name: Android build and UI verification
 
 on:
   push:
+    branches: [main]
     paths:
       - "android/**"
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
+      - "crates/music/Cargo.toml"
+      - "Cargo.toml"
       - "scripts/build_mornye_android_bridge.sh"
       - "scripts/verify_sonora_android_apk.sh"
       - ".github/workflows/android.yml"
@@ -14,13 +17,16 @@ on:
       - "android/**"
       - "crates/mornye-android-bridge/**"
       - "crates/music/src/mornye_*.rs"
+      - "crates/music/Cargo.toml"
+      - "Cargo.toml"
       - "scripts/build_mornye_android_bridge.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
 concurrency:
   group: android-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Keep expensive emulator/build validation alive when another PR event is queued.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -69,7 +75,6 @@ jobs:
           name: sonora-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-
       - name: Upload instrumentation APK
         uses: actions/upload-artifact@v4
         with:
@@ -108,14 +113,16 @@ jobs:
           script: |
             adb install -r app-debug.apk
             adb install -r app-debug-androidTest.apk
-            adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner | tee instrumentation.log
-            grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log
+            set +e; adb shell am instrument -w org.sonora.android.test/androidx.test.runner.AndroidJUnitRunner > instrumentation.log 2>&1; TEST_STATUS=$?; cat instrumentation.log; adb logcat -d -v time > logcat-after-instrumentation.txt; test "$TEST_STATUS" -eq 0 && grep -Eq '^OK \([1-9][0-9]* tests?\)' instrumentation.log || { echo "Instrumentation failed; captured emulator logcat."; exit 1; }
             mkdir -p "ui-screenshots-api-${{ matrix.api-level }}"
-            adb pull /sdcard/Android/data/org.sonora.android/files/ui-screenshots "ui-screenshots-api-${{ matrix.api-level }}/"
-      - name: Upload API ${{ matrix.api-level }} UI screenshots
+            adb shell run-as org.sonora.android ls files/ui-screenshots >/dev/null 2>&1 && adb exec-out run-as org.sonora.android tar -C files -cf - ui-screenshots | tar -xf - -C "ui-screenshots-api-${{ matrix.api-level }}" || echo "No UI screenshot directory was created; continuing with test results."
+      - name: Upload API ${{ matrix.api-level }} instrumentation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sonora-ui-screenshots-api-${{ matrix.api-level }}
-          path: ui-screenshots-api-${{ matrix.api-level }}/
-          if-no-files-found: error
+          name: sonora-ui-diagnostics-api-${{ matrix.api-level }}
+          path: |
+            instrumentation.log
+            logcat-after-instrumentation.txt
+            ui-screenshots-api-${{ matrix.api-level }}/
+          if-no-files-found: warn

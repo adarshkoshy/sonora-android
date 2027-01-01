@@ -191,9 +191,48 @@ internal fun Modifier.sonoraGlassSurface(
     )
     .glassBorder(borderCornerRadius)
 
+
+/** Configurable liquid-glass material with restrained reflection and refractive rim cues. */
+internal fun Modifier.sonoraLiquidGlass(
+    opacity: Float = 0.76f,
+    reflections: Boolean = true,
+    refraction: Boolean = true,
+    radius: Dp = SonoraCorners.Large
+): Modifier {
+    val alpha = opacity.coerceIn(0.48f, 0.96f)
+    return clip(RoundedCornerShape(radius))
+        .background(SonoraGlassTokens.sonoraGlassFill.copy(alpha = alpha))
+        .drawWithCache {
+            val diagonal = Brush.linearGradient(
+                0f to Color.White.copy(alpha = if (reflections) 0.105f else 0f),
+                0.22f to Color.White.copy(alpha = if (reflections) 0.025f else 0f),
+                0.55f to Color.Transparent,
+                1f to Color.White.copy(alpha = if (reflections) 0.035f else 0f),
+                start = Offset(0f, 0f), end = Offset(size.width, size.height)
+            )
+            val rim = Brush.linearGradient(
+                0f to Color.White.copy(alpha = if (refraction) 0.30f else 0f),
+                0.28f to Color.White.copy(alpha = if (refraction) 0.035f else 0f),
+                0.72f to Color.Transparent,
+                1f to Color.White.copy(alpha = if (refraction) 0.16f else 0f),
+                start = Offset(0f, 0f), end = Offset(size.width, size.height)
+            )
+            val radiusPx = radius.toPx()
+            onDrawWithContent {
+                drawContent()
+                if (reflections) drawRoundRect(diagonal, cornerRadius = CornerRadius(radiusPx))
+                if (refraction && size.minDimension > 2f) {
+                    drawRoundRect(rim, cornerRadius = CornerRadius(radiusPx),
+                        style = Stroke(width = 1.dp.toPx()))
+                }
+            }
+        }
+        .glassBorder(radius)
+}
+
 /** Uses the device wallpaper/system accent on Android 12+, with a neutral fallback. */
 @Composable
-internal fun SonoraTheme(content: @Composable () -> Unit) {
+internal fun SonoraTheme(accentOverride: Color? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         dynamicDarkColorScheme(context).copy(
@@ -208,8 +247,9 @@ internal fun SonoraTheme(content: @Composable () -> Unit) {
     } else {
         SonoraColorScheme
     }
+    val resolvedScheme = accentOverride?.let { accent -> colorScheme.copy(primary = accent, secondary = accent, tertiary = accent) } ?: colorScheme
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = resolvedScheme,
         typography = SonoraTypography,
         content = content
     )

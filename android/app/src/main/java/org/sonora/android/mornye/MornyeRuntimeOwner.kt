@@ -46,6 +46,62 @@ class MornyeRuntimeOwner private constructor(
         stagingRoot,
     )
 
+    suspend fun pendingExtensionAuthJson(extensionId: String): String =
+        withContext(Dispatchers.IO) { bridge.pendingExtensionAuthJson(extensionId) }
+
+    suspend fun consumeExtensionCallbackState(state: String): String =
+        withContext(Dispatchers.IO) { bridge.consumeExtensionCallbackState(state) }
+
+    suspend fun resolveExtensionCallbackState(state: String): String =
+        withContext(Dispatchers.IO) { bridge.resolveExtensionCallbackState(state) }
+
+    suspend fun invokeExtensionAction(extensionId: String, action: String) {
+        withContext(Dispatchers.IO) { bridge.invokeExtensionAction(extensionId, action) }
+    }
+
+    suspend fun completeExtensionSessionGrant(extensionId: String, grant: String) {
+        withContext(Dispatchers.IO) { bridge.completeExtensionSessionGrant(extensionId, grant) }
+    }
+
+    suspend fun setExtensionAuthCode(extensionId: String, code: String) {
+        withContext(Dispatchers.IO) { bridge.setExtensionAuthCode(extensionId, code) }
+    }
+
+    suspend fun installedExtensionsJson(): String =
+        withContext(Dispatchers.IO) { bridge.installedExtensionsJson() }
+
+    suspend fun searchMetadataProvidersJson(
+        query: String,
+        limit: Long = 20,
+        includeExtensions: Boolean = true,
+        itemId: String,
+        timeoutMs: ULong = 30_000u,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.searchMetadataProvidersJson(query, limit, includeExtensions, itemId, timeoutMs)
+    }
+
+    suspend fun enabledLyricsProvidersJson(): String =
+        withContext(Dispatchers.IO) { bridge.enabledLyricsProvidersJson() }
+
+    suspend fun lyricsFromExtensionJson(
+        extensionId: String,
+        spotifyId: String,
+        track: String,
+        artist: String,
+        durationMs: Long,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.lyricsFromExtensionJson(extensionId, spotifyId, track, artist, durationMs)
+    }
+
+    suspend fun providerCallJson(
+        extensionId: String,
+        method: String,
+        argumentsJson: String,
+        timeoutMs: ULong = 30_000u,
+    ): String = withContext(Dispatchers.IO) {
+        bridge.providerCallJson(extensionId, method, argumentsJson, timeoutMs)
+    }
+
     suspend fun downloadProgressJson(): String =
         withContext(Dispatchers.IO) { bridge.downloadProgressJson() }
 
@@ -63,9 +119,12 @@ class MornyeRuntimeOwner private constructor(
     }
 
     companion object {
+        // Compatibility contract version of the embedded Mornye runtime, not Sonora's app version.
+        // Keep this aligned with the Mornye dependency revision and its supported runtime features.
+        const val COMPATIBILITY_VERSION = "5.6.1"
+
         suspend fun create(
             context: Context,
-            appVersion: String,
             masterKeyProvider: MornyeMasterKeyProvider = AndroidKeystoreMornyeMasterKeyProvider(context),
             resolutionTimeoutMs: ULong = 30_000u,
         ): MornyeRuntimeOwner {
@@ -83,7 +142,7 @@ class MornyeRuntimeOwner private constructor(
                         sourceDirectory.absolutePath,
                         dataDirectory.absolutePath,
                         masterKey,
-                        appVersion,
+                        COMPATIBILITY_VERSION,
                         resolutionTimeoutMs,
                     ),
                 )

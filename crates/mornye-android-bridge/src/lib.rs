@@ -86,6 +86,130 @@ mod android {
             })
         }
 
+        /// Lists every installed extension, not only download providers.
+        pub fn installed_extensions_json(&self) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .installed_extensions_json()
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Searches enabled Mornye metadata providers through the native manager.
+        pub fn search_metadata_providers_json(
+            &self,
+            query: String,
+            limit: i64,
+            include_extensions: bool,
+            item_id: String,
+            timeout_ms: u64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .search_metadata_providers_json(
+                    query,
+                    limit,
+                    include_extensions,
+                    item_id,
+                    timeout_ms,
+                )
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Returns enabled Mornye lyrics providers as a JSON array.
+        pub fn enabled_lyrics_providers_json(&self) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .enabled_lyrics_providers_json()
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Fetches a result from one installed Mornye lyrics extension.
+        pub fn lyrics_from_extension_json(
+            &self,
+            extension_id: String,
+            spotify_id: String,
+            track: String,
+            artist: String,
+            duration_ms: i64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .lyrics_from_extension_json(extension_id, spotify_id, track, artist, duration_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Calls a typed metadata, lyrics, search or URL handler on one installed extension.
+        pub fn provider_call_json(
+            &self,
+            extension_id: String,
+            method: String,
+            arguments_json: String,
+            timeout_ms: u64,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .provider_call_json(extension_id, method, arguments_json, timeout_ms)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Returns a pending signed-session verification challenge, if any.
+        pub fn pending_extension_auth_json(
+            &self,
+            extension_id: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .pending_extension_auth_json(extension_id)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Consumes an OAuth callback state and returns its extension ID.
+        pub fn consume_extension_callback_state(
+            &self,
+            state: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .consume_extension_callback_state(state)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Resolves a Mornye one-time callback state to its extension ID.
+        pub fn resolve_extension_callback_state(
+            &self,
+            state: String,
+        ) -> Result<String, MornyeBridgeError> {
+            self.runtime
+                .resolve_extension_callback_state(state)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Invokes an extension action and requires an explicit successful JSON response.
+        pub fn invoke_extension_action(
+            &self,
+            extension_id: String,
+            action: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .invoke_extension_action(extension_id, action)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Stores a signed-session grant and completes the extension's host action.
+        pub fn complete_extension_session_grant(
+            &self,
+            extension_id: String,
+            grant: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .complete_extension_session_grant(extension_id, grant)
+                .map_err(MornyeBridgeError::from)
+        }
+
+        /// Supplies an OAuth authorization code to the extension auth host.
+        pub fn set_extension_auth_code(
+            &self,
+            extension_id: String,
+            code: String,
+        ) -> Result<(), MornyeBridgeError> {
+            self.runtime
+                .set_extension_auth_code(extension_id, code)
+                .map_err(MornyeBridgeError::from)
+        }
+
         /// Returns a full snapshot of Mornye's native download progress registry.
         pub fn download_progress_json(&self) -> Result<String, MornyeBridgeError> {
             self.runtime

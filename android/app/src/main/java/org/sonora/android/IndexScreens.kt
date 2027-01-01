@@ -25,16 +25,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import org.sonora.android.echo.EchoPackage
 import org.sonora.android.mornye.MornyeProviderCatalogViewModel
 
+/**
+ * Library and extension-repository destinations share the app-wide Sonora
+ * palette, wallpaper accent and typography. Do not create a separate light
+ * Material theme here: these screens are part of the same dark Liquid Glass UI.
+ */
 @Composable
 internal fun IndexTheme(content: @Composable () -> Unit) {
-    val scheme = when {
-        isSystemInDarkTheme() -> MaterialTheme.colorScheme
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(LocalContext.current).copy(background = Color.White, onBackground = Color.Black)
-        else -> lightColorScheme(primary = Color(0xff0071dc), background = Color.White, onBackground = Color.Black)
-    }
-    MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
-    }
+    SonoraTheme(content = content)
 }
 
 @Composable
@@ -45,21 +43,55 @@ internal fun EchoSwitch(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun EchoChooser(state: EchoState, dismiss: () -> Unit, choose: (EchoPackage?) -> Unit) {
+internal fun EchoChooser(state: EchoState, dismiss: () -> Unit, choose: (String?) -> Unit) {
     val context = LocalContext.current
-    AlertDialog(onDismissRequest = dismiss, title = { Text("Switch Echo extension") }, text = {
-        Column {
-            EchoPackage.entries.forEach { pkg ->
-                val installed = pkg.file(context).isFile
-                TextButton({ choose(pkg) }, Modifier.fillMaxWidth(), enabled = installed && !state.installing) {
-                    Text(pkg.label, Modifier.weight(1f))
-                    if (!installed) Text("Not installed")
-                    else if (state.path.getOrNull(1)?.id == "root/" + pkg.id) Icon(Icons.Rounded.Check, "Selected")
+    val installed = remember(context) {
+        EchoPackage.entries.filter { it.file(context).isFile }.map { it.id to it.label } +
+            org.sonora.android.echo.EchoDynamicPackages.installed(context).map { it.id to it.label }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Music Extensions")
+                Text("Choose the service Sonora should browse.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                installed.forEach { (id, label) ->
+                    val selected = state.path.getOrNull(1)?.id == "root/$id"
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .12f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f))
+                            .clickable(enabled = !state.installing) { choose(id) }
+                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Extension, null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(label, Modifier.weight(1f).padding(start = 12.dp),
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                        if (selected) Icon(Icons.Rounded.CheckCircle, "Active extension",
+                            tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (installed.isEmpty()) {
+                    Text("No Echo extensions are installed. Add one from Extension Repo.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-    }, confirmButton = { TextButton({ choose(null) }, enabled = !state.installing) { Text("Manage extensions") } },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } })
+        },
+        confirmButton = {
+            TextButton(onClick = { choose(null) }, enabled = !state.installing) {
+                Text("Manage extensions")
+            }
+        },
+        dismissButton = { TextButton(dismiss) { Text("Close") } }
+    )
 }
 
 @Composable
@@ -141,7 +173,8 @@ internal fun LibraryIndex(
 @Composable
 internal fun RepoPage(
     echo: EchoBrowserModel, echoState: EchoState, switch: () -> Unit,
-    browse: () -> Unit, downloads: () -> Unit, settings: () -> Unit
+    browse: () -> Unit, downloads: () -> Unit, settings: () -> Unit,
+    onlineMode: Boolean
 ) = IndexTheme {
     val repos: ExtensionRepos = viewModel()
     val state by repos.state.collectAsStateWithLifecycle()
@@ -150,6 +183,7 @@ internal fun RepoPage(
     val context = LocalContext.current
     var url by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf<RepoEntry?>(null) }
+    var pendingEcho by remember { mutableStateOf<Pair<RepoEntry, EchoReleaseAsset>?>(null) }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val busy = catalog.installing || echoState.installing || state.loading
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 18.dp).imePadding()) {
@@ -178,9 +212,32 @@ internal fun RepoPage(
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Row {
-                        TextButton(browse) { Text("Echo") }
-                        TextButton(downloads) { Text("Mornye") }
+                        TextButton(onClick = browse, enabled = onlineMode) { Text("Open Echo") }
+                        TextButton(downloads) { Text("Downloads") }
                         TextButton(settings) { Text("Settings") }
+                    }
+                    if (!onlineMode) Text("Switch Search source to Online to browse Echo extensions.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Text("QUICK ADD CATALOGS", fontWeight = FontWeight.SemiBold, fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.Start).padding(top = 10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                focus.clearFocus()
+                                repos.add("https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json")
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Mornye registry") }
+                        OutlinedButton(
+                            onClick = {
+                                focus.clearFocus()
+                                repos.add("https://raw.githubusercontent.com/itsmechinmoy/echo-extensions/main/echo_extensions.json")
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Echo catalog") }
                     }
                 }
             }
@@ -196,12 +253,67 @@ internal fun RepoPage(
                     }
                 }
                 items(entries) { entry ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.name, Modifier.weight(1f))
-                        if (entry.echo?.file(context)?.isFile == true) TextButton(switch) { Text("Open Echo") }
-                        else if (entry.digest.isBlank()) Text("Missing checksum")
-                        else OutlinedButton({ pending = entry }, enabled = !busy) {
-                            Text(if (entry.echo != null) "Install Echo" else "Install Mornye")
+                    Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(entry.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            if (entry.sourceKind == "echo") {
+                                val releaseKey = entry.releaseMetadataUrl
+                                val releaseAssets = state.echoReleases[releaseKey].orEmpty()
+                                TextButton(
+                                    onClick = { repos.resolveEchoRelease(entry) },
+                                    enabled = !busy && releaseKey !in state.resolvingEcho
+                                ) {
+                                    Text(if (releaseKey in state.resolvingEcho) "Checking…" else if (releaseAssets.isEmpty()) "Check release" else "Refresh release")
+                                }
+                                TextButton(onClick = browse, enabled = onlineMode) { Text("Open Echo") }
+                            } else if (entry.digest.isBlank() || entry.packageUrl.isBlank()) {
+                                Text("Not installable", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.sp)
+                            } else {
+                                OutlinedButton({ pending = entry }, enabled = !busy) { Text("Install Mornye") }
+                            }
+                        }
+                        val metadata = listOf(entry.category, entry.version.takeIf { it.isNotBlank() }?.let { "v$it" })
+                            .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")
+                        if (metadata.isNotBlank()) Text(metadata, color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
+                        if (entry.description.isNotBlank()) Text(entry.description, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp)
+                        if (entry.tags.isNotEmpty()) Text(entry.tags.joinToString(" · "),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                        if (entry.sourceKind == "echo") {
+                            val releaseKey = entry.releaseMetadataUrl
+                            val releaseAssets = state.echoReleases[releaseKey].orEmpty()
+                            Text("Release assets are downloaded only with published SHA-256 checksums and are installed only when the APK manifest matches the selected catalog ID and declares Echo music support.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                            state.echoReleaseErrors[releaseKey]?.let {
+                                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                            }
+                            releaseAssets.forEach { asset ->
+                                Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 5.dp)) {
+                                    Text(asset.name, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                    Text("Release ${asset.tag} · ${asset.sizeBytes / 1024} KiB",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Text(
+                                            if (asset.isDigestPinned) "SHA-256 published · manifest verification required"
+                                            else "No SHA-256 digest · not installable",
+                                            Modifier.weight(1f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 10.sp,
+                                        )
+                                        if (asset.isDigestPinned && entry.identifier.isNotBlank() && entry.category.equals("music", ignoreCase = true)) {
+                                            OutlinedButton(
+                                                onClick = { pendingEcho = entry to asset },
+                                                enabled = !busy && !echoState.installing,
+                                            ) { Text("Install Echo") }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -215,7 +327,26 @@ internal fun RepoPage(
             confirmButton = { TextButton({
                 pending = null
                 if (entry.echo != null) echo.install(entry.echo)
-                else mornye.installPackage(context, Uri.parse(entry.url), entry.digest, entry.identifier)
+                else mornye.installPackage(context, Uri.parse(entry.packageUrl.ifBlank { entry.url }), entry.digest, entry.identifier)
             }) { Text("Install") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancel") } })
+    }
+    pendingEcho?.let { (entry, asset) ->
+        AlertDialog(
+            onDismissRequest = { pendingEcho = null },
+            title = { Text("Install ${entry.name}?") },
+            text = {
+                Text(
+                    "Sonora will verify the release SHA-256 digest, APK manifest extension ID, declared Echo music feature and implementation class before loading this package. Extensions run with Sonora's permissions. Install only from developers you trust.\n\n" +
+                        asset.name + "\nRelease ${asset.tag}\nSHA-256: ${asset.sha256}"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingEcho = null
+                    echo.installRelease(asset, entry.identifier, entry.name, entry.releaseMetadataUrl)
+                }) { Text("Install verified package") }
+            },
+            dismissButton = { TextButton(onClick = { pendingEcho = null }) { Text("Cancel") } },
+        )
     }
 }

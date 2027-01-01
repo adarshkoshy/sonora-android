@@ -2,12 +2,18 @@ package org.sonora.android
 
 import android.Manifest
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.widget.Toast
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.sonora.android.mornye.MornyeRuntimeOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleMornyeAuthCallback(intent)
         audioPermissionGranted = hasAudioPermission()
         requestAudioPermissionIfNeeded()
 
@@ -42,6 +49,57 @@ class MainActivity : ComponentActivity() {
                 controller = mediaController,
                 hasPermission = audioPermissionGranted
             )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMornyeAuthCallback(intent)
+    }
+
+    /**
+     * Mornye OAuth and signed-session redirects carry short-lived credentials.
+     * Never log the URI or query values; Mornye validates the one-time state natively.
+     */
+    private fun handleMornyeAuthCallback(intent: Intent?) {
+        val callback = MornyeAuthCallbackParser.parse(intent) ?: return
+        lifecycleScope.launch {
+            var owner: MornyeRuntimeOwner? = null
+            try {
+                val activeOwner = MornyeRuntimeOwner.create(this@MainActivity)
+                owner = activeOwner
+                val extensionId = when (callback) {
+                    is MornyeAuthCallback.SessionGrant ->
+                        activeOwner.resolveExtensionCallbackState(callback.state)
+                    is MornyeAuthCallback.OAuthCode ->
+                        activeOwner.consumeExtensionCallbackState(callback.state)
+                }
+                require(extensionId.matches(Regex("[A-Za-z0-9_.-]{1,128}"))) {
+                    "Invalid extension callback owner"
+                }
+                when (callback) {
+                    is MornyeAuthCallback.SessionGrant ->
+                        activeOwner.completeExtensionSessionGrant(extensionId, callback.grant)
+                    is MornyeAuthCallback.OAuthCode -> {
+                        activeOwner.setExtensionAuthCode(extensionId, callback.code)
+                        activeOwner.invokeExtensionAction(extensionId, "completeSpotifyLogin")
+                    }
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    "Extension verification received",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } catch (_: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Could not complete extension verification. Retry from the extension.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                runCatching { owner?.close() }
+            }
         }
     }
 
