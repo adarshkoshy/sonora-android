@@ -449,8 +449,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithTag("settings-row-extensions").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithTag("destination-echo").fetchSemanticsNodes().size == 1
+            compose.onAllNodesWithTag("destination-state-echo").fetchSemanticsNodes().size == 1
         }
+        compose.onNodeWithTag("destination-echo").assertIsDisplayed()
         compose.onNodeWithText("Music from Echo").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back from Echo").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
@@ -466,8 +467,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithTag("settings-row-download").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithTag("destination-downloads").fetchSemanticsNodes().size == 1
+            compose.onAllNodesWithTag("destination-state-downloads").fetchSemanticsNodes().size == 1
         }
+        compose.onNodeWithTag("destination-downloads").assertIsDisplayed()
         compose.onNodeWithText("Mornye downloads").assertIsDisplayed()
         compose.onNodeWithText("QUEUE A DOWNLOAD").assertExists()
         compose.onNodeWithTag("mornye-download-queue-heading").assertExists()
@@ -746,8 +748,9 @@ class SonoraAppUiTest {
         compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.onNodeWithTag("settings-row-download").performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodesWithTag("destination-downloads").fetchSemanticsNodes().size == 1
+            compose.onAllNodesWithTag("destination-state-downloads").fetchSemanticsNodes().size == 1
         }
+        compose.onNodeWithTag("destination-downloads").assertIsDisplayed()
         compose.onNodeWithText("Mornye downloads").assertIsDisplayed()
         compose.onNodeWithTag("mornye-queue-download-heading").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Source track ID").performScrollTo().assertExists()
